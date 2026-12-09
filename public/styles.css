@@ -32,13 +32,13 @@ img { max-width: 100%; height: auto; }
 .topbar {
   background: linear-gradient(120deg, var(--navy) 0%, var(--navy-2) 55%, var(--teal-dark) 100%);
   color: #fff;
-  padding: 14px 16px;
+  padding: 10px 16px;
   display: flex;
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
 }
-.logo { height: 52px; width: auto; flex: none; background: #fff; border-radius: 10px; padding: 4px; }
+.logo { height: 46px; width: auto; flex: none; background: #fff; border-radius: 10px; padding: 4px; }
 .brand { min-width: 0; flex: 1 1 200px; }
 .brand h1 { margin: 0; font-size: clamp(17px, 4.5vw, 24px); line-height: 1.2; }
 .brand p { margin: 2px 0 0; opacity: 0.9; font-size: clamp(12px, 3vw, 15px); }
@@ -63,10 +63,12 @@ img { max-width: 100%; height: auto; }
 .mainnav[hidden] { display: none !important; } /* nav default hidden di HTML — tanpa ini, display:flex di atas mengalahkan atribut hidden dan nav berkedip saat load */
 .mainnav button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 
-main { max-width: 960px; margin: 0 auto; padding: 16px 12px 32px; width: 100%; }
+main { max-width: 1120px; margin: 0 auto; padding: 14px 12px 28px; width: 100%; }
+body.dash-mode main { max-width: 1240px; }
+body.dash-mode .banner { display: none; }
 .card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow);
+  padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow);
 }
 .hidden { display: none !important; }
 .tab { display: none; }
@@ -77,7 +79,7 @@ main { max-width: 960px; margin: 0 auto; padding: 16px 12px 32px; width: 100%; }
 .hero {
   background: linear-gradient(135deg, #ffffff 0%, #e6f4f3 100%);
   border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow);
+  padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow);
 }
 .hero h2 { margin: 0 0 6px; font-size: clamp(22px, 6vw, 30px); color: var(--navy); }
 .hero p { margin: 0; color: var(--text); }
@@ -87,7 +89,7 @@ main { max-width: 960px; margin: 0 auto; padding: 16px 12px 32px; width: 100%; }
 
 h2, h3 { margin-top: 0; color: var(--navy); }
 h3 { font-size: 19px; }
-label { display: block; margin-bottom: 14px; font-weight: 600; }
+label { display: block; margin-bottom: 10px; font-weight: 600; }
 label.inline { margin-bottom: 0; }
 input, textarea, select {
   display: block; width: 100%; margin-top: 6px; padding: 12px;
@@ -207,3 +209,107 @@ footer a { color: inherit; font-weight: 700; }
 button.small { min-height: 36px; padding: 6px 12px; font-size: 13px; }
 .authbar .secondary { background: rgba(255,255,255,.16); color: #fff; box-shadow: none; }
 .authbar .secondary:hover { background: rgba(255,255,255,.28); }
+
+/* ============================================================
+   DASHBOARD ADMIN / KOMITE (/admin) — tampilan eksklusif,
+   jelas berbeda dari halaman pengusul.
+   ============================================================ */
+.dash {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.dash-sidebar {
+  position: sticky;
+  top: 12px;
+  background: linear-gradient(180deg, #0a1f38 0%, var(--navy) 55%, #0a5e5d 130%);
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 16px 14px;
+  box-shadow: var(--shadow);
+}
+.dash-brand { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+.dash-diamond {
+  flex: none; width: 44px; height: 44px; transform: rotate(45deg);
+  background: linear-gradient(135deg, #9fb3c8 0%, #0e7c7b 55%, #0f2a4a 100%);
+  border: 2px solid rgba(255, 255, 255, 0.65); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 11px; letter-spacing: 0.5px; color: #fff;
+}
+.dash-diamond span { transform: rotate(-45deg); display: block; line-height: 1; }
+.dash-brand-text { min-width: 0; display: flex; flex-direction: column; }
+.dash-brand-text b { font-size: 15px; line-height: 1.25; }
+.dash-brand-text span { font-size: 11px; opacity: 0.75; }
+.dash-user { border-top: 1px solid rgba(255, 255, 255, 0.18); border-bottom: 1px solid rgba(255, 255, 255, 0.18); padding: 10px 2px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 3px; }
+.dash-user b { font-size: 15px; }
+.dash-user span:not(.dash-badge) { font-size: 12px; opacity: 0.8; }
+.dash-badge {
+  align-self: flex-start; background: var(--amber); color: var(--navy);
+  font-weight: 800; font-size: 11px; letter-spacing: 1px;
+  border-radius: 999px; padding: 4px 10px; margin-bottom: 2px;
+}
+.dash-badge.komite { background: var(--teal-2); color: #fff; }
+.dash-menu { display: flex; flex-direction: column; gap: 4px; }
+.dash-menu button {
+  min-height: 44px; text-align: left; background: transparent; color: #dbe7f3;
+  border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 700; font-size: 14px;
+  box-shadow: none;
+}
+.dash-menu button:hover { background: rgba(255, 255, 255, 0.10); color: #fff; }
+.dash-menu button.active { background: var(--amber); color: var(--navy); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); }
+.dash-side-foot { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.dash-side-foot .secondary { background: rgba(255, 255, 255, 0.14); color: #fff; box-shadow: none; }
+.dash-side-foot .secondary:hover { background: rgba(255, 255, 255, 0.26); }
+.dash-main { min-width: 0; }
+.dash-header {
+  display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+}
+.dash-header h2 { margin: 0; }
+.dash-header p { margin: 4px 0 0; }
+.dash-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px;
+}
+.dash-stat {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 14px; text-align: left; box-shadow: var(--shadow); min-height: 0;
+  display: flex; flex-direction: column; gap: 2px; cursor: pointer;
+}
+.dash-stat:hover { border-color: var(--teal); }
+.dash-stat-value { font-size: clamp(20px, 2.4vw, 26px); font-weight: 800; color: var(--navy); line-height: 1.2; word-break: break-word; }
+.dash-stat-label { font-weight: 700; font-size: 13px; color: var(--text); }
+.dash-stat-sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+.dash-queues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.dash-queue h3 { font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dash-queue-item { border-top: 1px solid #eef1f4; padding: 10px 0; font-size: 14px; }
+.dash-queue-item:first-of-type { border-top: 0; }
+.dash-queue-item .muted { font-size: 12px; }
+.dash-queue-item button { margin-top: 6px; }
+#dash-table tbody tr { cursor: pointer; }
+#dash-table tbody tr:hover td { background: #eaf6f5; }
+
+/* ============================================================
+   RESPONSIVE — sidebar Admin jadi menu atas di HP, kartu
+   statistik menumpuk rapi, tanpa horizontal scroll.
+   ============================================================ */
+@media (max-width: 1020px) {
+  .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-queues { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  .dash { grid-template-columns: 1fr; }
+  .dash-sidebar { position: static; padding: 12px; }
+  .dash-menu { flex-direction: row; flex-wrap: wrap; }
+  .dash-menu button { flex: 1 1 auto; min-height: 42px; text-align: center; }
+  .dash-side-foot { flex-direction: row; }
+  .dash-side-foot button { flex: 1; }
+  .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .banner img { max-height: 190px; object-fit: cover; }
+  .dash-stats { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dash-stat { padding: 10px; }
+  .dash-stat-value { font-size: 18px; }
+  .dash-header h2 { font-size: 19px; }
+  table { min-width: 480px; }
+}

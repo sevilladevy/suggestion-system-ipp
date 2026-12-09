@@ -187,10 +187,47 @@ Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
   timeline 8 tahap, rincian reward). Dibuka langsung atau dari nav staf.
 - `/skema` — Skema & Reward lengkap (dibuka lewat tautan footer main page
   atau nav staf).
-- `/admin` — Admin & Komite: ubah status, nilai 5 kriteria komite,
-  isi PIC/jadwal/biaya, penghematan terverifikasi, flag safety, dan
-  verifikasi efektivitas. Reward terhitung otomatis. Wajib login role
-  Komite/Admin.
+- `/admin` — **Dashboard Admin/Komite eksklusif** (wajib login role
+  Komite/Admin; tanpa login hanya tampil gate login). Tampilannya jelas
+  berbeda dari main page: sidebar navy gelap di kiri (logo IPP, badge
+  role `ADMINISTRATOR` emas atau `KOMITE`, nama + username yang login,
+  menu Dashboard / Antrian Penilaian / Semua Saran / Kelola Pengguna /
+  Terbaik & Reward / Laporan, tombol Lihat Main Page dan Keluar), konten
+  utama berlatar abu-abu muda, lebar maks 1240px. Isinya: header
+  "Dashboard Administrator" + tanggal dan periode berjalan (cutoff
+  tanggal 25 pukul 17.00), 8 kartu statistik yang dihitung otomatis
+  (Total Saran, Menunggu Verifikasi, Menunggu Penilaian Komite, Dalam
+  Pelaksanaan, Menunggu Verifikasi Efektivitas, Selesai, Total
+  Penghematan Terverifikasi, Total Reward Terhitung — klik kartu untuk
+  memfilter tabel), 3 kartu antrian kerja (Menunggu Verifikasi Awal,
+  Menunggu Penilaian Komite, Perlu Verifikasi Efektivitas, masing-masing
+  dengan tombol Proses), Saran Terbaru, dan tabel Semua Saran (cari,
+  filter status/kategori/departemen/periode; klik baris membuka panel
+  penilaian yang sama seperti sebelumnya: skor 5 kriteria, keputusan +
+  alasan, komentar atasan, PIC/jadwal/biaya, penghematan terverifikasi,
+  flag safety, verifikasi efektivitas, hapus saran). Menu Kelola
+  Pengguna, Terbaik & Reward, dan Laporan hanya tampil untuk Admin —
+  Komite tidak melihat menu dan field tersebut (pembatasan juga ditegakkan
+  di server: komite tidak boleh hapus saran, ubah PIC/penghematan/
+  efektivitas, atau kelola pengguna). Di HP sidebar berubah menjadi
+  menu atas horizontal.
+
+## Desain & responsive (seluruh aplikasi)
+
+Satu bahasa desain modern yang sama di semua halaman: palet navy/teal
+IPP, header compact, kartu radius 16px dengan shadow halus, tombol
+primary teal yang jelas, badge status kontras, tipografi rapi tanpa
+ruang kosong berlebihan. Lebar konten maks 1120px di desktop dan
+terpusat (dashboard Admin 1240px); padding kartu dan jarak antar-section
+dirapatkan. Field input: label di atas input, tinggi konsisten 44-48px,
+field pendek berpasangan dalam 2 kolom di desktop dan 1 kolom di HP
+(Nama+NIK, Departemen+Judul, Estimasi Penghematan+Waktu Dihemat),
+textarea dengan tinggi yang pas, select sama tinggi dengan input teks,
+tombol submit full-width di HP. Banner dibatasi tingginya di HP supaya
+tidak memakan setengah layar. Tabel memakai scroll horizontal yang rapi
+di HP; sidebar Admin menjadi topbar/menu lipat horizontal di bawah
+lebar 860px. Diuji di lebar 360px (HP), 768px (tablet), dan 1280px
+(desktop): tidak ada horizontal scroll dan tidak ada teks terpotong.
 
 Logo IPP dan banner campaign tertanam sebagai data URI (base64) di dalam
 `public/index.html` dan `public/assets/banner.svg`, supaya tampil live

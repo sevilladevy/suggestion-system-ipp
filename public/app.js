@@ -12,6 +12,22 @@ let currentUser = null;
 let lastCreatedId = null;
 let lastPdfToken = null;
 
+// --- Dashboard Admin/Komite (/admin) ---
+let dashSuggestions = [];
+let dashFilter = { q: '', statuses: null, status: '', category: '', department: '', period: '' };
+let dashView = 'dashboard';
+const MONTH_NAMES_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+function dashPeriodFor(d) {
+  let y = d.getFullYear(), m = d.getMonth() + 1;
+  if (d.getDate() > 25 || (d.getDate() === 25 && d.getHours() >= 17)) { m++; if (m > 12) { m = 1; y++; } }
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+function dashPeriodLabel(p) {
+  const [y, m] = String(p || '').split('-');
+  const idx = Number(m) - 1;
+  return idx >= 0 && idx < 12 ? `${MONTH_NAMES_ID[idx]} ${y}` : p;
+}
+
 const DEPARTMENTS_FALLBACK = ['Produksi', 'Quality', 'Warehouse Material', 'Warehouse Finished Goods', 'Delivery', 'Purchase', 'Marketing', 'Engineering', 'HR/GA', 'PPIC', 'Lainnya'];
 function maskNik(nik) {
   const v = String(nik || '');
@@ -170,7 +186,7 @@ function showTab(name, push) {
   $('#tab-' + name).classList.add('active');
   if (name === 'list') loadList();
   if (name === 'scheme') renderScheme();
-  if (name === 'admin') { applyRoleVisibility(); if (isAdmin()) { loadUsers(); loadAwards(); } }
+  if (name === 'admin') { applyRoleVisibility(); if (isStaff()) loadDashboard(); if (isAdmin()) { loadUsers(); loadAwards(); } }
   if (push && history.replaceState) history.replaceState(null, '', TAB_PATHS[name]);
   window.scrollTo({ top: 0 });
 }
@@ -217,6 +233,16 @@ async function loadScheme() {
   const fstat = $('#filter-status');
   fstat.innerHTML = '<option value="">Semua status</option>' + scheme.statuses
     .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  // Filter tabel dashboard Admin (isinya sama dengan filter Daftar Saran).
+  const dstat = $('#dash-status');
+  if (dstat) dstat.innerHTML = '<option value="">Semua status</option>' + scheme.statuses
+    .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  const dcat = $('#dash-category');
+  if (dcat) dcat.innerHTML = '<option value="">Semua kategori</option>' + scheme.categories
+    .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+  const ddept = $('#dash-department');
+  if (ddept) ddept.innerHTML = '<option value="">Semua departemen</option>' + departments
+    .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
   const astat = $('#admin-status');
   astat.innerHTML = scheme.statuses.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
   const ascores = $('#admin-scores');
@@ -510,6 +536,30 @@ function applyRoleVisibility() {
   if (gate) gate.classList.toggle('hidden', staff);
   const panelWrap = $('#admin-panel');
   if (panelWrap && !staff) panelWrap.classList.add('hidden');
+  // Dashboard eksklusif: hanya tampil untuk staf yang login; gate login
+  // tetap tampil bila belum login. Mode dashboard melebarkan konten dan
+  // menyembunyikan banner pengusul supaya tampilannya jelas berbeda.
+  const dash = $('#admin-dashboard');
+  if (dash) dash.classList.toggle('hidden', !staff);
+  document.body.classList.toggle('dash-mode', staff && $('#tab-admin') && $('#tab-admin').classList.contains('active'));
+  if (staff && currentUser) {
+    const badge = $('#dash-role-badge');
+    if (badge) {
+      badge.textContent = admin ? 'ADMINISTRATOR' : 'KOMITE';
+      badge.classList.toggle('komite', !admin);
+    }
+    const nm = $('#dash-user-name');
+    if (nm) nm.textContent = currentUser.name || currentUser.username;
+    const uid = $('#dash-user-id');
+    if (uid) uid.textContent = `${currentUser.username}${currentUser.department ? ' • ' + currentUser.department : ''}`;
+    const title = $('#dash-title');
+    if (title) title.textContent = admin ? 'Dashboard Administrator' : 'Dashboard Komite';
+    const meta = $('#dash-meta');
+    if (meta) {
+      const now = new Date();
+      meta.textContent = `${now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} • Periode berjalan ${dashPeriodLabel(dashPeriodFor(now))} • Cutoff pengajuan tanggal 25 pukul 17.00`;
+    }
+  }
   // Field khusus Admin disembunyikan + dinonaktifkan untuk Komite.
   $$('[data-admin-only]').forEach((el) => {
     const isCard = el.id === 'users-card' || el.id === 'awards-card' || el.id === 'report-card';
@@ -519,6 +569,8 @@ function applyRoleVisibility() {
   });
   const exp = $('#export-csv');
   if (exp) exp.disabled = !staff;
+  // Bila staf sudah login dan sedang di tab admin, muat data dashboard.
+  if (staff && $('#tab-admin') && $('#tab-admin').classList.contains('active')) loadDashboard();
 }
 function showAuth(mode) {
   $('#auth-card').classList.remove('hidden');
@@ -535,11 +587,16 @@ $('#btn-register').addEventListener('click', () => showAuth('register'));
 $('#admin-gate-login').addEventListener('click', () => showAuth('login'));
 $('#auth-tab-login').addEventListener('click', () => showAuth('login'));
 $('#auth-tab-register').addEventListener('click', () => showAuth('register'));
-$('#btn-logout').addEventListener('click', async () => {
+async function doLogout() {
   try { await api('/api/auth/logout', { method: 'POST', body: '{}' }); } catch (_) {}
   currentUser = null; lastCreatedId = null; lastPdfToken = null;
+  dashSuggestions = [];
+  document.body.classList.remove('dash-mode');
   updateAuthUI(); loadList();
-});
+  showTab('submit', true);
+}
+$('#btn-logout').addEventListener('click', doLogout);
+$('#dash-logout').addEventListener('click', doLogout);
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('#login-error').textContent = '';
@@ -748,6 +805,10 @@ function loadAdmin(s) {
     return;
   }
   currentAdmin = s;
+  // Panel penilaian tinggal di view "Semua Saran" dashboard — pastikan
+  // view itu yang tampil, dari mana pun loadAdmin dipanggil (antrian,
+  // tabel dashboard, maupun tombol "Buka di Admin & Komite").
+  switchDashView('all');
   $('#admin-empty').classList.add('hidden');
   $('#admin-panel').classList.remove('hidden');
   $('#admin-title').textContent = `${s.code} — ${s.title}`;
@@ -812,6 +873,7 @@ $('#admin-save').addEventListener('click', async () => {
     const s = await api(`/api/suggestions/${currentAdmin.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
     currentAdmin = s;
     loadAdmin(s);
+    if (isStaff()) loadDashboard();
     alert(`Tersimpan. Total reward: ${fmtRp(s.total_reward)} (Partisipasi ${fmtRp(s.participation_reward)} + Diterima ${fmtRp(s.accepted_reward)} + Terbukti ${fmtRp(s.proven_reward)})`);
   } catch (e) { $('#admin-error').textContent = e.message; }
 });
@@ -823,6 +885,7 @@ $('#admin-delete').addEventListener('click', async () => {
   currentAdmin = null;
   $('#admin-panel').classList.add('hidden');
   $('#admin-empty').classList.remove('hidden');
+  if (isStaff()) loadDashboard();
 });
 
 // --- Kelola Pengguna (Admin) ---
@@ -921,6 +984,179 @@ $('#report-load').addEventListener('click', async () => {
       <p>Total penghematan terverifikasi: <b>${fmtRp(r.total_verified_savings)}</b><br>Total reward terhitung: <b>${fmtRp(r.total_reward)}</b></p>`;
   } catch (e) { $('#report-output').innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`; }
 });
+
+// --- Dashboard Admin/Komite (/admin) ---
+const DASH_QUEUES = [
+  { key: 'verifikasi', title: 'Menunggu Verifikasi Awal', statuses: ['Diajukan', 'Verifikasi'], hint: 'Verifikasi kelengkapan oleh Admin (2 hari kerja).' },
+  { key: 'penilaian', title: 'Menunggu Penilaian Komite', statuses: ['Review Atasan', 'Penilaian Komite'], hint: 'Review atasan (3 hari) lalu dinilai komite.' },
+  { key: 'efektivitas', title: 'Perlu Verifikasi Efektivitas', statuses: ['Disetujui', 'Pelaksanaan', 'Evaluasi'], hint: 'Disetujui/dilaksanakan, lalu diverifikasi efektivitasnya.' },
+];
+function dashQueueOf(s) {
+  for (const q of DASH_QUEUES) if (q.statuses.includes(s.status)) return q.key;
+  return null;
+}
+async function loadDashboard() {
+  if (!isStaff()) return;
+  try { dashSuggestions = await api('/api/suggestions'); }
+  catch (_) { dashSuggestions = []; }
+  renderDashStats();
+  renderDashQueues();
+  renderDashRecent();
+  renderDashTable();
+}
+function renderDashStats() {
+  const rows = dashSuggestions;
+  const inStatuses = (list) => (s) => list.includes(s.status);
+  const stats = [
+    { key: 'total', label: 'Total Saran Masuk', value: rows.length, sub: 'semua periode' },
+    { key: 'verifikasi', label: 'Menunggu Verifikasi', value: rows.filter(inStatuses(['Diajukan', 'Verifikasi'])).length, sub: 'Diajukan + Verifikasi' },
+    { key: 'penilaian', label: 'Menunggu Penilaian Komite', value: rows.filter(inStatuses(['Review Atasan', 'Penilaian Komite'])).length, sub: 'Review Atasan + Penilaian' },
+    { key: 'pelaksanaan', label: 'Dalam Pelaksanaan', value: rows.filter(inStatuses(['Disetujui', 'Pelaksanaan'])).length, sub: 'Disetujui + Pelaksanaan' },
+    { key: 'efektivitas', label: 'Menunggu Verifikasi Efektivitas', value: rows.filter((s) => s.status === 'Evaluasi').length, sub: 'tahap Evaluasi' },
+    { key: 'selesai', label: 'Selesai', value: rows.filter((s) => s.status === 'Selesai').length, sub: 'saran ditutup' },
+    { key: 'savings', label: 'Penghematan Terverifikasi', value: fmtRp(rows.reduce((a, s) => a + (Number(s.verified_savings) || 0), 0)), sub: 'Rp/tahun, terverifikasi Finance/GA' },
+    { key: 'reward', label: 'Total Reward Terhitung', value: fmtRp(rows.reduce((a, s) => a + (Number(s.total_reward) || 0), 0)), sub: 'Partisipasi + Diterima + Terbukti' },
+  ];
+  const el = $('#dash-stats');
+  if (!el) return;
+  el.innerHTML = stats.map((st) => `
+    <button type="button" class="dash-stat" data-stat="${st.key}">
+      <span class="dash-stat-value">${escapeHtml(String(st.value))}</span>
+      <span class="dash-stat-label">${escapeHtml(st.label)}</span>
+      <span class="dash-stat-sub">${escapeHtml(st.sub)}</span>
+    </button>`).join('');
+  $$('#dash-stats .dash-stat').forEach((b) => b.addEventListener('click', () => setDashStatFilter(b.dataset.stat)));
+}
+function setDashStatFilter(key) {
+  const map = {
+    total: null,
+    verifikasi: ['Diajukan', 'Verifikasi'],
+    penilaian: ['Review Atasan', 'Penilaian Komite'],
+    pelaksanaan: ['Disetujui', 'Pelaksanaan'],
+    efektivitas: ['Evaluasi'],
+    selesai: ['Selesai'],
+    savings: null,
+    reward: null,
+  };
+  dashFilter.statuses = map[key] || null;
+  dashFilter.status = '';
+  const sel = $('#dash-status');
+  if (sel) sel.value = '';
+  const note = $('#dash-filter-note');
+  if (note) note.textContent = dashFilter.statuses ? `Filter aktif: status ${dashFilter.statuses.join(', ')} — ubah filter di atas untuk mengatur ulang.` : '';
+  switchDashView('all');
+}
+function dashQueueItem(s) {
+  return `<div class="dash-queue-item">
+    <div><b>${escapeHtml(s.code)}</b> — ${escapeHtml(s.title)}</div>
+    <div class="muted">${escapeHtml(s.name)} • ${escapeHtml(s.department)} • Periode ${escapeHtml(s.period_label)}</div>
+    <button type="button" class="secondary small" data-process="${s.id}">Proses</button>
+  </div>`;
+}
+function renderDashQueues() {
+  const el = $('#dash-queues');
+  if (!el) return;
+  el.innerHTML = `<div class="dash-queues">` + DASH_QUEUES.map((q) => {
+    const items = dashSuggestions.filter((s) => q.statuses.includes(s.status));
+    return `<div class="card dash-queue">
+      <h3>${escapeHtml(q.title)} <span class="badge amber">${items.length}</span></h3>
+      <p class="muted">${escapeHtml(q.hint)}</p>
+      ${items.length ? items.slice(0, 5).map(dashQueueItem).join('') : '<p class="muted">Tidak ada saran di antrian ini.</p>'}
+      ${items.length > 5 ? `<button type="button" class="secondary small" data-queue-more="${q.key}">Lihat semua (${items.length})</button>` : ''}
+    </div>`;
+  }).join('') + `</div>`;
+  $$('#dash-queues [data-process]').forEach((b) => b.addEventListener('click', () => dashProcess(Number(b.dataset.process))));
+  $$('#dash-queues [data-queue-more]').forEach((b) => b.addEventListener('click', () => {
+    const q = DASH_QUEUES.find((x) => x.key === b.dataset.queueMore);
+    if (!q) return;
+    dashFilter.statuses = q.statuses.slice();
+    dashFilter.status = '';
+    const sel = $('#dash-status'); if (sel) sel.value = '';
+    switchDashView('all');
+  }));
+}
+function renderDashRecent() {
+  const el = $('#dash-recent');
+  if (!el) return;
+  const rows = [...dashSuggestions].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 5);
+  el.innerHTML = rows.length ? rows.map((s) => `
+    <div class="dash-queue-item">
+      <div><b>${escapeHtml(s.code)}</b> — ${escapeHtml(s.title)}</div>
+      <div class="muted">${escapeHtml(s.name)} • ${escapeHtml(s.department)} • ${fmtDate(s.created_at)}</div>
+      <div>${statusBadge(s.status)}</div>
+    </div>`).join('') : '<p class="muted">Belum ada saran.</p>';
+  $$('#dash-recent .dash-queue-item').forEach((node, i) => {
+    node.style.cursor = 'pointer';
+    node.addEventListener('click', () => dashProcess(rows[i].id));
+  });
+}
+function dashFilteredRows() {
+  const f = dashFilter;
+  return dashSuggestions.filter((s) => {
+    if (f.statuses && !f.statuses.includes(s.status)) return false;
+    if (f.status && s.status !== f.status) return false;
+    if (f.category && s.category !== f.category) return false;
+    if (f.department && s.department !== f.department) return false;
+    if (f.period && s.period !== f.period.trim()) return false;
+    if (f.q) {
+      const q = f.q.toLowerCase();
+      const hay = `${s.code} ${s.title} ${s.name} ${s.department}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+function renderDashTable() {
+  const tb = $('#dash-table');
+  if (!tb) return;
+  const rows = dashFilteredRows();
+  tb.innerHTML = rows.length ? rows.map((s) => `
+    <tr data-id="${s.id}">
+      <td><b>${escapeHtml(s.code)}</b></td>
+      <td>${escapeHtml(s.title)}</td>
+      <td>${escapeHtml(s.name)}</td>
+      <td>${escapeHtml(s.department)}</td>
+      <td>${statusBadge(s.status)}</td>
+      <td>${s.committee_total}/100</td>
+      <td>${fmtRp(s.total_reward)}</td>
+    </tr>`).join('') : `<tr><td colspan="7" class="muted">Tidak ada saran yang cocok dengan filter.</td></tr>`;
+  $$('#dash-table tr[data-id]').forEach((tr) => tr.addEventListener('click', () => dashProcess(Number(tr.dataset.id))));
+}
+function dashProcess(id) {
+  const s = dashSuggestions.find((x) => x.id === id) || suggestions.find((x) => x.id === id);
+  if (!s) return;
+  switchDashView('all');
+  loadAdmin(s);
+  const panel = $('#admin-panel');
+  if (panel) panel.scrollIntoView({ behavior: 'smooth' });
+}
+function switchDashView(view) {
+  const map = { dashboard: 'dash-view-dashboard', queue: 'dash-view-dashboard', all: 'dash-view-all', users: 'dash-view-users', awards: 'dash-view-awards', report: 'dash-view-report' };
+  dashView = map[view] ? view : 'dashboard';
+  $$('.dash-view').forEach((v) => v.classList.add('hidden'));
+  const target = document.getElementById(map[dashView]);
+  if (target) target.classList.remove('hidden');
+  $$('.dash-menu button').forEach((b) => b.classList.toggle('active', b.dataset.dashView === view));
+  if (dashView === 'all') renderDashTable();
+  if (dashView === 'users') loadUsers();
+  if (dashView === 'awards') loadAwards();
+  if (dashView === 'queue') {
+    const q = $('#dash-queues');
+    if (q) q.scrollIntoView({ behavior: 'smooth' });
+  }
+  const titles = { dashboard: 'Dashboard', queue: 'Antrian Penilaian', all: 'Semua Saran', users: 'Kelola Pengguna', awards: 'Terbaik & Reward', report: 'Laporan' };
+  const t = $('#dash-title');
+  if (t && currentUser) t.textContent = (isAdmin() ? 'Dashboard Administrator' : 'Dashboard Komite') + ' — ' + (titles[view] || 'Dashboard');
+}
+$$('.dash-menu button').forEach((b) => b.addEventListener('click', () => switchDashView(b.dataset.dashView)));
+$('#dash-main-page').addEventListener('click', () => showTab('submit', true));
+$('#dash-main-page-top').addEventListener('click', () => showTab('submit', true));
+$('#dash-q').addEventListener('input', () => { dashFilter.q = $('#dash-q').value.trim(); dashFilter.statuses = null; renderDashTable(); });
+$('#dash-status').addEventListener('change', () => { dashFilter.status = $('#dash-status').value; dashFilter.statuses = null; renderDashTable(); });
+$('#dash-category').addEventListener('change', () => { dashFilter.category = $('#dash-category').value; renderDashTable(); });
+$('#dash-department').addEventListener('change', () => { dashFilter.department = $('#dash-department').value; renderDashTable(); });
+$('#dash-period').addEventListener('change', () => { dashFilter.period = $('#dash-period').value.trim(); renderDashTable(); });
+$('#dash-refresh').addEventListener('click', () => loadDashboard());
 
 // --- Init: login dulu, baru skema ---
 (async () => { await loadMe(); await loadScheme(); updateAuthUI(); })();

@@ -211,15 +211,74 @@
     </div>
   </section>
 
-  <!-- TAB: ADMIN & KOMITE -->
+  <!-- TAB: ADMIN & KOMITE — DASHBOARD EKSKLUSIF (hanya Komite/Admin yang login) -->
   <section class="tab" id="tab-admin">
-    <div class="card">
+    <div id="admin-gate" class="card">
       <h2>Admin &amp; Komite</h2>
-      <p class="muted">Pilih saran dari Daftar Saran, atau masukkan nomor registrasi / ID di bawah ini untuk menilai dan memperbarui statusnya.</p>
-      <div id="admin-gate" class="card" style="box-shadow:none">
-        <p><b>Panel ini hanya untuk Komite dan Admin.</b> Silakan login dulu dengan akun Komite/Admin.</p>
-        <button class="primary" id="admin-gate-login" type="button">Masuk sebagai Komite / Admin</button>
-      </div>
+      <p><b>Panel ini hanya untuk Komite dan Admin.</b> Silakan login dulu dengan akun Komite/Admin.</p>
+      <button class="primary" id="admin-gate-login" type="button">Masuk sebagai Komite / Admin</button>
+    </div>
+    <div id="admin-dashboard" class="dash hidden">
+      <aside class="dash-sidebar">
+        <div class="dash-brand">
+          <div class="dash-diamond"><span>IPP</span></div>
+          <div class="dash-brand-text"><b>Suggestion System</b><span>PT Injeksi Plastik Pasifik</span></div>
+        </div>
+        <div class="dash-user">
+          <span class="dash-badge" id="dash-role-badge">ADMINISTRATOR</span>
+          <b id="dash-user-name">—</b>
+          <span id="dash-user-id">—</span>
+        </div>
+        <nav class="dash-menu" aria-label="Menu dashboard">
+          <button type="button" data-dash-view="dashboard" class="active">Dashboard</button>
+          <button type="button" data-dash-view="queue">Antrian Penilaian</button>
+          <button type="button" data-dash-view="all">Semua Saran</button>
+          <button type="button" data-dash-view="users" data-admin-only>Kelola Pengguna</button>
+          <button type="button" data-dash-view="awards" data-admin-only>Terbaik &amp; Reward</button>
+          <button type="button" data-dash-view="report" data-admin-only>Laporan</button>
+        </nav>
+        <div class="dash-side-foot">
+          <button type="button" class="secondary" id="dash-main-page">Lihat Main Page</button>
+          <button type="button" class="secondary" id="dash-logout">Keluar</button>
+        </div>
+      </aside>
+      <div class="dash-main">
+        <div class="dash-header card">
+          <div>
+            <h2 id="dash-title">Dashboard Administrator</h2>
+            <p class="muted" id="dash-meta">—</p>
+          </div>
+          <button class="secondary" id="dash-main-page-top" type="button">Lihat Main Page</button>
+        </div>
+
+        <div class="dash-view" id="dash-view-dashboard">
+          <div class="dash-stats" id="dash-stats"></div>
+          <div id="dash-queues"></div>
+          <div class="card">
+            <h3>Saran Terbaru</h3>
+            <div id="dash-recent"></div>
+          </div>
+        </div>
+
+        <div class="dash-view hidden" id="dash-view-all">
+          <div class="card">
+            <h2>Semua Saran</h2>
+            <div class="row">
+              <label style="flex:2">Cari<input id="dash-q" placeholder="Kode, judul, nama, atau departemen"></label>
+              <label style="flex:1">Status<select id="dash-status"><option value="">Semua status</option></select></label>
+              <label style="flex:1">Kategori<select id="dash-category"><option value="">Semua kategori</option></select></label>
+            </div>
+            <div class="row">
+              <label style="flex:1">Departemen<select id="dash-department"><option value="">Semua departemen</option></select></label>
+              <label style="flex:1">Periode<input id="dash-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
+              <button class="secondary" id="dash-refresh" type="button">Muat Ulang</button>
+            </div>
+            <p class="muted" id="dash-filter-note"></p>
+            <div class="table-wrap"><table><thead><tr><th>Kode</th><th>Judul</th><th>Pengusul</th><th>Departemen</th><th>Status</th><th>Skor</th><th>Reward</th></tr></thead><tbody id="dash-table"></tbody></table></div>
+          </div>
+          <div class="card">
+            <h2>Penilaian &amp; Pemrosesan Saran</h2>
+            <p class="muted">Pilih saran dari tabel di atas, atau masukkan nomor registrasi / ID di bawah ini untuk menilai dan memperbarui statusnya.</p>
       <div class="row">
         <label style="flex:1">ID / Kode Saran<input id="admin-lookup" placeholder="Contoh: SS-IPP-202612-001 atau ID angka"></label>
         <button class="secondary" id="admin-load">Muat</button>
@@ -270,7 +329,10 @@
           <button class="secondary" id="admin-delete" data-admin-only>Hapus Saran</button>
         </div>
       </div>
-    </div>
+          </div>
+        </div>
+
+        <div class="dash-view hidden" id="dash-view-users">
     <div class="card hidden" id="users-card" data-admin-only>
       <h2>Kelola Pengguna</h2>
       <p class="muted">Hanya Admin. Buat akun Komite/Admin (akun Pengusul bisa daftar sendiri; akun Komite tidak bisa daftar sendiri), nonaktifkan akun, atau reset password.</p>
@@ -289,7 +351,9 @@
       </form>
       <div id="user-list" style="margin-top:14px"></div>
     </div>
+        </div>
 
+        <div class="dash-view hidden" id="dash-view-awards">
     <div class="card hidden" id="awards-card" data-admin-only>
       <h2>Terbaik Bulanan / Tahunan</h2>
       <p class="muted">Hanya Admin. Pilih juara 1-3 dari saran berstatus Selesai.</p>
@@ -305,7 +369,9 @@
       </form>
       <div id="award-list" style="margin-top:14px"></div>
     </div>
+        </div>
 
+        <div class="dash-view hidden" id="dash-view-report">
     <div class="card hidden" id="report-card" data-admin-only>
       <h2>Laporan Ringkas</h2>
       <p class="muted">Hanya Admin. Ringkasan per periode: jumlah saran, per status, per departemen, per kategori, total penghematan terverifikasi, dan total reward.</p>
@@ -314,6 +380,9 @@
         <button class="secondary" id="report-load" type="button">Tampilkan Laporan</button>
       </div>
       <div id="report-output" style="margin-top:12px"></div>
+    </div>
+        </div>
+      </div>
     </div>
   </section>
 </main>
