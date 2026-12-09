@@ -152,9 +152,20 @@ const TAB_PATHS = { submit: '/', list: '/monitor', scheme: '/skema', admin: '/ad
 function showTab(name, push) {
   if (!['submit', 'list', 'scheme', 'admin'].includes(name)) name = 'submit';
   const nav = $('.mainnav');
-  // Di halaman pengusul (/) nav disembunyikan — pengusul hanya melihat alur ajukan saran.
-  if (nav) nav.style.display = name === 'submit' ? 'none' : 'flex';
-  $$('.mainnav button').forEach((x) => x.classList.toggle('active', x.dataset.tab === name));
+  // Di halaman pengusul (/) nav disembunyikan sepenuhnya — tidak ada
+  // button.active di main page. Nav hanya tampil di halaman staf.
+  // nav sudah hidden di HTML sejak awal (tanpa menunggu JS) supaya tidak
+  // berkedip saat load; di sini hanya diputuskan tampil/tidak per tab.
+  if (nav) {
+    if (name === 'submit') {
+      nav.setAttribute('hidden', '');
+      nav.style.display = 'none';
+    } else {
+      nav.removeAttribute('hidden');
+      nav.style.display = 'flex';
+    }
+  }
+  $$('.mainnav button').forEach((x) => x.classList.toggle('active', name !== 'submit' && x.dataset.tab === name));
   $$('.tab').forEach((t) => t.classList.remove('active'));
   $('#tab-' + name).classList.add('active');
   if (name === 'list') loadList();
@@ -458,6 +469,8 @@ $('#suggest-form').addEventListener('submit', async (e) => {
     }
     lastCreatedId = s.id;
     lastPdfToken = s.pdf_token || null;
+    const trackInput = $('#track-code');
+    if (trackInput) trackInput.value = s.code;
     $('#form-card').classList.add('hidden');
     $('#success-card').classList.remove('hidden');
     $('#success-code').textContent = s.code;
@@ -552,6 +565,47 @@ $('#register-form').addEventListener('submit', async (e) => {
     $('#form-card').classList.remove('hidden');
     updateAuthUI(); loadList();
   } catch (err) { $('#register-error').textContent = err.message; }
+});
+
+// --- Lacak Saran by Kode (main page, tanpa membuka Daftar Saran) ---
+async function trackByCode() {
+  const code = $('#track-code').value.trim();
+  $('#track-error').textContent = '';
+  $('#track-result').classList.add('hidden');
+  if (!code) { $('#track-error').textContent = 'Masukkan kode registrasi dulu.'; return; }
+  try {
+    const rows = await api('/api/suggestions?q=' + encodeURIComponent(code));
+    const s = rows.find((x) => String(x.code || '').toUpperCase() === code.toUpperCase());
+    if (!s) throw new Error('Kode tidak ditemukan, periksa kembali.');
+    currentDetail = s;
+    $('#track-title').textContent = s.title;
+    $('#track-meta').textContent = `${s.code} \u2022 ${s.name} \u2022 ${s.department} \u2022 Periode ${s.period_label} \u2022 Diajukan ${fmtDate(s.created_at)}`;
+    $('#track-badges').innerHTML = statusBadge(s.status) + ` <span class="badge teal">${escapeHtml(categoryName(s.category))}</span>` +
+      (s.is_team ? ' <span class="badge">Saran Tim</span>' : '') +
+      (s.high_risk_safety ? ' <span class="badge red">Safety Risiko Tinggi</span>' : '');
+    $('#track-timeline').innerHTML = renderTimeline(s);
+    const r = computeRewards(s);
+    $('#track-reward').innerHTML = `
+    <tr><td>Skor Kelengkapan</td><td>${s.completeness_score} / 6</td><td>Partisipasi: ${fmtRp(r.participation)}</td></tr>
+    <tr><td>Skor Komite</td><td>${s.committee_total} / 100 (${bandLabel(s.committee_total)})</td><td>Diterima: ${fmtRp(r.accepted)}</td></tr>
+    <tr><td>Terbukti Berdampak</td><td>${s.effectiveness === 'efektif' ? 'Efektif' : (s.effectiveness === 'efektif_sebagian' ? 'Efektif sebagian (50%)' : 'Belum terbukti')}</td><td>${fmtRp(r.proven)}</td></tr>
+    <tr><td><b>Total Reward</b></td><td></td><td><b>${fmtRp(r.total)}</b></td></tr>`;
+    const canRevise = ['Diajukan', 'Verifikasi', 'Revisi'].includes(s.status) && (isAdmin() || s.is_owner);
+    $('#track-revise').classList.toggle('hidden', !canRevise);
+    $('#track-pdf').classList.toggle('hidden', !(s.can_pdf || (lastCreatedId === s.id && lastPdfToken)));
+    $('#track-result').classList.remove('hidden');
+    $('#track-result').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { $('#track-error').textContent = e.message; }
+}
+$('#track-btn').addEventListener('click', trackByCode);
+$('#track-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); trackByCode(); } });
+$('#track-close').addEventListener('click', () => $('#track-result').classList.add('hidden'));
+$('#track-revise').addEventListener('click', () => { if (currentDetail) prefillFormForRevision(currentDetail); });
+$('#track-pdf').addEventListener('click', () => {
+  if (!currentDetail) return;
+  let url = `/api/suggestions/${currentDetail.id}/pdf`;
+  if (!currentUser && lastCreatedId === currentDetail.id && lastPdfToken) url += `?token=${encodeURIComponent(lastPdfToken)}`;
+  window.location.href = url;
 });
 
 // --- Daftar saran ---

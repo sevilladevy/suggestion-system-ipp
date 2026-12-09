@@ -167,12 +167,30 @@ untuk melihat bukti di aplikasi.
   bisa dilengkapi lewat tombol revisi di detail tanpa membuat nomor
   registrasi baru. Nav disembunyikan di halaman ini (seperti Visitor:
   tamu/pengusul hanya melihat alurnya).
+## Main page vs halaman staf
+
+**Main page (`/`, untuk pengusul/karyawan umum) — yang tampil:**
+banner campaign + logo IPP, hero "Ide Anda, Perbaikan Kita" + 5 langkah,
+info cutoff tanggal 25 pukul 17.00, Formulir Saran Perbaikan lengkap,
+Lacak Saran by Kode (masukkan kode registrasi untuk melihat status +
+timeline 8 tahap + rincian reward saran itu saja), tombol Masuk/Daftar di
+header, dan tautan teks "Lihat Skema & Reward" di footer. **Nav staf
+(`body > nav`) TIDAK tampil di main page sama sekali** — nav sudah
+`hidden` di HTML sejak awal (bukan hanya disembunyikan JS setelah load,
+supaya tidak berkedip) dan tidak ada `button.active` di tab pengusul.
+
+**Yang TIDAK tampil di main page:** Daftar Saran lengkap, panel Admin &
+Komite, tabel Skema & Reward lengkap, filter status/kategori, Export CSV,
+Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
+
 - `/monitor` — Daftar Saran (pencarian, filter status/kategori, detail +
-  timeline 8 tahap, rincian reward).
-- `/skema` — Skema & Reward lengkap.
+  timeline 8 tahap, rincian reward). Dibuka langsung atau dari nav staf.
+- `/skema` — Skema & Reward lengkap (dibuka lewat tautan footer main page
+  atau nav staf).
 - `/admin` — Admin & Komite: ubah status, nilai 5 kriteria komite,
   isi PIC/jadwal/biaya, penghematan terverifikasi, flag safety, dan
-  verifikasi efektivitas. Reward terhitung otomatis.
+  verifikasi efektivitas. Reward terhitung otomatis. Wajib login role
+  Komite/Admin.
 
 Logo IPP dan banner campaign tertanam sebagai data URI (base64) di dalam
 `public/index.html` dan `public/assets/banner.svg`, supaya tampil live

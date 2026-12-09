@@ -25,7 +25,7 @@
   </div>
 </header>
 
-<nav class="mainnav" style="display:none">
+<nav class="mainnav" hidden style="display:none">
   <button data-tab="submit">Ajukan Saran</button>
   <button data-tab="list">Daftar Saran</button>
   <button data-tab="scheme">Skema &amp; Reward</button>
@@ -47,6 +47,7 @@
         <span><b>4</b>Diverifikasi efektivitasnya</span>
         <span><b>5</b>Reward</span>
       </div>
+      <p class="muted" style="margin-top:10px;font-size:13px">Cutoff pengajuan: tanggal 25 pukul 17.00 — saran yang masuk setelah itu dinilai pada periode berikutnya.</p>
     </div>
 
     <div class="card hidden" id="auth-card">
@@ -113,10 +114,6 @@
         <button type="submit" class="primary full" id="submit-btn">Kirim Saran</button>
         <button type="button" class="secondary full hidden" id="cancel-revise" style="margin-top:8px">Batalkan Revisi</button>
       </form>
-      <div class="row" style="margin-top:12px">
-        <button class="secondary" data-goto="list">Lihat Daftar Saran</button>
-        <button class="secondary" data-goto="scheme">Lihat Skema &amp; Reward</button>
-      </div>
     </div>
 
     <div class="card hidden" id="success-card">
@@ -124,9 +121,33 @@
       <p>Nomor registrasi Anda:</p>
       <div class="pass-code" id="success-code"></div>
       <p id="success-detail" class="muted"></p>
-      <p>Simpan nomor ini untuk melacak status saran Anda di Daftar Saran.</p>
+      <p>Simpan nomor ini, lalu lacak statusnya di Lacak Saran di bawah.</p>
       <button class="secondary full hidden" id="success-pdf" style="margin-top:8px">Unduh PDF Formulir</button>
       <button class="primary full" id="new-suggestion">Ajukan Saran Lain</button>
+    </div>
+
+    <div class="card" id="track-card">
+      <h2>Lacak Saran</h2>
+      <p class="muted">Masukkan kode registrasi saran Anda untuk melihat status dan timeline-nya.</p>
+      <div class="row">
+        <label style="flex:2">Kode Registrasi<input id="track-code" maxlength="30" placeholder="Contoh: SS-IPP-202612-001"></label>
+        <button class="primary" id="track-btn" type="button">Lacak</button>
+      </div>
+      <p class="error" id="track-error"></p>
+      <div id="track-result" class="hidden">
+        <h3 id="track-title"></h3>
+        <p id="track-meta" class="muted"></p>
+        <div id="track-badges" style="margin-bottom:10px"></div>
+        <h3>Status &amp; Timeline (8 Tahap)</h3>
+        <ol class="timeline" id="track-timeline"></ol>
+        <h3>Rincian Reward</h3>
+        <div class="table-wrap"><table><tbody id="track-reward"></tbody></table></div>
+        <div class="row" style="margin-top:12px">
+          <button class="secondary" id="track-close" type="button">Tutup</button>
+          <button class="secondary hidden" id="track-revise" type="button">Lengkapi / Revisi Saran</button>
+          <button class="secondary hidden" id="track-pdf" type="button">Unduh PDF Formulir</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -296,7 +317,7 @@
     </div>
   </section>
 </main>
-<footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement • Together for Continuous Improvement</footer>
+<footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement • Together for Continuous Improvement • <a href="/skema">Lihat Skema &amp; Reward</a></footer>
 <script src="app.js"></script>
 </body>
 </html>

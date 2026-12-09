@@ -60,6 +60,7 @@ img { max-width: 100%; height: auto; }
   font-size: 14px; border-radius: 12px; cursor: pointer;
 }
 .mainnav button.active { background: var(--teal); border-color: var(--teal); color: #fff; box-shadow: 0 4px 12px rgba(14, 124, 123, 0.35); }
+.mainnav[hidden] { display: none !important; } /* nav default hidden di HTML — tanpa ini, display:flex di atas mengalahkan atribut hidden dan nav berkedip saat load */
 .mainnav button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 
 main { max-width: 960px; margin: 0 auto; padding: 16px 12px 32px; width: 100%; }
@@ -167,6 +168,7 @@ th { background: #f0f4f7; color: var(--navy); }
 details { margin-bottom: 10px; }
 summary { cursor: pointer; font-weight: 700; color: var(--navy); padding: 8px 0; }
 footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px 12px 28px; }
+footer a { color: inherit; font-weight: 700; }
 
 /* Tablet */
 @media (min-width: 641px) {
