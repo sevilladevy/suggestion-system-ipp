@@ -16,7 +16,7 @@
 //                                          package pg murni JavaScript, tanpa native build)
 //
 // Skema yang dipakai (sesuai dokumen skema final yang disetujui):
-//   - 6 kategori, workflow 8 tahap, penilaian komite skor 100.
+//   - 7 kategori, workflow 8 tahap, penilaian komite skor 100.
 //   - Cutoff bulanan tanggal 25 pukul 17.00; rapat komite maks tanggal 7,
 //     pengumuman tanggal 10, pelaksanaan maks 30 hari kerja, pembayaran
 //     reward Terbukti paling lambat tanggal 25 bulan berikutnya.
@@ -43,6 +43,7 @@ const CATEGORIES = [
   { id: 'produktivitas', name: 'Produktivitas', example: 'Perbaikan layout kerja, jig atau alat bantu, penyederhanaan langkah proses.' },
   { id: 'lingkungan', name: 'Lingkungan (5R)', example: 'Pengelolaan scrap dan limbah, kerapian area kerja, pengurangan sampah plastik.' },
   { id: 'tempat-kerja', name: 'Tempat Kerja & Lainnya', example: 'Kenyamanan area kerja, komunikasi antarshift, ide di luar kategori di atas.' },
+  { id: 'lainnya', name: 'Lainnya', example: 'Ide perbaikan lain yang tidak masuk ke enam kategori di atas.' },
 ];
 
 const WORKFLOW = [
@@ -144,13 +145,19 @@ function maskNik(nik) {
 // formulir; dikirim ke frontend lewat /api/scheme).
 // Field Shift sudah dihapus atas permintaan Riza (2026-12-09) — kolom
 // `shift` di database lama tetap ada, tapi tidak lagi dipakai/ditampilkan.
-const DEPARTMENTS = ['Produksi', 'Quality', 'Warehouse Material', 'Warehouse Finished Goods', 'Delivery', 'Purchase', 'Marketing', 'Engineering', 'HR/GA'];
+const DEPARTMENTS = ['Produksi', 'Quality', 'Warehouse Material', 'Warehouse Finished Goods', 'Delivery', 'Purchase', 'Marketing', 'Engineering', 'HR/GA', 'PPIC', 'Lainnya'];
 function parseTeamMembers(raw) {
   return String(raw || '').split(',').map((x) => x.trim()).filter(Boolean);
 }
-function resolveDepartment(department) {
+function resolveDepartment(department, other) {
   const d = String(department || '').trim();
   if (!DEPARTMENTS.includes(d)) return { error: 'Departemen tidak dikenal' };
+  if (d === 'Lainnya') {
+    const o = String(other || '').trim();
+    if (!o) return { error: 'Departemen Lainnya wajib diisi' };
+    if (o.length > 100) return { error: 'Departemen Lainnya maks. 100 karakter' };
+    return { value: o };
+  }
   return { value: d };
 }
 function validateTeam(isTeam, teamMembersRaw) {
@@ -596,7 +603,7 @@ const PATCHABLE = ['status', 'supervisor_comment', 'supervisor_support',
   'attachment_name', 'attachment_type', 'estimated_savings', 'estimated_time_saved'];
 // Field yang boleh diubah pengusul lewat revisi (PUT) — bukan data identitas
 // maupun penilaian komite; revisi mengembalikan status ke Verifikasi.
-const REVISABLE = ['title', 'category', 'current_condition', 'proposal', 'benefit',
+const REVISABLE = ['title', 'category', 'department', 'current_condition', 'proposal', 'benefit',
   'implementation', 'attachment', 'attachment_name', 'attachment_type',
   'is_team', 'team_members', 'estimated_savings', 'estimated_time_saved'];
 const REVISABLE_STATUSES = ['Diajukan', 'Verifikasi', 'Revisi'];
@@ -613,7 +620,7 @@ function validateFormInput(b, isRevision) {
     if (!/^[A-Za-z0-9]{4,20}$/.test(String(b.nik).trim())) return { error: 'NIK hanya boleh huruf/angka, 4-20 karakter' };
   }
   if ('department' in b) {
-    const r = resolveDepartment(b.department);
+    const r = resolveDepartment(b.department, b.department_other);
     if (r.error) return { error: r.error };
   }
   if ('category' in b && b.category && !CATEGORIES.some((c) => c.id === b.category)) return { error: 'Kategori tidak dikenal' };
@@ -656,7 +663,7 @@ const server = http.createServer(async (req, res) => {
       }
       const verr = validateFormInput(b, false);
       if (verr.error) return sendJson(res, 400, { error: verr.error });
-      const dept = resolveDepartment(b.department);
+      const dept = resolveDepartment(b.department, b.department_other);
       const team = validateTeam(b.is_team === true, b.team_members);
       if (team.error) return sendJson(res, 400, { error: team.error });
       const s = await store.createSuggestion({
@@ -716,6 +723,11 @@ const server = http.createServer(async (req, res) => {
         if (team.error) return sendJson(res, 400, { error: team.error });
         patch.is_team = ('is_team' in patch) ? patch.is_team === true : cur.is_team;
         patch.team_members = team.members.join(', ');
+      }
+      if ('department' in patch) {
+        const r = resolveDepartment(patch.department, b.department_other);
+        if (r.error) return sendJson(res, 400, { error: r.error });
+        patch.department = r.value;
       }
       const merged = { ...cur, ...patch };
       patch.completeness_score = completenessScore(merged);

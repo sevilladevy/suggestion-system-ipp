@@ -9,7 +9,7 @@ let currentAdmin = null;
 let editingId = null;
 let attachmentFile = { data: '', name: '', type: '' };
 
-const DEPARTMENTS_FALLBACK = ['Produksi', 'Quality', 'Warehouse Material', 'Warehouse Finished Goods', 'Delivery', 'Purchase', 'Marketing', 'Engineering', 'HR/GA'];
+const DEPARTMENTS_FALLBACK = ['Produksi', 'Quality', 'Warehouse Material', 'Warehouse Finished Goods', 'Delivery', 'Purchase', 'Marketing', 'Engineering', 'HR/GA', 'PPIC', 'Lainnya'];
 function maskNik(nik) {
   const v = String(nik || '');
   if (!v) return '-';
@@ -78,26 +78,6 @@ function isValidUrl(v) {
   } catch (_) { return false; }
 }
 function attachmentOk(v) { return isValidImageDataUri(v) || isValidUrl(v); }
-function completenessScore(d) {
-  let s = 0;
-  if (textOk(d.title, 3, 10)) s++;
-  if (textOk(d.current_condition, 5, 20)) s++;
-  if (textOk(d.proposal, 5, 20)) s++;
-  if (textOk(d.benefit, 3, 10)) s++;
-  if (attachmentOk(d.attachment)) s++;
-  if (textOk(d.implementation, 3, 10)) s++;
-  return s;
-}
-function completenessChecks(d) {
-  return [
-    textOk(d.title, 3, 10),
-    textOk(d.current_condition, 5, 20),
-    textOk(d.proposal, 5, 20),
-    textOk(d.benefit, 3, 10),
-    attachmentOk(d.attachment),
-    textOk(d.implementation, 3, 10),
-  ];
-}
 function parseTeamMembers(raw) {
   return String(raw || '').split(',').map((x) => x.trim()).filter(Boolean);
 }
@@ -195,6 +175,8 @@ async function loadScheme() {
   const dsel = $('#department-select');
   if (dsel) dsel.innerHTML = '<option value="">— Pilih departemen —</option>' + departments
     .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+  if (dsel) dsel.addEventListener('change', toggleDepartmentOther);
+  toggleDepartmentOther();
   const fstat = $('#filter-status');
   fstat.innerHTML = '<option value="">Semua status</option>' + scheme.statuses
     .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
@@ -206,7 +188,16 @@ async function loadScheme() {
       <input type="number" min="0" max="${c.max}" value="0" data-score="${c.id}">
     </label>`).join('');
   $$('#admin-scores input').forEach((i) => i.addEventListener('input', updateAdminPreview));
-  renderCompleteness();
+}
+function toggleDepartmentOther() {
+  const dsel = $('#department-select');
+  const wrap = $('#department-other-wrap');
+  const other = $('#department-other');
+  if (!dsel || !wrap) return;
+  const isOther = dsel.value === 'Lainnya';
+  wrap.classList.toggle('hidden', !isOther);
+  if (other) other.required = isOther;
+  if (!isOther && other) other.value = '';
 }
 function renderScheme() {
   if (!scheme) return;
@@ -262,22 +253,6 @@ function renderAttachmentPreview() {
     $('#attachment-preview-name').textContent = '';
   }
 }
-function renderCompleteness() {
-  if (!scheme) return;
-  const d = formData();
-  const score = completenessScore(d);
-  const items = scheme.completeness_items;
-  const checks = completenessChecks(d);
-  $('#completeness-list').innerHTML = items.map((it, i) =>
-    `<li class="${checks[i] ? 'done' : ''}">${escapeHtml(it)}</li>`).join('');
-  $('#completeness-score').textContent = `${score} / 6`;
-  const est = participationReward(score);
-  $('#participation-est').textContent = fmtRp(est) + (est > 0 ? ' voucher / poin' : '');
-  $('#participation-note').textContent = score <= 1
-    ? 'Skor 0-1: formulir akan dikembalikan untuk dilengkapi (maks. 7 hari kerja).'
-    : 'Maks. 2 saran berbayar per orang per bulan.';
-}
-$('#suggest-form').addEventListener('input', renderCompleteness);
 $('#attachment-file').addEventListener('change', (e) => {
   const file = e.target.files && e.target.files[0];
   $('#form-error').textContent = '';
@@ -297,7 +272,6 @@ $('#attachment-file').addEventListener('change', (e) => {
   reader.onload = () => {
     attachmentFile = { data: String(reader.result || ''), name: file.name, type: file.type };
     renderAttachmentPreview();
-    renderCompleteness();
   };
   reader.onerror = () => { $('#form-error').textContent = 'Gagal membaca file bukti.'; };
   reader.readAsDataURL(file);
@@ -306,7 +280,6 @@ $('#attachment-remove').addEventListener('click', () => {
   attachmentFile = { data: '', name: '', type: '' };
   $('#attachment-file').value = '';
   renderAttachmentPreview();
-  renderCompleteness();
 });
 $('#cancel-revise').addEventListener('click', () => {
   editingId = null;
@@ -319,16 +292,26 @@ function resetForm() {
   $('#submit-btn').textContent = 'Kirim Saran';
   $('#form-title').textContent = 'Formulir Saran Perbaikan';
   $('#cancel-revise').classList.add('hidden');
-  renderCompleteness();
+  toggleDepartmentOther();
 }
 function prefillFormForRevision(s) {
   const f = $('#suggest-form');
   f.name.value = s.name || '';
   f.nik.value = s.nik || '';
   const depts = scheme.departments || DEPARTMENTS_FALLBACK;
-  // Departemen lama (di luar 9 pilihan baru) tidak bisa dipilih lagi:
-  // pengusul revisi wajib memilih salah satu dari daftar baru.
-  f.department.value = depts.includes(s.department) ? s.department : '';
+  const stdDepts = depts.filter((d) => d !== 'Lainnya');
+  // Departemen lama (di luar daftar baru) dianggap sebagai "Lainnya".
+  if (stdDepts.includes(s.department)) {
+    f.department.value = s.department;
+    f.department_other.value = '';
+  } else if (s.department) {
+    f.department.value = 'Lainnya';
+    f.department_other.value = s.department;
+  } else {
+    f.department.value = '';
+    f.department_other.value = '';
+  }
+  toggleDepartmentOther();
   f.title.value = s.title || '';
   f.category.value = s.category || '';
   f.current_condition.value = s.current_condition || '';
@@ -354,7 +337,6 @@ function prefillFormForRevision(s) {
   $('#cancel-revise').classList.remove('hidden');
   $('#success-card').classList.add('hidden');
   $('#form-card').classList.remove('hidden');
-  renderCompleteness();
   showTab('submit', true);
   $('#form-card').scrollIntoView({ behavior: 'smooth' });
 }
@@ -368,8 +350,9 @@ $('#suggest-form').addEventListener('submit', async (e) => {
   if (tErr) { $('#form-error').textContent = tErr; return; }
   const nik = String(f.get('nik') || '').trim();
   if (nik && !/^[A-Za-z0-9]{4,20}$/.test(nik)) { $('#form-error').textContent = 'NIK hanya boleh huruf/angka, 4-20 karakter.'; return; }
+  if (f.get('department') === 'Lainnya' && !String(f.get('department_other') || '').trim()) { $('#form-error').textContent = 'Departemen Lainnya wajib diisi.'; return; }
   const body = {
-    name: f.get('name'), nik, department: f.get('department'),
+    name: f.get('name'), nik, department: f.get('department'), department_other: f.get('department_other') || '',
     title: f.get('title'), category: f.get('category'),
     current_condition: f.get('current_condition'), proposal: f.get('proposal'),
     benefit: f.get('benefit'), implementation: f.get('implementation') || '',
@@ -382,8 +365,8 @@ $('#suggest-form').addEventListener('submit', async (e) => {
   try {
     let s;
     if (editingId) {
-      const revisable = (({ title, category, current_condition, proposal, benefit, implementation, attachment, attachment_name, attachment_type, estimated_savings, estimated_time_saved, is_team, team_members }) =>
-        ({ title, category, current_condition, proposal, benefit, implementation, attachment, attachment_name, attachment_type, estimated_savings, estimated_time_saved, is_team, team_members }))(body);
+      const revisable = (({ title, category, department, department_other, current_condition, proposal, benefit, implementation, attachment, attachment_name, attachment_type, estimated_savings, estimated_time_saved, is_team, team_members }) =>
+        ({ title, category, department, department_other, current_condition, proposal, benefit, implementation, attachment, attachment_name, attachment_type, estimated_savings, estimated_time_saved, is_team, team_members }))(body);
       s = await api(`/api/suggestions/${editingId}`, { method: 'PUT', body: JSON.stringify(revisable) });
       editingId = null;
       $('#submit-btn').textContent = 'Kirim Saran';
@@ -395,7 +378,7 @@ $('#suggest-form').addEventListener('submit', async (e) => {
     $('#form-card').classList.add('hidden');
     $('#success-card').classList.remove('hidden');
     $('#success-code').textContent = s.code;
-    $('#success-detail').textContent = `${s.title} • Periode ${s.period_label} • Status ${s.status} • Skor kelengkapan ${s.completeness_score}/6 • Estimasi Partisipasi ${fmtRp(s.participation_reward)}`;
+    $('#success-detail').textContent = `${s.title} • Periode ${s.period_label}`;
     $('#success-card').scrollIntoView({ behavior: 'smooth' });
   } catch (err) { $('#form-error').textContent = err.message; }
 });

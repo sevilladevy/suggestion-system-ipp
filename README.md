@@ -22,8 +22,8 @@ jadi di production `DATABASE_URL` wajib di-set.
 
 ## Skema singkat (sesuai dokumen skema final yang disetujui)
 
-**6 kategori:** Safety / K3, Kualitas, Efisiensi & Biaya, Produktivitas,
-Lingkungan (5R), Tempat Kerja & Lainnya.
+**7 kategori:** Safety / K3, Kualitas, Efisiensi & Biaya, Produktivitas,
+Lingkungan (5R), Tempat Kerja & Lainnya, Lainnya.
 
 **Workflow 8 tahap:** Pengajuan → Registrasi & Verifikasi Awal (Admin, 2 hari
 kerja) → Review Atasan Langsung (3 hari kerja) → Penilaian Komite (rapat
@@ -67,7 +67,7 @@ Finance/GA.
 | `GET /healthz` | `{"ok":true,"store":"postgres"\|"json"}` |
 | `GET /api/scheme` | Kategori, workflow, skor, reward, cutoff, verifikasi |
 | `GET /api/suggestions?q=&status=&category=&period=` | Daftar saran (terbaru dulu) |
-| `POST /api/suggestions` | Buat saran; nomor registrasi `SS-IPP-YYYYMM-001` per periode, skor kelengkapan & estimasi Partisipasi dihitung otomatis |
+| `POST /api/suggestions` | Buat saran; nomor registrasi `SS-IPP-YYYYMM-001` per periode, skor kelengkapan dihitung otomatis di server (tidak ditampilkan ke pengusul) |
 | `GET /api/suggestions/:id` | Detail satu saran |
 | `PATCH /api/suggestions/:id` | Ubah status, skor komite (5 kriteria + total otomatis), PIC, penghematan terverifikasi, flag safety, verifikasi efektivitas |
 | `PUT /api/suggestions/:id` | Revisi pengusul (status Diajukan/Verifikasi/Revisi saja): kode registrasi tetap, skor kelengkapan dihitung ulang, status kembali ke Verifikasi |
@@ -76,18 +76,22 @@ Finance/GA.
 
 ## Halaman
 
-- `/` — halaman pengusul: banner campaign, formulir Ajukan Saran dengan
-  checklist kelengkapan live dan estimasi reward Partisipasi. Bukti pendukung
-  diunggah sebagai file gambar (JPG/PNG/WebP, maks. 2 MB) atau tautan valid;
-  skor kelengkapan memakai jumlah kata minimal dan menolak teks filler.
-  NIK di daftar/detail hanya tampil 4 digit terakhir; Admin melihat NIK
-  lengkap di panel Admin & Komite. Departemen memakai dropdown
-  standar (9 pilihan: Produksi, Quality, Warehouse Material, Warehouse
-  Finished Goods, Delivery, Purchase, Marketing, Engineering, HR/GA).
-  Field Shift sudah dihapus. Saran berstatus Revisi bisa dilengkapi lewat tombol revisi di
-  detail tanpa membuat nomor registrasi baru. Nav
-  disembunyikan di halaman ini (seperti Visitor: tamu/pengusul hanya
-  melihat alurnya).
+- `/` — halaman pengusul: banner campaign, formulir Ajukan Saran.
+  Skor kelengkapan dan estimasi reward Partisipasi TIDAK ditampilkan ke
+  pengusul saat mengisi formulir maupun di kartu sukses (hanya kode
+  registrasi, judul, dan periode); skor tetap dihitung server dan terlihat
+  di panel Admin & Komite. Bukti pendukung diunggah sebagai file gambar
+  (JPG/PNG/WebP, maks. 2 MB) atau tautan valid; skor kelengkapan memakai
+  jumlah kata minimal dan menolak teks filler. NIK di daftar/detail hanya
+  tampil 4 digit terakhir; Admin melihat NIK lengkap di panel Admin &
+  Komite. Departemen memakai dropdown standar (11 pilihan: Produksi,
+  Quality, Warehouse Material, Warehouse Finished Goods, Delivery,
+  Purchase, Marketing, Engineering, HR/GA, PPIC, Lainnya — bila pilih
+  Lainnya, isi nama departemen di kolom teks). Kategori ada 7 pilihan
+  (termasuk Lainnya). Field Shift sudah dihapus. Saran berstatus Revisi
+  bisa dilengkapi lewat tombol revisi di detail tanpa membuat nomor
+  registrasi baru. Nav disembunyikan di halaman ini (seperti Visitor:
+  tamu/pengusul hanya melihat alurnya).
 - `/monitor` — Daftar Saran (pencarian, filter status/kategori, detail +
   timeline 8 tahap, rincian reward).
 - `/skema` — Skema & Reward lengkap.

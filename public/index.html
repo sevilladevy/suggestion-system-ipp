@@ -52,12 +52,13 @@
           <label style="flex:1">NIK<input name="nik" maxlength="20" pattern="[A-Za-z0-9]{4,20}" title="NIK hanya huruf/angka, 4-20 karakter" placeholder="NIK karyawan"></label>
         </div>
         <label>Departemen *<select name="department" id="department-select" required></select></label>
-        <label>Judul Saran *<input name="title" required minlength="10" maxlength="120" placeholder="Judul yang jelas dan spesifik (min. 3 kata)"></label>
+        <label id="department-other-wrap" class="hidden">Departemen Lainnya *<input name="department_other" id="department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
+        <label>Judul Saran *<input name="title" required minlength="10" maxlength="120" placeholder="Judul yang jelas dan spesifik"></label>
         <label>Kategori *<select name="category" id="category-select" required></select></label>
-        <label>Kondisi Saat Ini (masalah yang terlihat, lokasi jelas) *<textarea name="current_condition" rows="3" required maxlength="2000" placeholder="Jelaskan kondisi saat ini dan lokasinya (min. 5 kata)"></textarea></label>
-        <label>Usulan Perbaikan *<textarea name="proposal" rows="3" required maxlength="2000" placeholder="Usulan yang konkret dan bisa dilaksanakan (min. 5 kata)"></textarea></label>
+        <label>Kondisi Saat Ini (masalah yang terlihat, lokasi jelas) *<textarea name="current_condition" rows="3" required maxlength="2000" placeholder="Jelaskan kondisi saat ini dan lokasinya"></textarea></label>
+        <label>Usulan Perbaikan *<textarea name="proposal" rows="3" required maxlength="2000" placeholder="Usulan yang konkret dan bisa dilaksanakan"></textarea></label>
         <label>Manfaat yang Diharapkan *<textarea name="benefit" rows="2" required maxlength="1000" placeholder="Manfaatnya apa? Sebutkan angka bila bisa (waktu, biaya, cacat, risiko)"></textarea></label>
-        <label>Cara Pelaksanaan yang Diusulkan<textarea name="implementation" rows="2" maxlength="1000" placeholder="Langkah pelaksanaannya seperti apa (min. 3 kata untuk 1 poin)"></textarea></label>
+        <label>Cara Pelaksanaan yang Diusulkan<textarea name="implementation" rows="2" maxlength="1000" placeholder="Langkah pelaksanaannya seperti apa"></textarea></label>
         <div class="row">
           <label style="flex:1">Estimasi Penghematan (Rp/tahun, opsional)<input name="estimated_savings" type="number" min="0" step="1" placeholder="Contoh: 12000000"></label>
           <label style="flex:1">Estimasi Waktu Dihemat (menit/bulan, opsional)<input name="estimated_time_saved" type="number" min="0" step="1" placeholder="Contoh: 360"></label>
@@ -72,13 +73,9 @@
           <button type="button" class="secondary" id="attachment-remove" style="min-height:40px;margin-top:6px">Hapus File</button>
         </div>
         <label>atau tempel tautan bukti (https://…)<input name="attachment" placeholder="Contoh: https://drive.google.com/…"></label>
-        <p class="muted" style="font-size:13px;margin-top:-6px">Poin bukti hanya dihitung untuk file gambar valid atau tautan valid — keterangan teks bebas tidak dihitung.</p>
+        <p class="muted" style="font-size:13px;margin-top:-6px">Unggah gambar atau tempel tautan bukti yang valid.</p>
         <label class="inline"><input type="checkbox" name="is_team" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Saran tim (maks. 3 orang — reward dibagi rata)</label>
         <label>Anggota Tim (bila saran tim)<input name="team_members" placeholder="Nama anggota tim lainnya, pisahkan dengan koma (1-2 orang)"></label>
-
-        <h3>Skor Kelengkapan (live)</h3>
-        <ul class="checklist" id="completeness-list"></ul>
-        <div class="reward-est">Skor kelengkapan: <b id="completeness-score">0 / 6</b><br>Estimasi reward Partisipasi: <b id="participation-est">Rp0</b><br><span class="muted" id="participation-note"></span></div>
 
         <p class="error" id="form-error"></p>
         <button type="submit" class="primary full" id="submit-btn">Kirim Saran</button>
@@ -139,7 +136,7 @@
     <div class="card">
       <h2>Skema &amp; Reward</h2>
       <p>Sistem untuk menampung ide perbaikan dari seluruh karyawan, menilainya secara adil dan transparan, melaksanakannya, lalu memberikan penghargaan kepada pengusul.</p>
-      <h3>Enam Kategori Saran</h3>
+      <h3>Tujuh Kategori Saran</h3>
       <div id="scheme-categories"></div>
       <h3>Workflow 8 Tahap</h3>
       <ol class="timeline" id="scheme-workflow"></ol>
