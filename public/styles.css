@@ -198,3 +198,10 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px
 
 /* Preview file bukti yang diunggah */
 .attachment-preview { max-width: 240px; max-height: 180px; border-radius: 10px; border: 1px solid var(--border); display: block; }
+
+/* Auth bar */
+.authbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto; }
+.authbar #auth-status { color: #fff; opacity: .9; font-size: 13px; }
+button.small { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+.authbar .secondary { background: rgba(255,255,255,.16); color: #fff; box-shadow: none; }
+.authbar .secondary:hover { background: rgba(255,255,255,.28); }

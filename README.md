@@ -60,19 +60,83 @@ Finance/GA.
 | Terbaik Tahunan | Juara 1 Rp300.000, Juara 2 Rp200.000, Juara 3 Rp100.000 + piagam |
 | Saran tim (maks. 3 orang) | Reward dibagi rata |
 
+## Login berbasis role
+
+Ada 3 role, dan pembatasannya ditegakkan di **server** (bukan hanya
+sembunyikan tombol di client). Endpoint sensitif mengembalikan 401 bila
+belum login dan 403 bila role tidak cukup.
+
+| Role | Cara dapat akun | Yang boleh dilakukan |
+|---|---|---|
+| **User (Pengusul)** | Daftar sendiri (Nama, NIK, Departemen, password). Username = NIK. | Ajukan saran (boleh juga tanpa login lewat QR), lihat Skema & Reward, lacak saran miliknya (filter "Hanya saran saya"), revisi saran miliknya bila status Diajukan/Verifikasi/Revisi, unduh PDF Formulir saran miliknya, lihat Daftar Saran publik (NIK tetap tersensor). |
+| **Komite (Tim Penilai)** | Hanya dibuat oleh Admin di Kelola Pengguna — tidak bisa daftar sendiri. Wajib login. | Semua fitur User, plus: lihat semua saran, beri skor 5 kriteria komite (total 100), beri Keputusan + Alasan, lihat rincian reward terhitung (read-only), export CSV. **Tidak boleh:** hapus saran, kelola pengguna, ubah PIC/jadwal/penghematan terverifikasi/verifikasi efektivitas, ubah status ke Selesai. |
+| **Admin (HRD/GA + IT)** | Akun pertama dari env `SUGGESTION_ADMIN_USER` / `SUGGESTION_ADMIN_PASSWORD`; akun tambahan hanya dibuat Admin yang sudah login. | Semua fitur Komite, plus: Verifikasi Awal (Lapis 1), Review Atasan (komentar + dukungan), ubah status apapun, tunjuk PIC + Jadwal + Perkiraan Biaya, isi Penghematan Terverifikasi (wajib diverifikasi Finance/GA), flag Safety risiko tinggi, Verifikasi Efektivitas (Lapis 3), tetapkan Terbaik Bulanan/Tahunan (juara 1-3 dari saran Selesai), Kelola Pengguna (buat/nonaktifkan akun, reset password), hapus saran, Laporan Ringkas per periode, export CSV. |
+
+**Cara login pertama kali (Admin):** sebelum deploy, set 3 env var di
+Render — `SESSION_SECRET` (secret acak panjang, misal hasil
+`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`),
+`SUGGESTION_ADMIN_USER`, dan `SUGGESTION_ADMIN_PASSWORD`. Saat server
+pertama kali jalan, akun Admin itu dibuat otomatis (bila belum ada) dan
+password-nya disimpan sebagai hash scrypt. **Jangan kirim password itu di
+chat dan jangan commit file `.env`.** Bila env itu tidak di-set, login
+admin tidak bisa dibuat otomatis. Setelah login sebagai Admin, buat akun
+Komite di Kelola Pengguna (username bebas, misal `komite1`), lalu Komite
+login dengan username + password itu. Pengusul daftar sendiri dari halaman
+utama (tombol Daftar) dengan NIK sebagai username.
+
+Teknis: password disimpan HANYA sebagai hash scrypt (Node `crypto`,
+tidak ada password default di kode). Sesi memakai cookie `httpOnly` +
+token HMAC stateless (user id + token version + expiry 7 hari,
+ditandatangani `SESSION_SECRET`); ganti password / nonaktifkan akun
+menaikkan token version sehingga token lama tidak berlaku. Saran yang
+diajukan saat login dikaitkan ke akun pengusul; saran anonim (tanpa login)
+dikaitkan bila NIK-nya sama saat pengusul login.
+
+## Generate PDF Formulir Submitted
+
+Tombol **Unduh PDF Formulir** ada di Detail Saran (untuk pemilik yang
+login, serta Komite/Admin untuk saran apapun) dan di kartu sukses setelah
+submit. Endpoint `GET /api/suggestions/:id/pdf` (login sebagai pemilik /
+Komite / Admin, atau token unduhan 1 jam yang diberikan saat submit anonim)
+menghasilkan PDF A4 yang diunduh sebagai `<kode>.pdf`.
+
+Isi PDF: kop IPP (logo ter-embed), judul "Formulir Saran Perbaikan
+(Submitted)", Kode Registrasi, Periode, Tanggal Pengajuan, Status, Data
+Pengusul (Nama, NIK — tersensor kecuali untuk Admin, Departemen), Judul,
+Kategori, Kondisi Saat Ini, Usulan Perbaikan, Manfaat yang Diharapkan,
+Cara Pelaksanaan, Estimasi Penghematan/Waktu, Anggota Tim, Foto/Bukti
+(thumbnail bila file gambar, tautan bila hanya tautan), Timeline workflow
+8 tahap dengan tahap saat ini ditandai, Skor Kelengkapan + Skor Komite +
+Rincian Reward (bila sudah dinilai), dan baris tanda tangan Pengusul /
+Atasan Langsung / Komite / Admin. PDF dibuat dengan `pdfkit` (murni JS,
+tanpa native build, tanpa layanan online).
+
 ## API
 
-| Method & path | Keterangan |
-|---|---|
-| `GET /healthz` | `{"ok":true,"store":"postgres"\|"json"}` |
-| `GET /api/scheme` | Kategori, workflow, skor, reward, cutoff, verifikasi |
-| `GET /api/suggestions?q=&status=&category=&period=` | Daftar saran (terbaru dulu) |
-| `POST /api/suggestions` | Buat saran; nomor registrasi `SS-IPP-YYYYMM-001` per periode, skor kelengkapan dihitung otomatis di server (tidak ditampilkan ke pengusul) |
-| `GET /api/suggestions/:id` | Detail satu saran |
-| `PATCH /api/suggestions/:id` | Ubah status, skor komite (5 kriteria + total otomatis), PIC, penghematan terverifikasi, flag safety, verifikasi efektivitas |
-| `PUT /api/suggestions/:id` | Revisi pengusul (status Diajukan/Verifikasi/Revisi saja): kode registrasi tetap, skor kelengkapan dihitung ulang, status kembali ke Verifikasi |
-| `DELETE /api/suggestions/:id` | Hapus saran |
-| `GET /api/export.csv` | Unduh CSV semua saran |
+| Method & path | Keterangan | Akses |
+|---|---|---|
+| `GET /healthz` | `{"ok":true,"store":"postgres"\|"json"}` | Publik |
+| `GET /api/scheme` | Kategori, workflow, skor, reward, cutoff, verifikasi | Publik |
+| `GET /api/suggestions?q=&status=&category=&period=&mine=1` | Daftar saran (terbaru dulu); `mine=1` hanya saran milik akun yang login | Publik; `mine=1` wajib login |
+| `POST /api/suggestions` | Buat saran; nomor registrasi `SS-IPP-YYYYMM-001` per periode, skor kelengkapan dihitung otomatis di server (tidak ditampilkan ke pengusul). Boleh tanpa login (QR). | Publik |
+| `GET /api/suggestions/:id` | Detail satu saran (NIK disensor kecuali Admin) | Publik |
+| `GET /api/suggestions/:id/pdf` | Unduh PDF Formulir Submitted | Pemilik / Komite / Admin, atau token unduhan 1 jam |
+| `PATCH /api/suggestions/:id` | Komite: skor 5 kriteria + Keputusan + Alasan + status terbatas (bukan Selesai). Admin: semua field (status, PIC, penghematan terverifikasi, flag safety, verifikasi efektivitas). | Komite/Admin |
+| `PUT /api/suggestions/:id` | Revisi pengusul (status Diajukan/Verifikasi/Revisi saja): kode registrasi tetap, skor kelengkapan dihitung ulang, status kembali ke Verifikasi | Login + pemilik/Admin |
+| `DELETE /api/suggestions/:id` | Hapus saran | Admin |
+| `GET /api/export.csv` | Unduh CSV semua saran | Komite/Admin |
+| `POST /api/auth/register` | Daftar akun Pengusul (username = NIK) | Publik |
+| `POST /api/auth/login` | Login (cookie sesi httpOnly) | Publik |
+| `POST /api/auth/logout` | Keluar (hapus cookie sesi) | Login |
+| `GET /api/auth/me` | Akun yang sedang login | Login |
+| `POST /api/auth/change-password` | Ganti password sendiri | Login |
+| `GET /api/auth/users` | Daftar pengguna | Admin |
+| `POST /api/auth/users` | Buat akun (komite/admin/user) | Admin |
+| `PATCH /api/auth/users/:id` | Nonaktifkan/aktifkan, ubah role, reset password | Admin |
+| `GET /api/awards?type=&period=` | Daftar juara Terbaik Bulanan/Tahunan | Publik |
+| `POST /api/awards` | Tetapkan juara 1-3 dari saran Selesai | Admin |
+| `DELETE /api/awards/:id` | Hapus penetapan juara | Admin |
+| `GET /api/report?period=YYYY-MM` | Laporan ringkas per periode | Admin |
 
 ## Halaman
 
@@ -130,6 +194,10 @@ Gratis, tanpa kartu — sama seperti Visitor Induction IPP.
 3. Di **Environment**, tambah `DATABASE_URL` dan tempel connection
    string **pooled** Neon dari langkah 1. Jangan isi di `render.yaml`
    (file itu hanya mendeklarasikan kuncinya, nilainya diisi di dashboard).
+   Tambah juga `SESSION_SECRET` (secret acak panjang),
+   `SUGGESTION_ADMIN_USER`, dan `SUGGESTION_ADMIN_PASSWORD` untuk akun
+   Admin pertama — lihat bagian "Login berbasis role" di atas. Tanpa
+   ketiganya, login Admin tidak bisa dibuat otomatis.
 4. Deploy. Cek log: server berjalan dengan `(postgres)`. Cek
    `https://<nama-service>.onrender.com/healthz` — harus membalas
    `{"ok":true,"store":"postgres"}`.
@@ -138,14 +206,14 @@ Gratis, tanpa kartu — sama seperti Visitor Induction IPP.
 
 ### 3. Cloudflare DNS + custom domain
 
-Subdomain yang diusulkan: **`saran.ptipp.app`**
+Subdomain yang dipakai sekarang: **`ss.ptipp.app`** (dulu diusulkan `saran.ptipp.app`)
 
-1. Di Cloudflare (DNS `ptipp.app`), tambah CNAME `saran` → alamat
+1. Di Cloudflare (DNS `ptipp.app`), tambah CNAME `ss` → alamat
    Render service (`<nama-service>.onrender.com`), mode **DNS only**
    (proxy dimatikan, awan abu-abu) — sama seperti `visit.ptipp.app`.
 2. Di Render → service → **Settings → Custom Domain** → tambah
-   `saran.ptipp.app`, ikuti verifikasi DNS sampai statusnya verified.
-3. Uji `https://saran.ptipp.app`, `/healthz`, dan kirim 1 saran uji
+   `ss.ptipp.app`, ikuti verifikasi DNS sampai statusnya verified.
+3. Uji `https://ss.ptipp.app`, `/healthz`, dan kirim 1 saran uji
    (lalu hapus dari Admin bila tidak diperlukan).
 
 ### Tabel Postgres

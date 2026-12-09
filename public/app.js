@@ -8,6 +8,9 @@ let currentDetail = null;
 let currentAdmin = null;
 let editingId = null;
 let attachmentFile = { data: '', name: '', type: '' };
+let currentUser = null;
+let lastCreatedId = null;
+let lastPdfToken = null;
 
 const DEPARTMENTS_FALLBACK = ['Produksi', 'Quality', 'Warehouse Material', 'Warehouse Finished Goods', 'Delivery', 'Purchase', 'Marketing', 'Engineering', 'HR/GA', 'PPIC', 'Lainnya'];
 function maskNik(nik) {
@@ -18,11 +21,14 @@ function maskNik(nik) {
 }
 
 async function api(path, opts) {
-  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const res = await fetch(path, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...opts });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Terjadi kesalahan');
   return data;
 }
+function isStaff() { return currentUser && (currentUser.role === 'komite' || currentUser.role === 'admin'); }
+function isAdmin() { return currentUser && currentUser.role === 'admin'; }
+function roleLabel(role) { return { user: 'Pengusul', komite: 'Komite', admin: 'Admin' }[role] || role; }
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -151,6 +157,7 @@ function showTab(name, push) {
   $('#tab-' + name).classList.add('active');
   if (name === 'list') loadList();
   if (name === 'scheme') renderScheme();
+  if (name === 'admin') { applyRoleVisibility(); if (isAdmin()) { loadUsers(); loadAwards(); } }
   if (push && history.replaceState) history.replaceState(null, '', TAB_PATHS[name]);
   window.scrollTo({ top: 0 });
 }
@@ -177,6 +184,23 @@ async function loadScheme() {
     .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
   if (dsel) dsel.addEventListener('change', toggleDepartmentOther);
   toggleDepartmentOther();
+  const rsel = $('#register-department');
+  if (rsel) {
+    rsel.innerHTML = '<option value="">— Pilih departemen —</option>' + departments
+      .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+    rsel.addEventListener('change', () => {
+      const wrap = $('#register-department-other-wrap');
+      const other = $('#register-department-other');
+      if (!wrap) return;
+      const isOther = rsel.value === 'Lainnya';
+      wrap.classList.toggle('hidden', !isOther);
+      if (other) other.required = isOther;
+      if (!isOther && other) other.value = '';
+    });
+  }
+  const usel = $('#user-department');
+  if (usel) usel.innerHTML = '<option value="">— (opsional) —</option>' + departments
+    .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
   const fstat = $('#filter-status');
   fstat.innerHTML = '<option value="">Semua status</option>' + scheme.statuses
     .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
@@ -375,10 +399,13 @@ $('#suggest-form').addEventListener('submit', async (e) => {
     } else {
       s = await api('/api/suggestions', { method: 'POST', body: JSON.stringify(body) });
     }
+    lastCreatedId = s.id;
+    lastPdfToken = s.pdf_token || null;
     $('#form-card').classList.add('hidden');
     $('#success-card').classList.remove('hidden');
     $('#success-code').textContent = s.code;
     $('#success-detail').textContent = `${s.title} • Periode ${s.period_label}`;
+    $('#success-pdf').classList.remove('hidden');
     $('#success-card').scrollIntoView({ behavior: 'smooth' });
   } catch (err) { $('#form-error').textContent = err.message; }
 });
@@ -386,6 +413,88 @@ $('#new-suggestion').addEventListener('click', () => {
   $('#success-card').classList.add('hidden');
   $('#form-card').classList.remove('hidden');
   resetForm();
+});
+
+// --- Autentikasi & role ---
+async function loadMe() {
+  try { currentUser = await api('/api/auth/me'); }
+  catch (_) { currentUser = null; }
+}
+function updateAuthUI() {
+  const st = $('#auth-status');
+  if (st) st.textContent = currentUser
+    ? `Masuk sebagai ${currentUser.name} (${roleLabel(currentUser.role)})`
+    : 'Belum login — pengajuan tanpa login tetap bisa';
+  $('#btn-login').classList.toggle('hidden', !!currentUser);
+  $('#btn-register').classList.toggle('hidden', !!currentUser);
+  $('#btn-logout').classList.toggle('hidden', !currentUser);
+  const mineWrap = $('#filter-mine-wrap');
+  if (mineWrap) mineWrap.classList.toggle('hidden', !currentUser);
+  applyRoleVisibility();
+}
+function applyRoleVisibility() {
+  const staff = isStaff();
+  const admin = isAdmin();
+  // Panel Admin & Komite hanya untuk Komite/Admin.
+  const gate = $('#admin-gate');
+  if (gate) gate.classList.toggle('hidden', staff);
+  const panelWrap = $('#admin-panel');
+  if (panelWrap && !staff) panelWrap.classList.add('hidden');
+  // Field khusus Admin disembunyikan + dinonaktifkan untuk Komite.
+  $$('[data-admin-only]').forEach((el) => {
+    const isCard = el.id === 'users-card' || el.id === 'awards-card' || el.id === 'report-card';
+    if (isCard) { el.classList.toggle('hidden', !admin); return; }
+    el.classList.toggle('hidden', !admin);
+    el.querySelectorAll('input, select, textarea, button').forEach((i) => { i.disabled = !admin; });
+  });
+  const exp = $('#export-csv');
+  if (exp) exp.disabled = !staff;
+}
+function showAuth(mode) {
+  $('#auth-card').classList.remove('hidden');
+  $('#auth-title').textContent = mode === 'register' ? 'Daftar Akun Pengusul' : 'Masuk';
+  $('#login-form').classList.toggle('hidden', mode !== 'login');
+  $('#register-form').classList.toggle('hidden', mode !== 'register');
+  $('#form-card').classList.add('hidden');
+  $('#success-card').classList.add('hidden');
+  showTab('submit', false);
+  $('#auth-card').scrollIntoView({ behavior: 'smooth' });
+}
+$('#btn-login').addEventListener('click', () => showAuth('login'));
+$('#btn-register').addEventListener('click', () => showAuth('register'));
+$('#admin-gate-login').addEventListener('click', () => showAuth('login'));
+$('#auth-tab-login').addEventListener('click', () => showAuth('login'));
+$('#auth-tab-register').addEventListener('click', () => showAuth('register'));
+$('#btn-logout').addEventListener('click', async () => {
+  try { await api('/api/auth/logout', { method: 'POST', body: '{}' }); } catch (_) {}
+  currentUser = null; lastCreatedId = null; lastPdfToken = null;
+  updateAuthUI(); loadList();
+});
+$('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#login-error').textContent = '';
+  const f = new FormData(e.target);
+  try {
+    currentUser = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username: f.get('username'), password: f.get('password') }) });
+    $('#auth-card').classList.add('hidden');
+    $('#form-card').classList.remove('hidden');
+    updateAuthUI(); loadList();
+  } catch (err) { $('#login-error').textContent = err.message; }
+});
+$('#register-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#register-error').textContent = '';
+  const f = new FormData(e.target);
+  if (f.get('password') !== f.get('password2')) { $('#register-error').textContent = 'Password dan ulangi password tidak sama.'; return; }
+  try {
+    currentUser = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({
+      name: f.get('name'), nik: f.get('nik'), department: f.get('department'),
+      department_other: f.get('department_other') || '', password: f.get('password'),
+    }) });
+    $('#auth-card').classList.add('hidden');
+    $('#form-card').classList.remove('hidden');
+    updateAuthUI(); loadList();
+  } catch (err) { $('#register-error').textContent = err.message; }
 });
 
 // --- Daftar saran ---
@@ -397,6 +506,8 @@ async function loadList() {
   if (q) params.set('q', q);
   if (status) params.set('status', status);
   if (category) params.set('category', category);
+  const mineBox = $('#filter-mine');
+  if (mineBox && mineBox.checked && currentUser) params.set('mine', '1');
   suggestions = await api('/api/suggestions' + (params.toString() ? '?' + params.toString() : ''));
   const el = $('#suggestion-list');
   if (!suggestions.length) {
@@ -416,7 +527,11 @@ $('#refresh-list').addEventListener('click', loadList);
 $('#filter-q').addEventListener('input', loadList);
 $('#filter-status').addEventListener('change', loadList);
 $('#filter-category').addEventListener('change', loadList);
-$('#export-csv').addEventListener('click', () => { window.location.href = '/api/export.csv'; });
+$('#filter-mine').addEventListener('change', loadList);
+$('#export-csv').addEventListener('click', () => {
+  if (!isStaff()) { alert('Unduh CSV hanya untuk Komite dan Admin. Silakan login dulu.'); return; }
+  window.location.href = '/api/export.csv';
+});
 
 function renderTimeline(s) {
   const stage = s.stage || 1;
@@ -458,7 +573,10 @@ function openDetail(id) {
     ['Catatan Efektivitas', s.effectiveness_note || '-'],
   ].map(([k, v, raw]) => `<div><b>${escapeHtml(k)}</b><br>${raw ? v : escapeHtml(v)}</div>`).join('');
   const reviseBtn = $('#detail-revise');
-  if (reviseBtn) reviseBtn.classList.toggle('hidden', !['Diajukan', 'Verifikasi', 'Revisi'].includes(s.status));
+  const canRevise = ['Diajukan', 'Verifikasi', 'Revisi'].includes(s.status) && (isAdmin() || s.is_owner);
+  if (reviseBtn) reviseBtn.classList.toggle('hidden', !canRevise);
+  const pdfBtn = $('#detail-pdf');
+  if (pdfBtn) pdfBtn.classList.toggle('hidden', !(s.can_pdf || (lastCreatedId === s.id && lastPdfToken)));
   $('#detail-reward').innerHTML = `
     <tr><td>Skor Kelengkapan</td><td>${s.completeness_score} / 6</td><td>Partisipasi: ${fmtRp(r.participation)}</td></tr>
     <tr><td>Skor Komite</td><td>${s.committee_total} / 100 (${bandLabel(s.committee_total)})</td><td>Diterima: ${fmtRp(r.accepted)}</td></tr>
@@ -467,6 +585,18 @@ function openDetail(id) {
   $('#detail-card').scrollIntoView({ behavior: 'smooth' });
 }
 $('#detail-close').addEventListener('click', () => $('#detail-card').classList.add('hidden'));
+$('#detail-pdf').addEventListener('click', () => {
+  if (!currentDetail) return;
+  let url = `/api/suggestions/${currentDetail.id}/pdf`;
+  if (!currentUser && lastCreatedId === currentDetail.id && lastPdfToken) url += `?token=${encodeURIComponent(lastPdfToken)}`;
+  window.location.href = url;
+});
+$('#success-pdf').addEventListener('click', () => {
+  if (!lastCreatedId) return;
+  let url = `/api/suggestions/${lastCreatedId}/pdf`;
+  if (lastPdfToken) url += `?token=${encodeURIComponent(lastPdfToken)}`;
+  window.location.href = url;
+});
 $('#detail-revise').addEventListener('click', () => {
   if (currentDetail) prefillFormForRevision(currentDetail);
 });
@@ -501,6 +631,11 @@ function updateAdminPreview() {
   document.getElementById(id).addEventListener('change', updateAdminPreview);
 });
 function loadAdmin(s) {
+  if (!isStaff()) {
+    $('#admin-error').textContent = 'Login sebagai Komite atau Admin dulu untuk membuka panel ini.';
+    showAuth('login');
+    return;
+  }
   currentAdmin = s;
   $('#admin-empty').classList.add('hidden');
   $('#admin-panel').classList.remove('hidden');
@@ -539,8 +674,10 @@ $('#admin-load').addEventListener('click', async () => {
 });
 $('#admin-save').addEventListener('click', async () => {
   if (!currentAdmin) return;
+  if (!isStaff()) { $('#admin-error').textContent = 'Login sebagai Komite atau Admin dulu.'; return; }
   $('#admin-error').textContent = '';
-  const patch = {
+  // Komite hanya boleh kirim skor + keputusan + status (server juga menolak field lain).
+  const patch = isAdmin() ? {
     status: $('#admin-status').value,
     supervisor_comment: $('#admin-supervisor').value,
     supervisor_support: $('#admin-support').checked,
@@ -554,6 +691,11 @@ $('#admin-save').addEventListener('click', async () => {
     high_risk_safety: $('#admin-safety').checked,
     effectiveness: $('#admin-effectiveness').value,
     effectiveness_note: $('#admin-eff-note').value,
+  } : {
+    status: $('#admin-status').value,
+    ...adminScoresFromInputs(),
+    committee_decision: $('#admin-decision').value,
+    committee_reason: $('#admin-reason').value,
   };
   try {
     const s = await api(`/api/suggestions/${currentAdmin.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
@@ -564,6 +706,7 @@ $('#admin-save').addEventListener('click', async () => {
 });
 $('#admin-delete').addEventListener('click', async () => {
   if (!currentAdmin) return;
+  if (!isAdmin()) { $('#admin-error').textContent = 'Hanya Admin yang boleh menghapus saran.'; return; }
   if (!confirm(`Hapus saran ${currentAdmin.code}?`)) return;
   await api(`/api/suggestions/${currentAdmin.id}`, { method: 'DELETE' });
   currentAdmin = null;
@@ -571,4 +714,102 @@ $('#admin-delete').addEventListener('click', async () => {
   $('#admin-empty').classList.remove('hidden');
 });
 
-loadScheme();
+// --- Kelola Pengguna (Admin) ---
+async function loadUsers() {
+  if (!isAdmin()) return;
+  try {
+    const users = await api('/api/auth/users');
+    $('#user-list').innerHTML = users.map((u) => `
+      <div class="suggestion" data-id="${u.id}">
+        <b>${escapeHtml(u.name)}</b> — ${escapeHtml(u.username)} • ${roleLabel(u.role)} • ${escapeHtml(u.department || '-')} • ${u.active ? 'Aktif' : 'Nonaktif'}
+        <div class="row" style="margin-top:8px">
+          <button class="secondary" data-act="toggle">${u.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+          <button class="secondary" data-act="reset">Reset Password</button>
+        </div>
+      </div>`).join('') || '<p class="muted">Belum ada pengguna.</p>';
+    $$('#user-list .suggestion').forEach((card) => {
+      const id = Number(card.dataset.id);
+      card.querySelector('[data-act="toggle"]').addEventListener('click', async () => {
+        const u = users.find((x) => x.id === id);
+        try { await api(`/api/auth/users/${id}`, { method: 'PATCH', body: JSON.stringify({ active: !u.active }) }); loadUsers(); }
+        catch (e) { alert(e.message); }
+      });
+      card.querySelector('[data-act="reset"]').addEventListener('click', async () => {
+        const pw = prompt('Password baru untuk pengguna ini (min. 8 karakter):');
+        if (!pw) return;
+        try { await api(`/api/auth/users/${id}`, { method: 'PATCH', body: JSON.stringify({ password: pw }) }); alert('Password berhasil direset.'); }
+        catch (e) { alert(e.message); }
+      });
+    });
+  } catch (e) { $('#user-list').innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`; }
+}
+$('#user-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#user-error').textContent = '';
+  const f = new FormData(e.target);
+  try {
+    await api('/api/auth/users', { method: 'POST', body: JSON.stringify({
+      username: f.get('username'), name: f.get('name'), role: f.get('role'),
+      department: f.get('department') || '', password: f.get('password'),
+    }) });
+    e.target.reset();
+    loadUsers();
+    alert('Pengguna berhasil dibuat.');
+  } catch (err) { $('#user-error').textContent = err.message; }
+});
+
+// --- Terbaik Bulanan/Tahunan (Admin) ---
+async function loadAwards() {
+  if (!isAdmin()) return;
+  try {
+    const awards = await api('/api/awards');
+    const rows = await api('/api/suggestions?period=');
+    const byId = {};
+    rows.forEach((r) => { byId[r.id] = r; });
+    $('#award-list').innerHTML = awards.map((a) => {
+      const s = byId[a.suggestion_id];
+      return `<div class="suggestion" data-id="${a.id}">
+        <b>${a.type === 'bulanan' ? 'Bulanan' : 'Tahunan'} ${escapeHtml(a.period)} — Juara ${a.rank}</b> — ${s ? escapeHtml(s.code + ' — ' + s.title) : 'Saran #' + a.suggestion_id}
+        <div class="row" style="margin-top:8px"><button class="secondary" data-act="del">Hapus</button></div>
+      </div>`;
+    }).join('') || '<p class="muted">Belum ada juara yang ditetapkan.</p>';
+    $$('#award-list .suggestion').forEach((card) => {
+      card.querySelector('[data-act="del"]').addEventListener('click', async () => {
+        try { await api(`/api/awards/${card.dataset.id}`, { method: 'DELETE' }); loadAwards(); }
+        catch (e) { alert(e.message); }
+      });
+    });
+  } catch (e) { $('#award-list').innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`; }
+}
+$('#award-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#award-error').textContent = '';
+  const f = new FormData(e.target);
+  try {
+    const rows = await api('/api/suggestions?q=' + encodeURIComponent(f.get('code')));
+    const s = rows.find((x) => x.code === String(f.get('code')).trim()) || rows[0];
+    if (!s) throw new Error('Saran tidak ditemukan');
+    await api('/api/awards', { method: 'POST', body: JSON.stringify({ type: f.get('type'), period: f.get('period'), rank: Number(f.get('rank')), suggestion_id: s.id }) });
+    e.target.reset();
+    loadAwards();
+    alert('Juara berhasil ditetapkan.');
+  } catch (err) { $('#award-error').textContent = err.message; }
+});
+
+// --- Laporan Ringkas (Admin) ---
+$('#report-load').addEventListener('click', async () => {
+  const period = $('#report-period').value.trim();
+  try {
+    const r = await api('/api/report' + (period ? `?period=${encodeURIComponent(period)}` : ''));
+    const kv = (obj) => Object.entries(obj).map(([k, v]) => `${escapeHtml(k)}: <b>${v}</b>`).join('<br>') || '-';
+    $('#report-output').innerHTML = `
+      <p><b>Periode ${escapeHtml(r.period_label)}</b> — Total saran: <b>${r.total}</b> • Selesai: <b>${r.selesai}</b></p>
+      <p><b>Per Status</b><br>${kv(r.by_status)}</p>
+      <p><b>Per Departemen</b><br>${kv(r.by_department)}</p>
+      <p><b>Per Kategori</b><br>${kv(r.by_category)}</p>
+      <p>Total penghematan terverifikasi: <b>${fmtRp(r.total_verified_savings)}</b><br>Total reward terhitung: <b>${fmtRp(r.total_reward)}</b></p>`;
+  } catch (e) { $('#report-output').innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`; }
+});
+
+// --- Init: login dulu, baru skema ---
+(async () => { await loadMe(); await loadScheme(); updateAuthUI(); })();

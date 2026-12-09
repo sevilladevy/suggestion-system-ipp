@@ -25,10 +25,21 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { URL } = require('url');
+let PDFDocument = null;
+try { PDFDocument = require('pdfkit'); } catch (_) { PDFDocument = null; }
 
 const PORT = process.env.PORT || 3000;
 const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
+// Secret untuk menandatangani token sesi (HMAC). WAJIB di-set di Render
+// sebagai SESSION_SECRET. Bila tidak di-set, dibuat acak saat start dan
+// semua sesi menjadi tidak persisten antar-restart (diperingatkan di log).
+const SESSION_SECRET = (process.env.SESSION_SECRET || '').trim() || crypto.randomBytes(32).toString('hex');
+const SESSION_SECRET_FROM_ENV = Boolean((process.env.SESSION_SECRET || '').trim());
+const ADMIN_BOOT_USER = (process.env.SUGGESTION_ADMIN_USER || '').trim();
+const ADMIN_BOOT_PASS = process.env.SUGGESTION_ADMIN_PASSWORD || '';
+const SESSION_MAX_AGE_MS = 7 * 24 * 3600 * 1000; // 7 hari
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -141,6 +152,289 @@ function maskNik(nik) {
   if (v.length <= 4) return '****';
   return '****' + v.slice(-4);
 }
+
+// ---------------------------------------------------------------------------
+// Autentikasi berbasis role: user (pengusul), komite (tim penilai), admin.
+// - Username = NIK (untuk pengusul) atau username yang dibuat Admin.
+// - Password HANYA disimpan sebagai hash scrypt (Node crypto), tidak pernah
+//   plaintext dan tidak ada password default di kode.
+// - Sesi memakai cookie httpOnly + token HMAC (secret dari env
+//   SESSION_SECRET). Token stateless: user.id + token_version + expiry,
+//   ditandatangani HMAC-SHA256. Mengganti password / menonaktifkan akun
+//   menaikkan token_version sehingga token lama tidak berlaku lagi.
+// - Akun admin pertama dibuat dari env SUGGESTION_ADMIN_USER /
+//   SUGGESTION_ADMIN_PASSWORD (lihat ensureBootstrapAdmin di bawah).
+// ---------------------------------------------------------------------------
+function normalizeUser(row) {
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    username: row.username,
+    name: row.name,
+    nik: row.nik || '',
+    department: row.department || '',
+    role: row.role || 'user',
+    active: row.active === true || row.active === 1 || row.active === 't',
+    token_version: Number(row.token_version) || 0,
+    password_hash: row.password_hash || '',
+    created_at: toIso(row.created_at),
+    updated_at: toIso(row.updated_at),
+  };
+}
+function publicUser(u) {
+  if (!u) return null;
+  const { password_hash, ...rest } = u;
+  return rest;
+}
+function normalizeAward(row) {
+  if (!row) return null;
+  return { id: Number(row.id), type: row.type, period: row.period, rank: Number(row.rank), suggestion_id: Number(row.suggestion_id), created_at: toIso(row.created_at) };
+}
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(password), salt, 64, { N: 16384, r: 8, p: 1 });
+  return `scrypt$16384$8$1$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+function verifyPassword(password, stored) {
+  try {
+    const parts = String(stored || '').split('$');
+    if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
+    const [, N, r, p, saltHex, hashHex] = parts;
+    const hash = crypto.scryptSync(String(password), Buffer.from(saltHex, 'hex'), 64, { N: Number(N), r: Number(r), p: Number(p) });
+    return crypto.timingSafeEqual(hash, Buffer.from(hashHex, 'hex'));
+  } catch (_) { return false; }
+}
+function hmacHex(data) {
+  return crypto.createHmac('sha256', SESSION_SECRET).update(String(data)).digest('hex');
+}
+function signSessionToken(user) {
+  const expiry = Date.now() + SESSION_MAX_AGE_MS;
+  const payload = `${user.id}.${user.token_version || 0}.${expiry}`;
+  const sig = hmacHex(payload);
+  return Buffer.from(`${payload}.${sig}`).toString('base64url');
+}
+function verifySessionToken(token) {
+  try {
+    const decoded = Buffer.from(String(token || ''), 'base64url').toString('utf8');
+    const parts = decoded.split('.');
+    if (parts.length !== 4) return null;
+    const [id, tokenVersion, expiry, sig] = parts;
+    const payload = `${id}.${tokenVersion}.${expiry}`;
+    const expected = Buffer.from(hmacHex(payload), 'utf8');
+    const actual = Buffer.from(sig, 'utf8');
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
+    if (Number(expiry) < Date.now()) return null;
+    return { id: Number(id), token_version: Number(tokenVersion) };
+  } catch (_) { return null; }
+}
+function signPdfToken(suggestionId) {
+  const expiry = Date.now() + 3600 * 1000; // 1 jam, untuk unduhan setelah submit anonim
+  const payload = `pdf.${suggestionId}.${expiry}`;
+  return Buffer.from(`${payload}.${hmacHex(payload)}`).toString('base64url');
+}
+function verifyPdfToken(token, suggestionId) {
+  try {
+    const decoded = Buffer.from(String(token || ''), 'base64url').toString('utf8');
+    const parts = decoded.split('.');
+    if (parts.length !== 4 || parts[0] !== 'pdf') return false;
+    const [, id, expiry, sig] = parts;
+    if (Number(id) !== Number(suggestionId)) return false;
+    if (Number(expiry) < Date.now()) return false;
+    const payload = `pdf.${id}.${expiry}`;
+    const expected = Buffer.from(hmacHex(payload), 'utf8');
+    const actual = Buffer.from(sig, 'utf8');
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  } catch (_) { return false; }
+}
+function parseCookies(req) {
+  const out = {};
+  const header = req.headers.cookie || '';
+  header.split(';').forEach((part) => {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  });
+  return out;
+}
+async function getAuthUser(req) {
+  const token = parseCookies(req).ss_session;
+  if (!token) return null;
+  const v = verifySessionToken(token);
+  if (!v) return null;
+  const user = await store.getUser(v.id);
+  if (!user || !user.active) return null;
+  if (Number(user.token_version || 0) !== Number(v.token_version)) return null;
+  return user;
+}
+function setSessionCookie(res, user, req) {
+  const secure = (req.headers['x-forwarded-proto'] || '') === 'https';
+  const attrs = [`ss_session=${signSessionToken(user)}`, 'HttpOnly', 'Path=/', 'SameSite=Lax', `Max-Age=${Math.floor(SESSION_MAX_AGE_MS / 1000)}`];
+  if (secure) attrs.push('Secure');
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+function clearSessionCookie(res) {
+  res.setHeader('Set-Cookie', 'ss_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0');
+}
+// Mengembalikan user bila login, bila tidak mengirim 401/403 dan null.
+async function requireAuth(req, res, roles) {
+  const user = await getAuthUser(req);
+  if (!user) { sendJson(res, 401, { error: 'Silakan login dulu' }); return null; }
+  if (roles && roles.length && !roles.includes(user.role)) { sendJson(res, 403, { error: 'Role Anda tidak berhak melakukan tindakan ini' }); return null; }
+  return user;
+}
+function isOwnerOf(user, s) {
+  if (!user || !s) return false;
+  if (user.role === 'admin') return true;
+  if (s.owner_user_id && Number(s.owner_user_id) === Number(user.id)) return true;
+  const un = String(user.nik || user.username || '').toLowerCase();
+  if (!un) return false;
+  return [s.nik, s.owner_nik].some((v) => v && String(v).toLowerCase() === un);
+}
+// Tampilan saran ke client: NIK lengkap hanya untuk Admin; untuk role lain
+// NIK disensor. is_owner / can_pdf dihitung dari viewer agar UI tahu
+// tombol Revisi dan Unduh PDF boleh tampil atau tidak.
+function viewSuggestion(s, viewer) {
+  if (!s) return null;
+  const out = { ...s };
+  if (!(viewer && viewer.role === 'admin')) out.nik = maskNik(s.nik);
+  out.is_owner = isOwnerOf(viewer, s);
+  out.can_pdf = Boolean(viewer && (viewer.role === 'admin' || viewer.role === 'komite' || out.is_owner));
+  return out;
+}
+async function ensureBootstrapAdmin() {
+  if (!ADMIN_BOOT_USER || !ADMIN_BOOT_PASS) {
+    console.log('SUGGESTION_ADMIN_USER/PASSWORD belum di-set: akun admin awal tidak dibuat otomatis. Set kedua env var di Render untuk login admin pertama.');
+    return;
+  }
+  const existing = await store.getUserByUsername(ADMIN_BOOT_USER);
+  if (existing) return;
+  await store.createUser({
+    username: ADMIN_BOOT_USER,
+    name: ADMIN_BOOT_USER,
+    nik: /^[A-Za-z0-9]{4,20}$/.test(ADMIN_BOOT_USER) ? ADMIN_BOOT_USER : '',
+    department: '',
+    role: 'admin',
+    password_hash: hashPassword(ADMIN_BOOT_PASS),
+    active: true,
+  });
+  console.log('Akun admin awal dibuat dari env SUGGESTION_ADMIN_USER (username tidak ditampilkan di log ini).');
+}
+
+// ---------------------------------------------------------------------------
+// Generate PDF Formulir Saran (Submitted) — pdfkit (murni JS, tanpa native
+// build). Logo IPP diambil dari data URI yang sudah tertanam di
+// public/index.html, bukan dari internet.
+// ---------------------------------------------------------------------------
+function pdfTextSafe(v) {
+  return String(v ?? '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\u2013|\u2014/g, '-').replace(/\u2022/g, '-');
+}
+function getLogoBuffer() {
+  try {
+    const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+    const m = html.match(/<img class="logo" src="data:image\/png;base64,([A-Za-z0-9+/=]+)"/);
+    return m ? Buffer.from(m[1], 'base64') : null;
+  } catch (_) { return null; }
+}
+function generateSuggestionPdf(s, viewer) {
+  if (!PDFDocument) throw new Error('Library PDF (pdfkit) belum ter-install. Jalankan: npm install');
+  const isAdmin = viewer && viewer.role === 'admin';
+  const nikShown = isAdmin ? (s.nik || '-') : maskNik(s.nik);
+  const catName = (CATEGORIES.find((c) => c.id === s.category) || {}).name || s.category;
+  const r = computeRewards(s);
+  const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: `Formulir Saran Perbaikan ${s.code}`, Author: 'PT Injeksi Plastik Pasifik' } });
+    const chunks = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    const W = 595 - 96; // lebar isi A4 dengan margin 48
+    const line = () => { doc.moveTo(48, doc.y).lineTo(48 + W, doc.y).strokeColor('#d9dee6').stroke(); };
+    const heading = (t) => { doc.moveDown(0.6); doc.font('Helvetica-Bold').fontSize(12).fillColor('#0f2a4a').text(pdfTextSafe(t)); doc.moveDown(0.2); };
+    const field = (label, value) => {
+      doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f2a4a').text(pdfTextSafe(label));
+      doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text(pdfTextSafe(value || '-'), { width: W });
+      doc.moveDown(0.25);
+    };
+    const logo = getLogoBuffer();
+    if (logo) { try { doc.image(logo, 48, 36, { fit: [64, 64] }); } catch (_) { /* logo rusak: lanjut tanpa logo */ } }
+    doc.font('Helvetica-Bold').fontSize(15).fillColor('#0f2a4a').text('PT INJEKSI PLASTIK PASIFIK', 122, 42, { width: W - 74 });
+    doc.font('Helvetica').fontSize(10).fillColor('#5b6b7c').text('Suggestion System - Your Idea, Our Improvement', 122, 62, { width: W - 74 });
+    doc.y = 112;
+    line();
+    doc.moveDown(0.5);
+    doc.font('Helvetica-Bold').fontSize(16).fillColor('#0f2a4a').text('Formulir Saran Perbaikan (Submitted)', { align: 'center' });
+    doc.font('Helvetica').fontSize(10).fillColor('#5b6b7c').text(`Kode Registrasi: ${s.code}  |  Periode: ${s.period_label}  |  Status: ${s.status}`, { align: 'center' });
+    doc.moveDown(0.4);
+    line();
+    heading('Data Pengusul');
+    field('Nama', s.name);
+    field('NIK', nikShown);
+    field('Departemen', s.department);
+    field('Tanggal Pengajuan', s.created_at ? new Date(s.created_at).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' }) : '-');
+    heading('Isi Saran');
+    field('Judul Saran', s.title);
+    field('Kategori', catName);
+    field('Kondisi Saat Ini', s.current_condition);
+    field('Usulan Perbaikan', s.proposal);
+    field('Manfaat yang Diharapkan', s.benefit);
+    field('Cara Pelaksanaan', s.implementation || '-');
+    field('Estimasi Penghematan (pengusul)', s.estimated_savings != null ? `Rp${Number(s.estimated_savings).toLocaleString('id-ID')} /tahun` : '-');
+    field('Estimasi Waktu Dihemat (pengusul)', s.estimated_time_saved != null ? `${s.estimated_time_saved} menit/bulan` : '-');
+    field('Anggota Tim', s.is_team ? (s.team_members || '-') : 'Perorangan');
+    heading('Foto / Bukti Pendukung');
+    const att = String(s.attachment || '');
+    if (att.startsWith('data:image/')) {
+      try {
+        const b64 = att.split(',')[1] || '';
+        const buf = Buffer.from(b64, 'base64');
+        doc.image(buf, { fit: [220, 160] });
+        doc.moveDown(0.3);
+        doc.font('Helvetica').fontSize(10).fillColor('#5b6b7c').text(pdfTextSafe(s.attachment_name || 'Bukti pendukung (gambar terlampir)'));
+      } catch (_) { doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text('Bukti gambar terlampir (tidak dapat ditampilkan di PDF).'); }
+    } else if (att) {
+      doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text(pdfTextSafe(att), { width: W });
+    } else {
+      doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text('-');
+    }
+    heading('Timeline Workflow (8 Tahap)');
+    WORKFLOW.forEach((w) => {
+      const mark = w.n < (s.stage || 1) ? '[selesai]' : (w.n === (s.stage || 1) ? '[tahap saat ini]' : '[belum]');
+      doc.font(w.n === (s.stage || 1) ? 'Helvetica-Bold' : 'Helvetica').fontSize(10).fillColor('#1c2733')
+        .text(pdfTextSafe(`${w.n}. ${w.name} - ${w.actor} ${mark}`), { width: W });
+    });
+    heading('Penilaian & Reward');
+    doc.font('Helvetica').fontSize(11).fillColor('#1c2733')
+      .text(pdfTextSafe(`Skor Kelengkapan: ${s.completeness_score} / 6 - Partisipasi: Rp${r.participation_reward.toLocaleString('id-ID')}`), { width: W });
+    if (s.committee_total > 0 || s.committee_decision) {
+      doc.font('Helvetica').fontSize(11).fillColor('#1c2733')
+        .text(pdfTextSafe(`Skor Komite: ${s.committee_total} / 100 - Diterima: Rp${r.accepted_reward.toLocaleString('id-ID')}`), { width: W });
+      doc.font('Helvetica').fontSize(11).fillColor('#1c2733')
+        .text(pdfTextSafe(`Keputusan Komite: ${s.committee_decision || '-'} - ${s.committee_reason || ''}`), { width: W });
+      doc.font('Helvetica').fontSize(11).fillColor('#1c2733')
+        .text(pdfTextSafe(`Terbukti Berdampak: Rp${r.proven_reward.toLocaleString('id-ID')} - Total Reward: Rp${r.total_reward.toLocaleString('id-ID')}`), { width: W });
+      if (s.verified_savings != null) doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text(pdfTextSafe(`Penghematan Terverifikasi: Rp${Number(s.verified_savings).toLocaleString('id-ID')} /tahun`), { width: W });
+      doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text(pdfTextSafe(`Verifikasi Efektivitas: ${s.effectiveness || 'belum'}`), { width: W });
+    } else {
+      doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text('Belum dinilai komite.', { width: W });
+    }
+    heading('Tanda Tangan');
+    const sign = (label, name) => {
+      doc.font('Helvetica').fontSize(10).fillColor('#1c2733').text(pdfTextSafe(label));
+      doc.moveDown(1.6);
+      doc.font('Helvetica').fontSize(10).fillColor('#1c2733').text('( .................................... )');
+      doc.font('Helvetica').fontSize(10).fillColor('#5b6b7c').text(pdfTextSafe(name || ''));
+      doc.moveDown(0.4);
+    };
+    sign('Pengusul', s.name);
+    sign('Atasan Langsung', '');
+    sign('Komite', '');
+    sign('Admin', '');
+    doc.moveDown(0.5);
+    doc.font('Helvetica').fontSize(9).fillColor('#5b6b7c').text(pdfTextSafe(`Dokumen ini dibuat otomatis oleh Suggestion System IPP pada ${today}. Kode: ${s.code}.`));
+    doc.end();
+  });
+}
+
 // Daftar standar departemen (dipakai validasi server dan dropdown
 // formulir; dikirim ke frontend lewat /api/scheme).
 // Field Shift sudah dihapus atas permintaan Riza (2026-12-09) — kolom
@@ -323,6 +617,8 @@ function normalizeSuggestion(row) {
   const s = { ...defaultSuggestion(), ...row };
   delete s.shift; // Field Shift dihapus dari tampilan/API (kolom DB lama tetap ada).
   s.id = Number(row.id);
+  s.owner_user_id = row.owner_user_id === null || row.owner_user_id === undefined ? null : Number(row.owner_user_id);
+  s.owner_nik = row.owner_nik || '';
   s.is_team = row.is_team === true || row.is_team === 1 || row.is_team === 't';
   s.high_risk_safety = row.high_risk_safety === true || row.high_risk_safety === 1 || row.high_risk_safety === 't';
   s.completeness_score = num(row.completeness_score, 0);
@@ -349,9 +645,16 @@ function loadJsonDb() {
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf8');
     const db = JSON.parse(raw);
-    if (Array.isArray(db.suggestions)) return db;
+    if (Array.isArray(db.suggestions)) {
+      // Migrasi: database JSON lama belum punya users/awards.
+      if (!Array.isArray(db.users)) db.users = [];
+      if (!db.nextUserId) db.nextUserId = db.users.length + 1;
+      if (!Array.isArray(db.awards)) db.awards = [];
+      if (!db.nextAwardId) db.nextAwardId = db.awards.length + 1;
+      return db;
+    }
   } catch (_) { /* file belum ada / rusak -> baru */ }
-  const db = { suggestions: [], nextSuggestionId: 1 };
+  const db = { suggestions: [], nextSuggestionId: 1, users: [], nextUserId: 1, awards: [], nextAwardId: 1 };
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
   return db;
 }
@@ -368,6 +671,7 @@ function createJsonStore() {
     init: async () => {},
     listSuggestions: async (f) => {
       let rows = [...db.suggestions];
+      if (f.owner_user_id) rows = rows.filter((x) => Number(x.owner_user_id) === Number(f.owner_user_id) || (f.owner_nik && x.owner_nik && String(x.owner_nik).toLowerCase() === String(f.owner_nik).toLowerCase()) || (f.owner_nik && x.nik && String(x.nik).toLowerCase() === String(f.owner_nik).toLowerCase()));
       if (f.status) rows = rows.filter((x) => x.status === f.status);
       if (f.category) rows = rows.filter((x) => x.category === f.category);
       if (f.period) rows = rows.filter((x) => x.period === f.period);
@@ -415,6 +719,49 @@ function createJsonStore() {
       save();
       return true;
     },
+    // --- Pengguna (akun login) ---
+    listUsers: async () => [...db.users].sort((a, b) => a.id - b.id).map(normalizeUser),
+    getUser: async (id) => {
+      const u = db.users.find((x) => x.id === Number(id));
+      return u ? normalizeUser(u) : null;
+    },
+    getUserByUsername: async (username) => {
+      const u = db.users.find((x) => String(x.username).toLowerCase() === String(username || '').trim().toLowerCase());
+      return u ? normalizeUser(u) : null;
+    },
+    createUser: async (data) => {
+      const u = { ...data, id: db.nextUserId++, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      db.users.push(u); save();
+      return normalizeUser(u);
+    },
+    updateUser: async (id, patch) => {
+      const u = db.users.find((x) => x.id === Number(id));
+      if (!u) return null;
+      Object.assign(u, patch);
+      u.updated_at = new Date().toISOString();
+      save();
+      return normalizeUser(u);
+    },
+    // --- Penghargaan Terbaik Bulanan/Tahunan ---
+    listAwards: async (f) => {
+      let rows = [...db.awards];
+      if (f.type) rows = rows.filter((x) => x.type === f.type);
+      if (f.period) rows = rows.filter((x) => x.period === f.period);
+      rows.sort((a, b) => (a.period + a.type + a.rank).localeCompare(b.period + b.type + b.rank));
+      return rows.map(normalizeAward);
+    },
+    createAward: async (data) => {
+      const a = { ...data, id: db.nextAwardId++, created_at: new Date().toISOString() };
+      db.awards.push(a); save();
+      return normalizeAward(a);
+    },
+    deleteAward: async (id) => {
+      const before = db.awards.length;
+      db.awards = db.awards.filter((x) => x.id !== Number(id));
+      if (db.awards.length === before) return false;
+      save();
+      return true;
+    },
   };
 }
 
@@ -441,7 +788,7 @@ function createPgStore() {
   });
   pool.on('error', (err) => console.error('Postgres pool error:', err.message));
 
-  const COLS = ['code', 'name', 'nik', 'department', 'shift', 'title', 'category',
+  const COLS = ['code', 'name', 'nik', 'department', 'shift', 'title', 'category', 'owner_user_id', 'owner_nik',
     'current_condition', 'proposal', 'benefit', 'implementation', 'attachment',
     'attachment_name', 'attachment_type', 'estimated_savings', 'estimated_time_saved',
     'is_team', 'team_members', 'completeness_score', 'period', 'status',
@@ -497,6 +844,35 @@ function createPgStore() {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS users (
+          id SERIAL PRIMARY KEY,
+          username TEXT NOT NULL UNIQUE,
+          name TEXT NOT NULL,
+          nik TEXT NOT NULL DEFAULT '',
+          department TEXT NOT NULL DEFAULT '',
+          role TEXT NOT NULL DEFAULT 'user',
+          password_hash TEXT NOT NULL,
+          active BOOLEAN NOT NULL DEFAULT TRUE,
+          token_version INT NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS awards (
+          id SERIAL PRIMARY KEY,
+          type TEXT NOT NULL,
+          period TEXT NOT NULL,
+          rank INT NOT NULL,
+          suggestion_id INT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          UNIQUE(type, period, rank)
+        );
+      `);
+      await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS owner_user_id INT`);
+      await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS owner_nik TEXT NOT NULL DEFAULT ''`);
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0`);
       // Migrasi aman untuk database yang sudah dibuat sebelum kolom baru ada.
       await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS attachment_name TEXT NOT NULL DEFAULT ''`);
       await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS attachment_type TEXT NOT NULL DEFAULT ''`);
@@ -507,6 +883,7 @@ function createPgStore() {
     listSuggestions: async (f) => {
       const where = [];
       const params = [];
+      if (f.owner_user_id) { params.push(Number(f.owner_user_id)); params.push(String(f.owner_nik || '')); where.push(`(owner_user_id = $${params.length - 1} OR (owner_nik <> '' AND lower(owner_nik) = lower($${params.length})) OR (nik <> '' AND lower(nik) = lower($${params.length})))`); }
       if (f.status) { params.push(f.status); where.push(`status = $${params.length}`); }
       if (f.category) { params.push(f.category); where.push(`category = $${params.length}`); }
       if (f.period) { params.push(f.period); where.push(`period = $${params.length}`); }
@@ -566,6 +943,60 @@ function createPgStore() {
     },
     deleteSuggestion: async (id) => {
       const { rowCount } = await pool.query('DELETE FROM suggestions WHERE id = $1', [Number(id)]);
+      return rowCount > 0;
+    },
+    listUsers: async () => {
+      const { rows } = await pool.query('SELECT * FROM users ORDER BY id');
+      return rows.map(normalizeUser);
+    },
+    getUser: async (id) => {
+      const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [Number(id)]);
+      return rows[0] ? normalizeUser(rows[0]) : null;
+    },
+    getUserByUsername: async (username) => {
+      const { rows } = await pool.query('SELECT * FROM users WHERE lower(username) = lower($1)', [String(username || '').trim()]);
+      return rows[0] ? normalizeUser(rows[0]) : null;
+    },
+    createUser: async (data) => {
+      const { rows } = await pool.query(
+        `INSERT INTO users (username, name, nik, department, role, password_hash, active, token_version)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,0) RETURNING *`,
+        [data.username, data.name, data.nik || '', data.department || '', data.role, data.password_hash, data.active !== false]
+      );
+      return normalizeUser(rows[0]);
+    },
+    updateUser: async (id, patch) => {
+      const sets = [];
+      const params = [];
+      for (const k of ['name', 'nik', 'department', 'role', 'password_hash', 'active', 'token_version']) {
+        if (k in patch) { params.push(patch[k]); sets.push(`${k} = $${params.length}`); }
+      }
+      if (!sets.length) return null;
+      sets.push('updated_at = NOW()');
+      const { rows } = await pool.query(
+        `UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length + 1} RETURNING *`,
+        [...params, Number(id)]
+      );
+      return rows[0] ? normalizeUser(rows[0]) : null;
+    },
+    listAwards: async (f) => {
+      const where = [];
+      const params = [];
+      if (f.type) { params.push(f.type); where.push(`type = $${params.length}`); }
+      if (f.period) { params.push(f.period); where.push(`period = $${params.length}`); }
+      const { rows } = await pool.query(
+        `SELECT * FROM awards${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY period, type, rank`, params);
+      return rows.map(normalizeAward);
+    },
+    createAward: async (data) => {
+      const { rows } = await pool.query(
+        `INSERT INTO awards (type, period, rank, suggestion_id) VALUES ($1,$2,$3,$4) RETURNING *`,
+        [data.type, data.period, Number(data.rank), Number(data.suggestion_id)]
+      );
+      return normalizeAward(rows[0]);
+    },
+    deleteAward: async (id) => {
+      const { rowCount } = await pool.query('DELETE FROM awards WHERE id = $1', [Number(id)]);
       return rowCount > 0;
     },
   };
@@ -647,15 +1078,21 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, SCHEME);
     }
     if (p === '/api/suggestions' && req.method === 'GET') {
+      const viewer = await getAuthUser(req);
+      const mine = url.searchParams.get('mine') === '1';
+      if (mine && !viewer) return sendJson(res, 401, { error: 'Silakan login dulu untuk melihat saran Anda' });
       const rows = await store.listSuggestions({
         status: url.searchParams.get('status') || '',
         category: url.searchParams.get('category') || '',
         period: url.searchParams.get('period') || '',
         q: url.searchParams.get('q') || '',
+        owner_user_id: mine ? viewer.id : '',
+        owner_nik: mine ? (viewer.nik || viewer.username) : '',
       });
-      return sendJson(res, 200, rows);
+      return sendJson(res, 200, rows.map((r) => viewSuggestion(r, viewer)));
     }
     if (p === '/api/suggestions' && req.method === 'POST') {
+      const viewer = await getAuthUser(req); // pengajuan anonim tetap boleh (QR pabrik)
       const b = await readBody(req);
       const required = ['name', 'department', 'title', 'category', 'current_condition', 'proposal', 'benefit'];
       for (const k of required) {
@@ -680,21 +1117,29 @@ const server = http.createServer(async (req, res) => {
         estimated_savings: b.estimated_savings === '' || b.estimated_savings === undefined || b.estimated_savings === null ? null : Number(b.estimated_savings),
         estimated_time_saved: b.estimated_time_saved === '' || b.estimated_time_saved === undefined || b.estimated_time_saved === null ? null : Number(b.estimated_time_saved),
         is_team: b.is_team === true, team_members: team.members.join(', '),
+        owner_user_id: viewer ? viewer.id : null,
+        owner_nik: viewer ? (viewer.nik || viewer.username) : String(b.nik || '').trim(),
       });
-      return sendJson(res, 201, s);
+      const out = viewSuggestion(s, viewer);
+      out.pdf_token = signPdfToken(s.id); // unduh PDF 1 jam setelah submit, juga untuk anonim
+      return sendJson(res, 201, out);
     }
     const oneMatch = p.match(/^\/api\/suggestions\/(\d+)$/);
     if (oneMatch && req.method === 'GET') {
+      const viewer = await getAuthUser(req);
       const s = await store.getSuggestion(Number(oneMatch[1]));
       if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
-      return sendJson(res, 200, s);
+      return sendJson(res, 200, viewSuggestion(s, viewer));
     }
     if (oneMatch && req.method === 'PUT') {
-      // Revisi pengusul: hanya bila status masih Diajukan/Verifikasi/Revisi.
-      // Kode registrasi tetap, skor kelengkapan dihitung ulang, status
-      // kembali ke Verifikasi.
+      // Revisi pengusul: WAJIB login dan harus pemilik saran (atau Admin).
+      // Hanya bila status masih Diajukan/Verifikasi/Revisi. Kode registrasi
+      // tetap, skor kelengkapan dihitung ulang, status kembali ke Verifikasi.
+      const viewer = await requireAuth(req, res);
+      if (!viewer) return;
       const cur = await store.getSuggestion(Number(oneMatch[1]));
       if (!cur) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
+      if (!isOwnerOf(viewer, cur)) return sendJson(res, 403, { error: 'Hanya pemilik saran atau Admin yang boleh merevisi saran ini' });
       if (!REVISABLE_STATUSES.includes(cur.status)) {
         return sendJson(res, 400, { error: `Saran berstatus ${cur.status} sudah tidak bisa direvisi` });
       }
@@ -734,10 +1179,19 @@ const server = http.createServer(async (req, res) => {
       patch.status = 'Verifikasi';
       const s = await store.updateSuggestion(Number(oneMatch[1]), patch);
       if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
-      return sendJson(res, 200, s);
+      return sendJson(res, 200, viewSuggestion(s, viewer));
     }
     if (oneMatch && req.method === 'PATCH') {
+      const viewer = await requireAuth(req, res, ['komite', 'admin']);
+      if (!viewer) return;
       const b = await readBody(req);
+      if (viewer.role === 'komite') {
+        const KOMITE_FIELDS = ['score_benefit', 'score_savings', 'score_ease', 'score_creativity', 'score_replication', 'committee_decision', 'committee_reason', 'status'];
+        const forbidden = Object.keys(b).filter((k) => !KOMITE_FIELDS.includes(k));
+        if (forbidden.length) return sendJson(res, 403, { error: `Komite tidak boleh mengubah: ${forbidden.join(', ')}. PIC, penghematan terverifikasi, dan verifikasi efektivitas hanya Admin.` });
+        if (b.status === 'Selesai') return sendJson(res, 403, { error: 'Komite tidak boleh mengubah status ke Selesai' });
+        if (b.status && !['Penilaian Komite', 'Disetujui', 'Revisi', 'Ditunda', 'Belum Diterima'].includes(b.status)) return sendJson(res, 403, { error: 'Komite hanya boleh mengubah status ke Penilaian Komite / Disetujui / Revisi / Ditunda / Belum Diterima' });
+      }
       const patch = {};
       for (const k of PATCHABLE) if (k in b) patch[k] = b[k];
       // Bila admin mengubah isi saran, hitung ulang skor kelengkapan juga.
@@ -757,14 +1211,18 @@ const server = http.createServer(async (req, res) => {
       }
       const s = await store.updateSuggestion(Number(oneMatch[1]), patch);
       if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
-      return sendJson(res, 200, s);
+      return sendJson(res, 200, viewSuggestion(s, viewer));
     }
     if (oneMatch && req.method === 'DELETE') {
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
       const ok = await store.deleteSuggestion(Number(oneMatch[1]));
       if (!ok) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
       return sendJson(res, 200, { ok: true });
     }
     if (p === '/api/export.csv' && req.method === 'GET') {
+      const viewer = await requireAuth(req, res, ['komite', 'admin']);
+      if (!viewer) return;
       const rows = await store.listSuggestions({
         status: url.searchParams.get('status') || '',
         category: url.searchParams.get('category') || '',
@@ -776,6 +1234,206 @@ const server = http.createServer(async (req, res) => {
       rows.forEach((r) => lines.push([r.code, r.period, r.name, maskNik(r.nik), r.department, r.title, r.category, r.status, r.completeness_score, r.committee_total, r.pic, r.verified_savings || '', r.effectiveness, r.total_reward, r.estimated_savings || '', r.estimated_time_saved || ''].map(esc).join(',')));
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="saran-ipp.csv"' });
       return res.end('\ufeff' + lines.join('\n'));
+    }
+
+
+    // --- Autentikasi & pengguna ---
+    if (p === '/api/auth/register' && req.method === 'POST') {
+      const b = await readBody(req);
+      const name = String(b.name || '').trim();
+      const nik = String(b.nik || '').trim();
+      const password = String(b.password || '');
+      if (!name) return sendJson(res, 400, { error: 'Nama wajib diisi' });
+      if (!/^[A-Za-z0-9]{4,20}$/.test(nik)) return sendJson(res, 400, { error: 'NIK hanya boleh huruf/angka, 4-20 karakter' });
+      if (password.length < 8) return sendJson(res, 400, { error: 'Password minimal 8 karakter' });
+      const dept = resolveDepartment(b.department, b.department_other);
+      if (dept.error) return sendJson(res, 400, { error: dept.error });
+      const existing = await store.getUserByUsername(nik);
+      if (existing) return sendJson(res, 409, { error: 'NIK ini sudah terdaftar. Silakan login.' });
+      const u = await store.createUser({ username: nik, name: name.slice(0, 100), nik, department: dept.value, role: 'user', password_hash: hashPassword(password), active: true });
+      setSessionCookie(res, u, req);
+      return sendJson(res, 201, publicUser(u));
+    }
+    if (p === '/api/auth/login' && req.method === 'POST') {
+      const b = await readBody(req);
+      const u = await store.getUserByUsername(String(b.username || '').trim());
+      if (!u || !u.active || !verifyPassword(String(b.password || ''), u.password_hash)) {
+        return sendJson(res, 401, { error: 'Username atau password salah, atau akun nonaktif' });
+      }
+      setSessionCookie(res, u, req);
+      return sendJson(res, 200, publicUser(u));
+    }
+    if (p === '/api/auth/logout' && req.method === 'POST') {
+      clearSessionCookie(res);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (p === '/api/auth/me' && req.method === 'GET') {
+      const viewer = await requireAuth(req, res);
+      if (!viewer) return;
+      return sendJson(res, 200, publicUser(viewer));
+    }
+    if (p === '/api/auth/change-password' && req.method === 'POST') {
+      const viewer = await requireAuth(req, res);
+      if (!viewer) return;
+      const b = await readBody(req);
+      if (!verifyPassword(String(b.current_password || ''), viewer.password_hash)) return sendJson(res, 401, { error: 'Password lama salah' });
+      if (String(b.new_password || '').length < 8) return sendJson(res, 400, { error: 'Password baru minimal 8 karakter' });
+      const u = await store.updateUser(viewer.id, { password_hash: hashPassword(String(b.new_password)), token_version: Number(viewer.token_version || 0) + 1 });
+      setSessionCookie(res, u, req);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (p === '/api/auth/users' && req.method === 'GET') {
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const users = await store.listUsers();
+      return sendJson(res, 200, users.map(publicUser));
+    }
+    if (p === '/api/auth/users' && req.method === 'POST') {
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const b = await readBody(req);
+      const username = String(b.username || '').trim();
+      const role = String(b.role || '');
+      if (!username || !/^[A-Za-z0-9._-]{3,30}$/.test(username)) return sendJson(res, 400, { error: 'Username 3-30 karakter (huruf/angka/titik/underscore/dash)' });
+      if (!['user', 'komite', 'admin'].includes(role)) return sendJson(res, 400, { error: 'Role harus user, komite, atau admin' });
+      if (role === 'user' && !/^[A-Za-z0-9]{4,20}$/.test(username)) return sendJson(res, 400, { error: 'Untuk role user, username harus berupa NIK (huruf/angka 4-20 karakter)' });
+      if (!String(b.name || '').trim()) return sendJson(res, 400, { error: 'Nama wajib diisi' });
+      if (String(b.password || '').length < 8) return sendJson(res, 400, { error: 'Password minimal 8 karakter' });
+      const existing = await store.getUserByUsername(username);
+      if (existing) return sendJson(res, 409, { error: 'Username sudah dipakai' });
+      let department = '';
+      if (b.department) {
+        const dept = resolveDepartment(b.department, b.department_other);
+        if (dept.error) return sendJson(res, 400, { error: dept.error });
+        department = dept.value;
+      }
+      try {
+        const u = await store.createUser({
+          username, name: String(b.name).trim().slice(0, 100),
+          nik: String(b.nik || (role === 'user' ? username : '')).trim(),
+          department, role, password_hash: hashPassword(String(b.password)), active: true,
+        });
+        return sendJson(res, 201, publicUser(u));
+      } catch (e) {
+        if (e.code === '23505') return sendJson(res, 409, { error: 'Username sudah dipakai' });
+        throw e;
+      }
+    }
+    const userMatch = p.match(/^\/api\/auth\/users\/(\d+)$/);
+    if (userMatch && req.method === 'PATCH') {
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const target = await store.getUser(Number(userMatch[1]));
+      if (!target) return sendJson(res, 404, { error: 'Pengguna tidak ditemukan' });
+      const b = await readBody(req);
+      const patch = {};
+      if ('name' in b) patch.name = String(b.name || '').trim().slice(0, 100);
+      if ('department' in b && b.department) {
+        const dept = resolveDepartment(b.department, b.department_other);
+        if (dept.error) return sendJson(res, 400, { error: dept.error });
+        patch.department = dept.value;
+      }
+      if ('role' in b) {
+        if (!['user', 'komite', 'admin'].includes(b.role)) return sendJson(res, 400, { error: 'Role tidak dikenal' });
+        if (Number(target.id) === Number(viewer.id) && b.role !== viewer.role) return sendJson(res, 403, { error: 'Admin tidak boleh mengubah role dirinya sendiri' });
+        patch.role = b.role;
+      }
+      if ('active' in b) {
+        if (Number(target.id) === Number(viewer.id) && b.active === false) return sendJson(res, 403, { error: 'Admin tidak boleh menonaktifkan dirinya sendiri' });
+        if (b.active === false && target.role === 'admin') {
+          const admins = (await store.listUsers()).filter((x) => x.role === 'admin' && x.active && x.id !== target.id);
+          if (!admins.length) return sendJson(res, 403, { error: 'Tidak boleh menonaktifkan admin aktif terakhir' });
+        }
+        patch.active = b.active === true;
+      }
+      if ('password' in b && b.password) {
+        if (String(b.password).length < 8) return sendJson(res, 400, { error: 'Password minimal 8 karakter' });
+        patch.password_hash = hashPassword(String(b.password));
+        patch.token_version = Number(target.token_version || 0) + 1; // sesi lama pengguna itu tidak berlaku lagi
+      }
+      const u = await store.updateUser(target.id, patch);
+      return sendJson(res, 200, publicUser(u));
+    }
+
+    // --- Penghargaan Terbaik Bulanan/Tahunan (ditetapkan Admin) ---
+    if (p === '/api/awards' && req.method === 'GET') {
+      const rows = await store.listAwards({ type: url.searchParams.get('type') || '', period: url.searchParams.get('period') || '' });
+      return sendJson(res, 200, rows);
+    }
+    if (p === '/api/awards' && req.method === 'POST') {
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const b = await readBody(req);
+      if (!['bulanan', 'tahunan'].includes(b.type)) return sendJson(res, 400, { error: 'Tipe harus bulanan atau tahunan' });
+      if (b.type === 'bulanan' && !/^\d{4}-\d{2}$/.test(String(b.period || ''))) return sendJson(res, 400, { error: 'Periode bulanan format YYYY-MM' });
+      if (b.type === 'tahunan' && !/^\d{4}$/.test(String(b.period || ''))) return sendJson(res, 400, { error: 'Periode tahunan format YYYY' });
+      if (![1, 2, 3].includes(Number(b.rank))) return sendJson(res, 400, { error: 'Juara harus 1, 2, atau 3' });
+      const s = await store.getSuggestion(Number(b.suggestion_id));
+      if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
+      if (s.status !== 'Selesai') return sendJson(res, 400, { error: 'Terbaik hanya boleh dipilih dari saran berstatus Selesai' });
+      const existing = await store.listAwards({ type: b.type, period: String(b.period) });
+      if (existing.some((x) => x.rank === Number(b.rank))) return sendJson(res, 409, { error: 'Juara ini untuk periode tersebut sudah ada' });
+      if (existing.some((x) => x.suggestion_id === Number(b.suggestion_id))) return sendJson(res, 409, { error: 'Saran ini sudah menjadi juara di periode tersebut' });
+      try {
+        const a = await store.createAward({ type: b.type, period: String(b.period), rank: Number(b.rank), suggestion_id: Number(b.suggestion_id) });
+        return sendJson(res, 201, a);
+      } catch (e) {
+        if (e.code === '23505') return sendJson(res, 409, { error: 'Juara ini untuk periode tersebut sudah ada' });
+        throw e;
+      }
+    }
+    const awardMatch = p.match(/^\/api\/awards\/(\d+)$/);
+    if (awardMatch && req.method === 'DELETE') {
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const ok = await store.deleteAward(Number(awardMatch[1]));
+      if (!ok) return sendJson(res, 404, { error: 'Penghargaan tidak ditemukan' });
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // --- Laporan ringkas (Admin) ---
+    if (p === '/api/report' && req.method === 'GET') {
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const period = url.searchParams.get('period') || periodFor(new Date());
+      const rows = await store.listSuggestions({ status: '', category: '', period, q: '' });
+      const byStatus = {}, byDepartment = {}, byCategory = {};
+      let totalVerifiedSavings = 0, totalReward = 0;
+      rows.forEach((r) => {
+        byStatus[r.status] = (byStatus[r.status] || 0) + 1;
+        byDepartment[r.department] = (byDepartment[r.department] || 0) + 1;
+        byCategory[r.category] = (byCategory[r.category] || 0) + 1;
+        totalVerifiedSavings += Number(r.verified_savings) || 0;
+        totalReward += Number(r.total_reward) || 0;
+      });
+      return sendJson(res, 200, { period, period_label: periodLabel(period), total: rows.length, by_status: byStatus, by_department: byDepartment, by_category: byCategory, total_verified_savings: totalVerifiedSavings, total_reward: totalReward, selesai: byStatus['Selesai'] || 0 });
+    }
+
+    // --- PDF Formulir Saran (Submitted) ---
+    const pdfMatch = p.match(/^\/api\/suggestions\/(\d+)\/pdf$/);
+    if (pdfMatch && req.method === 'GET') {
+      const s = await store.getSuggestion(Number(pdfMatch[1]));
+      if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
+      let viewer = await getAuthUser(req);
+      let allowed = false;
+      if (viewer && (viewer.role === 'admin' || viewer.role === 'komite' || isOwnerOf(viewer, s))) allowed = true;
+      if (!allowed && url.searchParams.get('token') && verifyPdfToken(url.searchParams.get('token'), s.id)) allowed = true;
+      if (!allowed) {
+        if (!viewer) return sendJson(res, 401, { error: 'Silakan login dulu untuk mengunduh PDF saran ini' });
+        return sendJson(res, 403, { error: 'PDF ini hanya boleh diunduh pemilik saran, Komite, atau Admin' });
+      }
+      try {
+        const buf = await generateSuggestionPdf(s, viewer);
+        res.writeHead(200, {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="${s.code}.pdf"`,
+          'Content-Length': buf.length,
+        });
+        return res.end(buf);
+      } catch (e) {
+        console.error('Gagal membuat PDF:', e.message);
+        return sendJson(res, 500, { error: 'Gagal membuat PDF: ' + e.message });
+      }
     }
 
     // File statis. Jalur tab (/admin, /monitor) membuka index.html
@@ -806,6 +1464,8 @@ const server = http.createServer(async (req, res) => {
 (async () => {
   try {
     await store.init();
+    if (!SESSION_SECRET_FROM_ENV) console.warn('PERINGATAN: SESSION_SECRET tidak di-set — token sesi memakai secret acak dan tidak persisten antar-restart. Set SESSION_SECRET di Render.');
+    await ensureBootstrapAdmin();
   } catch (e) {
     console.error('Gagal menyiapkan penyimpanan data:', e.message);
     if (DATABASE_URL) {

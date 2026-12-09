@@ -17,6 +17,12 @@
     <p>PT Injeksi Plastik Pasifik — Your Idea, Our Improvement</p>
   </div>
   <span class="program-chip">Kaizen • Continuous Improvement</span>
+  <div class="authbar" id="auth-bar">
+    <span id="auth-status">Belum login — pengajuan tanpa login tetap bisa</span>
+    <button class="secondary small" id="btn-login" type="button">Masuk</button>
+    <button class="secondary small" id="btn-register" type="button">Daftar</button>
+    <button class="secondary small hidden" id="btn-logout" type="button">Keluar</button>
+  </div>
 </header>
 
 <nav class="mainnav" style="display:none">
@@ -41,6 +47,31 @@
         <span><b>4</b>Diverifikasi efektivitasnya</span>
         <span><b>5</b>Reward</span>
       </div>
+    </div>
+
+    <div class="card hidden" id="auth-card">
+      <h2 id="auth-title">Masuk</h2>
+      <p class="muted">Masuk dengan NIK (pengusul) atau username (komite/admin). Akun Komite hanya dibuat oleh Admin di Kelola Pengguna.</p>
+      <div class="row" style="margin-bottom:12px">
+        <button class="secondary" id="auth-tab-login" type="button">Masuk</button>
+        <button class="secondary" id="auth-tab-register" type="button">Daftar Akun Pengusul</button>
+      </div>
+      <form id="login-form">
+        <label>Username (NIK)<input name="username" required maxlength="30" placeholder="NIK atau username"></label>
+        <label>Password<input name="password" type="password" required minlength="8" placeholder="Password"></label>
+        <p class="error" id="login-error"></p>
+        <button type="submit" class="primary full">Masuk</button>
+      </form>
+      <form id="register-form" class="hidden">
+        <label>Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama pengusul"></label>
+        <label>NIK (akan jadi username) *<input name="nik" required maxlength="20" pattern="[A-Za-z0-9]{4,20}" placeholder="NIK karyawan"></label>
+        <label>Departemen *<select name="department" id="register-department" required></select></label>
+        <label id="register-department-other-wrap" class="hidden">Departemen Lainnya *<input name="department_other" id="register-department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
+        <label>Password (min. 8 karakter) *<input name="password" type="password" required minlength="8" placeholder="Password"></label>
+        <label>Ulangi Password *<input name="password2" type="password" required minlength="8" placeholder="Ulangi password"></label>
+        <p class="error" id="register-error"></p>
+        <button type="submit" class="primary full">Daftar</button>
+      </form>
     </div>
 
     <div class="card" id="form-card">
@@ -93,6 +124,7 @@
       <div class="pass-code" id="success-code"></div>
       <p id="success-detail" class="muted"></p>
       <p>Simpan nomor ini untuk melacak status saran Anda di Daftar Saran.</p>
+      <button class="secondary full hidden" id="success-pdf" style="margin-top:8px">Unduh PDF Formulir</button>
       <button class="primary full" id="new-suggestion">Ajukan Saran Lain</button>
     </div>
   </section>
@@ -109,6 +141,7 @@
       <div class="row">
         <button class="secondary" id="refresh-list">Muat Ulang</button>
         <button class="secondary" id="export-csv">Unduh CSV</button>
+        <label class="inline hidden" id="filter-mine-wrap"><input type="checkbox" id="filter-mine" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Hanya saran saya</label>
       </div>
       <div id="suggestion-list" style="margin-top:14px"></div>
     </div>
@@ -126,6 +159,7 @@
       <div class="row" style="margin-top:12px">
         <button class="secondary" id="detail-close">Tutup Detail</button>
         <button class="secondary hidden" id="detail-revise">Lengkapi / Revisi Saran</button>
+        <button class="secondary hidden" id="detail-pdf">Unduh PDF Formulir</button>
         <button class="primary" id="detail-admin">Buka di Admin &amp; Komite</button>
       </div>
     </div>
@@ -160,6 +194,10 @@
     <div class="card">
       <h2>Admin &amp; Komite</h2>
       <p class="muted">Pilih saran dari Daftar Saran, atau masukkan nomor registrasi / ID di bawah ini untuk menilai dan memperbarui statusnya.</p>
+      <div id="admin-gate" class="card" style="box-shadow:none">
+        <p><b>Panel ini hanya untuk Komite dan Admin.</b> Silakan login dulu dengan akun Komite/Admin.</p>
+        <button class="primary" id="admin-gate-login" type="button">Masuk sebagai Komite / Admin</button>
+      </div>
       <div class="row">
         <label style="flex:1">ID / Kode Saran<input id="admin-lookup" placeholder="Contoh: SS-IPP-202612-001 atau ID angka"></label>
         <button class="secondary" id="admin-load">Muat</button>
@@ -171,8 +209,8 @@
         <label>Status
           <select id="admin-status"></select>
         </label>
-        <label>Komentar Atasan Langsung<textarea id="admin-supervisor" rows="2"></textarea></label>
-        <label class="inline"><input type="checkbox" id="admin-support" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Atasan mendukung saran ini</label>
+        <label data-admin-only>Komentar Atasan Langsung<textarea id="admin-supervisor" rows="2"></textarea></label>
+        <label class="inline" data-admin-only><input type="checkbox" id="admin-support" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Atasan mendukung saran ini</label>
         <h3>Penilaian Komite (Skor 100)</h3>
         <div id="admin-scores"></div>
         <p><b>Total skor komite: <span id="admin-total">0</span></b> <span id="admin-band" class="muted"></span></p>
@@ -186,15 +224,15 @@
           </select>
         </label>
         <label>Alasan Keputusan<textarea id="admin-reason" rows="2"></textarea></label>
-        <div class="row">
+        <div class="row" data-admin-only>
           <label style="flex:1">PIC Pelaksana<input id="admin-pic" placeholder="Nama PIC / departemen"></label>
           <label style="flex:1">Jadwal Pelaksanaan<input id="admin-schedule" placeholder="Contoh: 12 Feb – 10 Mar"></label>
         </div>
-        <label>Perkiraan Biaya (Rp)<input id="admin-cost" type="number" min="0" placeholder="0"></label>
+        <label data-admin-only>Perkiraan Biaya (Rp)<input id="admin-cost" type="number" min="0" placeholder="0"></label>
         <h3>Verifikasi Efektivitas</h3>
-        <label>Penghematan Terverifikasi (Rp/tahun)<input id="admin-savings" type="number" min="0" placeholder="0 — wajib diverifikasi Finance/GA"></label>
-        <label class="inline"><input type="checkbox" id="admin-safety" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Safety: menghilangkan risiko tinggi (dinilai HSE — reward flat Rp500.000)</label>
-        <label>Hasil Verifikasi Efektivitas
+        <label data-admin-only>Penghematan Terverifikasi (Rp/tahun)<input id="admin-savings" type="number" min="0" placeholder="0 — wajib diverifikasi Finance/GA"></label>
+        <label class="inline" data-admin-only><input type="checkbox" id="admin-safety" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Safety: menghilangkan risiko tinggi (dinilai HSE — reward flat Rp500.000)</label>
+        <label data-admin-only>Hasil Verifikasi Efektivitas
           <select id="admin-effectiveness">
             <option value="belum">Belum diverifikasi</option>
             <option value="efektif">Efektif — terbukti berhasil</option>
@@ -202,14 +240,58 @@
             <option value="tidak_efektif">Tidak efektif — reward turun ke level Diterima</option>
           </select>
         </label>
-        <label>Catatan Efektivitas<textarea id="admin-eff-note" rows="2" placeholder="Data sebelum vs sesudah, bukti foto/data"></textarea></label>
+        <label data-admin-only>Catatan Efektivitas<textarea id="admin-eff-note" rows="2" placeholder="Data sebelum vs sesudah, bukti foto/data"></textarea></label>
         <div class="reward-est">Rincian reward: <span id="admin-reward-preview"></span></div>
         <p class="error" id="admin-error"></p>
         <div class="row">
           <button class="primary" id="admin-save">Simpan Perubahan</button>
-          <button class="secondary" id="admin-delete">Hapus Saran</button>
+          <button class="secondary" id="admin-delete" data-admin-only>Hapus Saran</button>
         </div>
       </div>
+    </div>
+    <div class="card hidden" id="users-card" data-admin-only>
+      <h2>Kelola Pengguna</h2>
+      <p class="muted">Hanya Admin. Buat akun Komite/Admin (akun Pengusul bisa daftar sendiri; akun Komite tidak bisa daftar sendiri), nonaktifkan akun, atau reset password.</p>
+      <form id="user-form">
+        <div class="row">
+          <label style="flex:1">Username *<input name="username" required maxlength="30" placeholder="NIK (user) atau username (komite/admin)"></label>
+          <label style="flex:1">Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama"></label>
+        </div>
+        <div class="row">
+          <label style="flex:1">Role *<select name="role" required><option value="komite">Komite</option><option value="admin">Admin</option><option value="user">User (Pengusul)</option></select></label>
+          <label style="flex:1">Departemen<select name="department" id="user-department"></select></label>
+        </div>
+        <label>Password awal (min. 8 karakter) *<input name="password" type="password" required minlength="8" placeholder="Password awal"></label>
+        <p class="error" id="user-error"></p>
+        <button type="submit" class="primary full">Buat Pengguna</button>
+      </form>
+      <div id="user-list" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card hidden" id="awards-card" data-admin-only>
+      <h2>Terbaik Bulanan / Tahunan</h2>
+      <p class="muted">Hanya Admin. Pilih juara 1-3 dari saran berstatus Selesai.</p>
+      <form id="award-form">
+        <div class="row">
+          <label style="flex:1">Tipe *<select name="type" required><option value="bulanan">Bulanan</option><option value="tahunan">Tahunan</option></select></label>
+          <label style="flex:1">Periode *<input name="period" required maxlength="7" placeholder="Bulanan: 2026-12, Tahunan: 2026"></label>
+          <label style="flex:1">Juara *<select name="rank" required><option value="1">Juara 1</option><option value="2">Juara 2</option><option value="3">Juara 3</option></select></label>
+        </div>
+        <label>Kode Saran (harus berstatus Selesai) *<input name="code" required placeholder="Contoh: SS-IPP-202612-001"></label>
+        <p class="error" id="award-error"></p>
+        <button type="submit" class="primary full">Tetapkan Juara</button>
+      </form>
+      <div id="award-list" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card hidden" id="report-card" data-admin-only>
+      <h2>Laporan Ringkas</h2>
+      <p class="muted">Hanya Admin. Ringkasan per periode: jumlah saran, per status, per departemen, per kategori, total penghematan terverifikasi, dan total reward.</p>
+      <div class="row">
+        <label style="flex:1">Periode (YYYY-MM)<input id="report-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
+        <button class="secondary" id="report-load" type="button">Tampilkan Laporan</button>
+      </div>
+      <div id="report-output" style="margin-top:12px"></div>
     </div>
   </section>
 </main>
