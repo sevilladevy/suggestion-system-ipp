@@ -109,7 +109,18 @@ Cara Pelaksanaan, Estimasi Penghematan/Waktu, Anggota Tim, Foto/Bukti
 8 tahap dengan tahap saat ini ditandai, Skor Kelengkapan + Skor Komite +
 Rincian Reward (bila sudah dinilai), dan baris tanda tangan Pengusul /
 Atasan Langsung / Komite / Admin. PDF dibuat dengan `pdfkit` (murni JS,
-tanpa native build, tanpa layanan online).
+tanpa native build, tanpa layanan online). PDF selalu 1 halaman: field panjang di-truncate,
+timeline dibuat grid 2x4, gambar bukti hanya thumbnail kecil (maks. 140x100 pt),
+tanda tangan 1 baris 4 kolom.
+
+**Kompresi gambar otomatis:** foto bukti dikompres di browser (canvas)
+SEBELUM disimpan ke database — resize maks. 1000 px, convert ke JPEG
+kualitas 0.75 (PNG kecil <=100 KB dipertahankan), target hasil maks. ~200 KB,
+batas keras server 250 KB per gambar (lebih dari itu ditolak 400). Ukuran
+sebelum vs sesudah kompresi ditampilkan di formulir
+("Foto dikompres 1,8 MB -> 142 KB"). Gambar lama yang melebihi 250 KB tetap
+bisa dibuka PDF-nya, tapi tidak di-embed penuh — PDF menampilkan catatan
+untuk melihat bukti di aplikasi.
 
 ## API
 
@@ -145,7 +156,7 @@ tanpa native build, tanpa layanan online).
   pengusul saat mengisi formulir maupun di kartu sukses (hanya kode
   registrasi, judul, dan periode); skor tetap dihitung server dan terlihat
   di panel Admin & Komite. Bukti pendukung diunggah sebagai file gambar
-  (JPG/PNG/WebP, maks. 2 MB) atau tautan valid; skor kelengkapan memakai
+  (JPG/PNG/WebP, otomatis dikompres di browser maks. 250 KB) atau tautan valid; skor kelengkapan memakai
   jumlah kata minimal dan menolak teks filler. NIK di daftar/detail hanya
   tampil 4 digit terakhir; Admin melihat NIK lengkap di panel Admin &
   Komite. Departemen memakai dropdown standar (11 pilihan: Produksi,

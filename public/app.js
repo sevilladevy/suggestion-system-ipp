@@ -50,10 +50,12 @@ function isFillerText(text) {
   const t = String(text || '').trim();
   if (!t) return false;
   const squashed = t.replace(/\s+/g, '');
-  // Rasio karakter unik: teks bahasa alami (Indonesia) memakai ~20 huruf
-  // berbeda sehingga rasionya ~0,2 — ambang 0,12 hanya menangkap teks yang
-  // nyaris satu-dua karakter berulang seperti "aaaa..." atau "ababab...".
-  if (squashed.length >= 4) {
+  // Rasio karakter unik HANYA untuk teks pendek (<=30 karakter tanpa spasi):
+  // pada teks panjang, alfabet Indonesia hanya ~26 huruf sehingga rasionya
+  // pasti kecil (<0,12) meski teksnya sah — cek ini pada teks panjang akan
+  // salah menandai semua saran yang detail sebagai filler. Teks panjang
+  // dinilai lewat pengulangan kata di bawah.
+  if (squashed.length >= 4 && squashed.length <= 30) {
     const uniq = new Set(squashed.toLowerCase()).size;
     if (uniq / squashed.length < 0.12) return true;
   }
@@ -75,7 +77,7 @@ function isValidImageDataUri(v) {
   const m = v.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
   if (!m) return false;
   const bytes = Math.floor(m[2].length * 3 / 4);
-  return bytes >= 20 && bytes <= 2 * 1024 * 1024;
+  return bytes >= 20 && bytes <= 250 * 1024;
 }
 function isValidUrl(v) {
   try {
@@ -270,14 +272,19 @@ function renderAttachmentPreview() {
   if (attachmentFile.data) {
     box.classList.remove('hidden');
     $('#attachment-preview-img').src = attachmentFile.data;
-    $('#attachment-preview-name').textContent = `${attachmentFile.name} (${Math.round(attachmentFile.data.length * 3 / 4 / 1024)} KB)`;
+    const kb = Math.round(attachmentFile.data.length * 3 / 4 / 1024);
+    $('#attachment-preview-name').textContent = `${attachmentFile.name} (${kb} KB)`;
+    const info = $('#attachment-info');
+    if (info) info.textContent = attachmentFile.compressionInfo || '';
   } else {
     box.classList.add('hidden');
     $('#attachment-preview-img').removeAttribute('src');
     $('#attachment-preview-name').textContent = '';
+    const info2 = $('#attachment-info');
+    if (info2) info2.textContent = '';
   }
 }
-$('#attachment-file').addEventListener('change', (e) => {
+$('#attachment-file').addEventListener('change', async (e) => {
   const file = e.target.files && e.target.files[0];
   $('#form-error').textContent = '';
   if (!file) return;
@@ -287,19 +294,69 @@ $('#attachment-file').addEventListener('change', (e) => {
     e.target.value = '';
     return;
   }
-  if (file.size > 2 * 1024 * 1024) {
-    $('#form-error').textContent = 'File bukti maks. 2 MB.';
-    e.target.value = '';
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    attachmentFile = { data: String(reader.result || ''), name: file.name, type: file.type };
+  try {
+    attachmentFile = await compressImageFile(file);
     renderAttachmentPreview();
-  };
-  reader.onerror = () => { $('#form-error').textContent = 'Gagal membaca file bukti.'; };
-  reader.readAsDataURL(file);
+  } catch (err) {
+    $('#form-error').textContent = err.message || 'Gagal mengompres file bukti.';
+    e.target.value = '';
+    attachmentFile = { data: '', name: '', type: '' };
+    renderAttachmentPreview();
+  }
 });
+// Kompresi gambar otomatis di browser (canvas) SEBELUM disimpan ke database:
+// resize maks 1000 px (jaga rasio), convert ke JPEG kualitas 0.75 (PNG kecil
+// <=100 KB dipertahankan apa adanya), target hasil maks ~200 KB, batas keras
+// server 250 KB. Bila setelah 2x percobaan masih >250 KB, tolak file itu.
+function readFileAsDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('Gagal membaca file bukti.'));
+    r.readAsDataURL(blob);
+  });
+}
+function loadImageBitmap(file) {
+  if (window.createImageBitmap) return createImageBitmap(file);
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('File gambar tidak dapat dibaca.')); };
+    img.src = url;
+  });
+}
+async function compressImageFile(file) {
+  const origKB = Math.round(file.size / 1024);
+  // PNG kecil sudah hemat: pertahankan apa adanya (transparansi aman).
+  if (file.type === 'image/png' && file.size <= 100 * 1024) {
+    const data = await readFileAsDataURL(file);
+    return { data, name: file.name, type: file.type, originalKB: origKB, compressedKB: origKB, compressionInfo: 'Foto ' + origKB + ' KB (sudah kecil, tidak dikompres).' };
+  }
+  const img = await loadImageBitmap(file);
+  const w0 = img.width || img.naturalWidth, h0 = img.height || img.naturalHeight;
+  if (!w0 || !h0) throw new Error('File gambar tidak dapat dibaca.');
+  for (const cfg of [[1000, 0.75], [800, 0.6]]) {
+    const maxDim = cfg[0], quality = cfg[1];
+    const scale = Math.min(1, maxDim / Math.max(w0, h0));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w0 * scale));
+    canvas.height = Math.max(1, Math.round(h0 * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', quality));
+    if (!blob) continue;
+    if (blob.size <= 200 * 1024) {
+      const data = await readFileAsDataURL(blob);
+      const kb = Math.round(blob.size / 1024);
+      const origLabel = origKB >= 1024 ? (origKB / 1024).toFixed(1) + ' MB' : origKB + ' KB';
+      return { data, name: file.name.replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', originalKB: origKB, compressedKB: kb, compressionInfo: 'Foto dikompres ' + origLabel + ' -> ' + kb + ' KB (maks. 1000 px, JPEG ' + Math.round(quality * 100) + '%).' };
+    }
+  }
+  throw new Error('Foto masih lebih dari 250 KB setelah dikompres. Pilih foto lain yang lebih kecil / resolusi lebih rendah.');
+}
 $('#attachment-remove').addEventListener('click', () => {
   attachmentFile = { data: '', name: '', type: '' };
   $('#attachment-file').value = '';
@@ -343,7 +400,7 @@ function prefillFormForRevision(s) {
   f.benefit.value = s.benefit || '';
   f.implementation.value = s.implementation || '';
   if (s.attachment && String(s.attachment).startsWith('data:image/')) {
-    attachmentFile = { data: s.attachment, name: s.attachment_name || 'bukti.png', type: s.attachment_type || 'image/png' };
+    attachmentFile = { data: s.attachment, name: s.attachment_name || 'bukti.png', type: s.attachment_type || 'image/png', originalKB: Math.round(s.attachment.length * 3 / 4 / 1024), compressedKB: Math.round(s.attachment.length * 3 / 4 / 1024), compressionInfo: '' };
     f.attachment.value = '';
   } else {
     attachmentFile = { data: '', name: '', type: '' };

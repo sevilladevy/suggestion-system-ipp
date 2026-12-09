@@ -102,10 +102,12 @@ function isFillerText(text) {
   const t = String(text || '').trim();
   if (!t) return false;
   const squashed = t.replace(/\s+/g, '');
-  // Rasio karakter unik: teks bahasa alami (Indonesia) memakai ~20 huruf
-  // berbeda sehingga rasionya ~0,2 — ambang 0,12 hanya menangkap teks yang
-  // nyaris satu-dua karakter berulang seperti "aaaa..." atau "ababab...".
-  if (squashed.length >= 4) {
+  // Rasio karakter unik HANYA untuk teks pendek (<=30 karakter tanpa spasi):
+  // pada teks panjang, alfabet Indonesia hanya ~26 huruf sehingga rasionya
+  // pasti kecil (<0,12) meski teksnya sah — cek ini pada teks panjang akan
+  // salah menandai semua saran yang detail sebagai filler. Teks panjang
+  // dinilai lewat pengulangan kata di bawah.
+  if (squashed.length >= 4 && squashed.length <= 30) {
     const uniq = new Set(squashed.toLowerCase()).size;
     if (uniq / squashed.length < 0.12) return true;
   }
@@ -122,12 +124,13 @@ function textOk(text, minWords, minChars) {
   const t = String(text || '').trim();
   return t.length >= minChars && wordCount(t) >= minWords && !isFillerText(t);
 }
+const MAX_IMAGE_BYTES = 250 * 1024; // batas gambar bukti di database (auto-compressed di client)
 function isValidImageDataUri(v) {
   if (typeof v !== 'string') return false;
   const m = v.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
   if (!m) return false;
   const bytes = Math.floor(m[2].length * 3 / 4);
-  return bytes >= 20 && bytes <= 2 * 1024 * 1024;
+  return bytes >= 20 && bytes <= MAX_IMAGE_BYTES;
 }
 function isValidUrl(v) {
   try {
@@ -321,9 +324,12 @@ async function ensureBootstrapAdmin() {
 
 // ---------------------------------------------------------------------------
 // Generate PDF Formulir Saran (Submitted) — pdfkit (murni JS, tanpa native
-// build). Logo IPP diambil dari data URI yang sudah tertanam di
-// public/index.html, bukan dari internet.
-// ---------------------------------------------------------------------------
+// build). PROFESIONAL & COMPACT: selalu 1 halaman A4 portrait (595x842 pt,
+// margin 36 pt). Semua field panjang di-truncate ke jumlah baris maksimum,
+// gambar bukti hanya thumbnail kecil (maks 140x100 pt), timeline dibuat
+// grid 2x4, tanda tangan 1 baris 4 kolom. Logo IPP diambil dari data URI
+// yang sudah tertanam di public/index.html, bukan dari internet.
+const PDF_IMAGE_MAX_BYTES = MAX_IMAGE_BYTES; // gambar lama yang lebih besar tidak di-embed
 function pdfTextSafe(v) {
   return String(v ?? '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\u2013|\u2014/g, '-').replace(/\u2022/g, '-');
 }
@@ -334,6 +340,42 @@ function getLogoBuffer() {
     return m ? Buffer.from(m[1], 'base64') : null;
   } catch (_) { return null; }
 }
+function pdfImageBytes(att) {
+  const m = String(att || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return { mime: '', bytes: 0, buf: null };
+  return { mime: m[1], bytes: Math.floor(m[2].length * 3 / 4), buf: Buffer.from(m[2], 'base64') };
+}
+// Bungkus teks ke maks. maxLines baris, masing-masing maks. cpl karakter;
+// baris terakhir diberi ellipsis bila teks masih bersisa.
+function wrapTrunc(text, maxLines, cpl) {
+  const clean = String(text == null || text === '' ? '-' : text).replace(/\s+/g, ' ').trim() || '-';
+  const words = clean.split(' ');
+  const lines = [];
+  let cur = '';
+  let idx = 0;
+  for (; idx < words.length; idx++) {
+    const w = words[idx];
+    const cand = cur ? cur + ' ' + w : w;
+    if (cand.length <= cpl) { cur = cand; continue; }
+    if (cur) lines.push(cur);
+    if (lines.length >= maxLines) break;
+    if (w.length > cpl) {
+      let rest = w;
+      while (rest.length > cpl && lines.length < maxLines) { lines.push(rest.slice(0, cpl)); rest = rest.slice(cpl); }
+      cur = rest;
+      if (lines.length >= maxLines) { idx++; break; }
+    } else cur = w;
+  }
+  if (lines.length < maxLines && cur) lines.push(cur);
+  const consumed = lines.join(' ').length;
+  // Ada sisa kata yang belum masuk (atau kata terakhir terpotong).
+  const overflow = idx < words.length || clean.length > lines.join(' ').length;
+  if (overflow && lines.length) {
+    const last = lines[lines.length - 1];
+    lines[lines.length - 1] = (last.length > cpl - 1 ? last.slice(0, cpl - 1) : last).replace(/\s+$/, '') + '...';
+  }
+  return lines.slice(0, maxLines);
+}
 function generateSuggestionPdf(s, viewer) {
   if (!PDFDocument) throw new Error('Library PDF (pdfkit) belum ter-install. Jalankan: npm install');
   const isAdmin = viewer && viewer.role === 'admin';
@@ -341,96 +383,150 @@ function generateSuggestionPdf(s, viewer) {
   const catName = (CATEGORIES.find((c) => c.id === s.category) || {}).name || s.category;
   const r = computeRewards(s);
   const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const created = s.created_at ? new Date(s.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+  const stage = Number(s.stage) || 1;
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: `Formulir Saran Perbaikan ${s.code}`, Author: 'PT Injeksi Plastik Pasifik' } });
+    const doc = new PDFDocument({ size: 'A4', margin: 36, info: { Title: `Formulir Saran Perbaikan ${s.code}`, Author: 'PT Injeksi Plastik Pasifik' } });
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
-    const W = 595 - 96; // lebar isi A4 dengan margin 48
-    const line = () => { doc.moveTo(48, doc.y).lineTo(48 + W, doc.y).strokeColor('#d9dee6').stroke(); };
-    const heading = (t) => { doc.moveDown(0.6); doc.font('Helvetica-Bold').fontSize(12).fillColor('#0f2a4a').text(pdfTextSafe(t)); doc.moveDown(0.2); };
-    const field = (label, value) => {
-      doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f2a4a').text(pdfTextSafe(label));
-      doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text(pdfTextSafe(value || '-'), { width: W });
-      doc.moveDown(0.25);
+    const M = 36, PW = 595, PH = 842, W = PW - 2 * M, BOTTOM = PH - M;
+    const NAVY = '#0f2a4a', TEAL = '#0e7c7b', GREY = '#5b6b7c', LINE = '#d9dee6', LIGHT = '#eef2f6';
+    const fmtRpShort = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+    let y = M;
+    const hline = (yy, color) => { doc.moveTo(M, yy).lineTo(M + W, yy).strokeColor(color || LINE).lineWidth(0.6).stroke(); };
+    const section = (title) => {
+      doc.font('Helvetica-Bold').fontSize(8.5).fillColor(NAVY).text(pdfTextSafe(title.toUpperCase()), M, y, { lineBreak: false });
+      y += 11; hline(y); y += 5;
     };
+    const drawLines = (lines, x, yy, size, color, bold, lh) => {
+      doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size).fillColor(color);
+      lines.forEach((ln, i) => doc.text(pdfTextSafe(ln), x, yy + i * lh, { width: W, lineBreak: false }));
+      return yy + lines.length * lh;
+    };
+    // --- Header: logo kiri, identitas tengah, kode + status kanan ---
     const logo = getLogoBuffer();
-    if (logo) { try { doc.image(logo, 48, 36, { fit: [64, 64] }); } catch (_) { /* logo rusak: lanjut tanpa logo */ } }
-    doc.font('Helvetica-Bold').fontSize(15).fillColor('#0f2a4a').text('PT INJEKSI PLASTIK PASIFIK', 122, 42, { width: W - 74 });
-    doc.font('Helvetica').fontSize(10).fillColor('#5b6b7c').text('Suggestion System - Your Idea, Our Improvement', 122, 62, { width: W - 74 });
-    doc.y = 112;
-    line();
-    doc.moveDown(0.5);
-    doc.font('Helvetica-Bold').fontSize(16).fillColor('#0f2a4a').text('Formulir Saran Perbaikan (Submitted)', { align: 'center' });
-    doc.font('Helvetica').fontSize(10).fillColor('#5b6b7c').text(`Kode Registrasi: ${s.code}  |  Periode: ${s.period_label}  |  Status: ${s.status}`, { align: 'center' });
-    doc.moveDown(0.4);
-    line();
-    heading('Data Pengusul');
-    field('Nama', s.name);
-    field('NIK', nikShown);
-    field('Departemen', s.department);
-    field('Tanggal Pengajuan', s.created_at ? new Date(s.created_at).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' }) : '-');
-    heading('Isi Saran');
-    field('Judul Saran', s.title);
-    field('Kategori', catName);
-    field('Kondisi Saat Ini', s.current_condition);
-    field('Usulan Perbaikan', s.proposal);
-    field('Manfaat yang Diharapkan', s.benefit);
-    field('Cara Pelaksanaan', s.implementation || '-');
-    field('Estimasi Penghematan (pengusul)', s.estimated_savings != null ? `Rp${Number(s.estimated_savings).toLocaleString('id-ID')} /tahun` : '-');
-    field('Estimasi Waktu Dihemat (pengusul)', s.estimated_time_saved != null ? `${s.estimated_time_saved} menit/bulan` : '-');
-    field('Anggota Tim', s.is_team ? (s.team_members || '-') : 'Perorangan');
-    heading('Foto / Bukti Pendukung');
-    const att = String(s.attachment || '');
-    if (att.startsWith('data:image/')) {
-      try {
-        const b64 = att.split(',')[1] || '';
-        const buf = Buffer.from(b64, 'base64');
-        doc.image(buf, { fit: [220, 160] });
-        doc.moveDown(0.3);
-        doc.font('Helvetica').fontSize(10).fillColor('#5b6b7c').text(pdfTextSafe(s.attachment_name || 'Bukti pendukung (gambar terlampir)'));
-      } catch (_) { doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text('Bukti gambar terlampir (tidak dapat ditampilkan di PDF).'); }
-    } else if (att) {
-      doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text(pdfTextSafe(att), { width: W });
-    } else {
-      doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text('-');
-    }
-    heading('Timeline Workflow (8 Tahap)');
-    WORKFLOW.forEach((w) => {
-      const mark = w.n < (s.stage || 1) ? '[selesai]' : (w.n === (s.stage || 1) ? '[tahap saat ini]' : '[belum]');
-      doc.font(w.n === (s.stage || 1) ? 'Helvetica-Bold' : 'Helvetica').fontSize(10).fillColor('#1c2733')
-        .text(pdfTextSafe(`${w.n}. ${w.name} - ${w.actor} ${mark}`), { width: W });
-    });
-    heading('Penilaian & Reward');
-    doc.font('Helvetica').fontSize(11).fillColor('#1c2733')
-      .text(pdfTextSafe(`Skor Kelengkapan: ${s.completeness_score} / 6 - Partisipasi: Rp${r.participation_reward.toLocaleString('id-ID')}`), { width: W });
-    if (s.committee_total > 0 || s.committee_decision) {
-      doc.font('Helvetica').fontSize(11).fillColor('#1c2733')
-        .text(pdfTextSafe(`Skor Komite: ${s.committee_total} / 100 - Diterima: Rp${r.accepted_reward.toLocaleString('id-ID')}`), { width: W });
-      doc.font('Helvetica').fontSize(11).fillColor('#1c2733')
-        .text(pdfTextSafe(`Keputusan Komite: ${s.committee_decision || '-'} - ${s.committee_reason || ''}`), { width: W });
-      doc.font('Helvetica').fontSize(11).fillColor('#1c2733')
-        .text(pdfTextSafe(`Terbukti Berdampak: Rp${r.proven_reward.toLocaleString('id-ID')} - Total Reward: Rp${r.total_reward.toLocaleString('id-ID')}`), { width: W });
-      if (s.verified_savings != null) doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text(pdfTextSafe(`Penghematan Terverifikasi: Rp${Number(s.verified_savings).toLocaleString('id-ID')} /tahun`), { width: W });
-      doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text(pdfTextSafe(`Verifikasi Efektivitas: ${s.effectiveness || 'belum'}`), { width: W });
-    } else {
-      doc.font('Helvetica').fontSize(11).fillColor('#1c2733').text('Belum dinilai komite.', { width: W });
-    }
-    heading('Tanda Tangan');
-    const sign = (label, name) => {
-      doc.font('Helvetica').fontSize(10).fillColor('#1c2733').text(pdfTextSafe(label));
-      doc.moveDown(1.6);
-      doc.font('Helvetica').fontSize(10).fillColor('#1c2733').text('( .................................... )');
-      doc.font('Helvetica').fontSize(10).fillColor('#5b6b7c').text(pdfTextSafe(name || ''));
-      doc.moveDown(0.4);
+    if (logo) { try { doc.image(logo, M, y + 2, { fit: [34, 28] }); } catch (_) { /* lanjut tanpa logo */ } }
+    doc.font('Helvetica-Bold').fontSize(11).fillColor(NAVY).text('PT INJEKSI PLASTIK PASIFIK', M + 42, y + 2, { lineBreak: false });
+    doc.font('Helvetica').fontSize(8).fillColor(GREY).text('Suggestion System  -  Your Idea, Our Improvement', M + 42, y + 17, { lineBreak: false });
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(TEAL).text('FORMULIR SARAN PERBAIKAN', M + 42, y + 29, { lineBreak: false });
+    doc.font('Helvetica-Bold').fontSize(11).fillColor(NAVY).text(pdfTextSafe(s.code || '-'), M + W - 170, y + 2, { width: 170, align: 'right', lineBreak: false });
+    doc.font('Helvetica').fontSize(8).fillColor(GREY).text('Status: ' + pdfTextSafe(s.status || '-'), M + W - 170, y + 17, { width: 170, align: 'right', lineBreak: false });
+    doc.font('Helvetica').fontSize(7.5).fillColor(GREY).text('Periode: ' + pdfTextSafe(s.period_label || '-'), M + W - 170, y + 29, { width: 170, align: 'right', lineBreak: false });
+    y += 44; hline(y, NAVY); y += 8;
+    // --- Info ringkas: 2 baris x 3 kolom ---
+    const infoCell = (col, label, value) => {
+      const x = M + col * (W / 3);
+      doc.font('Helvetica-Bold').fontSize(6.5).fillColor(GREY).text(pdfTextSafe(label.toUpperCase()), x, y, { lineBreak: false });
+      const lines = wrapTrunc(value, 1, 30);
+      doc.font('Helvetica').fontSize(8.5).fillColor('#1c2733').text(pdfTextSafe(lines[0]), x, y + 9, { width: W / 3 - 8, lineBreak: false });
     };
-    sign('Pengusul', s.name);
-    sign('Atasan Langsung', '');
-    sign('Komite', '');
-    sign('Admin', '');
-    doc.moveDown(0.5);
-    doc.font('Helvetica').fontSize(9).fillColor('#5b6b7c').text(pdfTextSafe(`Dokumen ini dibuat otomatis oleh Suggestion System IPP pada ${today}. Kode: ${s.code}.`));
+    infoCell(0, 'Kode Registrasi', s.code || '-');
+    infoCell(1, 'Periode', s.period_label || '-');
+    infoCell(2, 'Tanggal Pengajuan', created);
+    y += 24;
+    infoCell(0, 'Pengusul', s.name || '-');
+    infoCell(1, 'NIK', nikShown);
+    infoCell(2, 'Departemen', s.department || '-');
+    y += 26; hline(y); y += 7;
+    // --- Isi saran: label kiri 108 pt, nilai kanan, tiap field dibatasi baris ---
+    section('Isi Saran');
+    const kv = (label, value, maxLines, cpl) => {
+      const lines = wrapTrunc(value, maxLines, cpl || 86);
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(pdfTextSafe(label), M, y, { width: 104, lineBreak: false });
+      const endY = drawLines(lines, M + 112, y, 8.5, '#1c2733', false, 11);
+      y = Math.max(endY, y + 11) + 4;
+    };
+    kv('Judul Saran', s.title, 2);
+    kv('Kategori', catName, 1);
+    kv('Kondisi Saat Ini', s.current_condition, 4);
+    kv('Usulan Perbaikan', s.proposal, 4);
+    kv('Manfaat yang Diharapkan', s.benefit, 3);
+    kv('Cara Pelaksanaan', s.implementation || '-', 2);
+    const est = [];
+    if (s.estimated_savings != null) est.push('Hemat ' + fmtRpShort(s.estimated_savings) + '/thn');
+    if (s.estimated_time_saved != null) est.push(s.estimated_time_saved + ' mnt/bln');
+    kv('Estimasi (pengusul)', est.length ? est.join('  |  ') : '-', 1);
+    kv('Anggota Tim', s.is_team ? (s.team_members || '-') : 'Perorangan', 1);
+    y += 2;
+    // --- Bukti: teks kiri, thumbnail kecil kanan (140x100) ---
+    section('Foto / Bukti Pendukung');
+    const att = String(s.attachment || '');
+    const img = att.startsWith('data:image/') ? pdfImageBytes(att) : { mime: '', bytes: 0, buf: null };
+    if (img.buf && img.mime !== 'webp' && img.bytes <= PDF_IMAGE_MAX_BYTES) {
+      const label = pdfTextSafe(s.attachment_name || 'Bukti pendukung (gambar terlampir)');
+      doc.font('Helvetica').fontSize(8).fillColor('#1c2733').text(label, M, y, { width: W - 150, lineBreak: false });
+      doc.font('Helvetica').fontSize(7.5).fillColor(GREY).text('Gambar dikompres sebelum disimpan (maks. 250 KB).', M, y + 11, { width: W - 150, lineBreak: false });
+      try { doc.image(img.buf, M + W - 140, y - 2, { fit: [140, 100] }); } catch (_) {
+        doc.rect(M + W - 140, y - 2, 140, 100).strokeColor(LINE).stroke();
+        doc.font('Helvetica').fontSize(7.5).fillColor(GREY).text('Bukti gambar tidak dapat ditampilkan di PDF.', M + W - 136, y + 40, { width: 132, align: 'center' });
+      }
+      y += 104;
+    } else if (img.buf) {
+      doc.font('Helvetica').fontSize(8).fillColor('#1c2733').text('Bukti gambar tersimpan di aplikasi — lihat di ss.ptipp.app (file asli melebihi 250 KB atau format WebP).', M, y, { width: W });
+      y += 22;
+    } else if (att) {
+      const lines = wrapTrunc(att, 1, 100);
+      doc.font('Helvetica').fontSize(8).fillColor('#1c2733').text(pdfTextSafe(lines[0]), M, y, { width: W, lineBreak: false });
+      y += 13;
+    } else {
+      doc.font('Helvetica').fontSize(8).fillColor('#1c2733').text('-', M, y, { lineBreak: false });
+      y += 13;
+    }
+    y += 2;
+    // --- Timeline: grid 2 baris x 4 kolom ---
+    section('Timeline Workflow (8 Tahap)');
+    const SHORT = ['Pengajuan', 'Verifikasi', 'Review Atasan', 'Penilaian', 'Keputusan', 'Pelaksanaan', 'Evaluasi', 'Reward'];
+    const cellW = W / 4, cellH = 28;
+    WORKFLOW.forEach((w, i) => {
+      const col = i % 4, row = Math.floor(i / 4);
+      const x = M + col * cellW, yy = y + row * cellH;
+      const done = w.n < stage, cur = w.n === stage;
+      doc.rect(x + 1, yy, cellW - 2, cellH - 2).fillColor(cur ? NAVY : (done ? '#dcefee' : LIGHT)).fill();
+      doc.rect(x + 1, yy, cellW - 2, cellH - 2).strokeColor(LINE).lineWidth(0.5).stroke();
+      doc.font('Helvetica-Bold').fontSize(7.5).fillColor(cur ? '#ffffff' : NAVY)
+        .text(pdfTextSafe(w.n + '. ' + SHORT[i] + (cur ? '  *' : '')), x + 5, yy + 8, { width: cellW - 10, lineBreak: false });
+    });
+    y += 2 * cellH + 5;
+    // --- Penilaian & Reward: tabel ringkas ---
+    section('Penilaian & Reward');
+    const rewardRow = (c1, c2, c3) => {
+      doc.font('Helvetica').fontSize(8).fillColor('#1c2733').text(pdfTextSafe(c1), M, y, { width: 180, lineBreak: false });
+      doc.font('Helvetica').fontSize(8).fillColor('#1c2733').text(pdfTextSafe(c2), M + 185, y, { width: 150, lineBreak: false });
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(pdfTextSafe(c3), M + 340, y, { width: W - 340, align: 'right', lineBreak: false });
+      y += 15; hline(y); y += 4;
+    };
+    const band = s.committee_total >= 80 ? 'Sangat Baik' : s.committee_total >= 60 ? 'Baik' : s.committee_total >= 40 ? 'Cukup' : 'Belum Diterima';
+    rewardRow('Skor Kelengkapan', (s.completeness_score ?? 0) + ' / 6', 'Partisipasi: ' + fmtRpShort(r.participation_reward));
+    if (s.committee_total > 0 || s.committee_decision) {
+      rewardRow('Skor Komite (' + band + ')', (s.committee_total || 0) + ' / 100', 'Diterima: ' + fmtRpShort(r.accepted_reward));
+      const eff = s.effectiveness === 'efektif' ? 'Efektif' : s.effectiveness === 'efektif_sebagian' ? 'Efektif sebagian' : s.effectiveness === 'tidak_efektif' ? 'Tidak efektif' : 'Belum diverifikasi';
+      rewardRow('Terbukti berdampak (' + eff + ')', s.committee_decision || '-', 'Terbukti: ' + fmtRpShort(r.proven_reward));
+      rewardRow('Total Reward', s.verified_savings != null ? 'Hemat terverifikasi ' + fmtRpShort(s.verified_savings) + '/thn' : '', fmtRpShort(r.total_reward));
+    } else {
+      doc.font('Helvetica').fontSize(8).fillColor(GREY).text('Belum dinilai komite.', M, y, { lineBreak: false });
+      y += 13;
+    }
+    y += 2;
+    // --- Tanda tangan: 1 baris 4 kolom ---
+    section('Tanda Tangan');
+    const sigs = [['Pengusul', s.name || ''], ['Atasan Langsung', ''], ['Komite', ''], ['Admin', '']];
+    const sigW = W / 4;
+    sigs.forEach(([label, name], i) => {
+      const x = M + i * sigW;
+      doc.font('Helvetica').fontSize(7.5).fillColor(GREY).text(pdfTextSafe(label), x, y, { width: sigW - 8, align: 'center', lineBreak: false });
+      doc.moveTo(x + 8, y + 26).lineTo(x + sigW - 8, y + 26).strokeColor('#1c2733').lineWidth(0.6).stroke();
+      if (name) {
+        const nm = wrapTrunc(name, 1, 22)[0];
+        doc.font('Helvetica').fontSize(7.5).fillColor('#1c2733').text(pdfTextSafe(nm), x, y + 30, { width: sigW - 8, align: 'center', lineBreak: false });
+      }
+    });
+    y += 46;
+    // --- Footer tetap di bawah halaman ---
+    hline(BOTTOM - 14);
+    doc.font('Helvetica').fontSize(7).fillColor(GREY)
+      .text(pdfTextSafe('Dokumen dibuat otomatis oleh Suggestion System IPP pada ' + today + '  |  Kode: ' + (s.code || '-') + '  |  Halaman 1 dari 1'), M, BOTTOM - 10, { width: W, align: 'center', lineBreak: false });
     doc.end();
   });
 }
@@ -466,7 +562,7 @@ function validateAttachmentUpload(attachment) {
   const v = String(attachment || '');
   if (!v) return null;
   if (v.startsWith('data:')) {
-    if (!isValidImageDataUri(v)) return 'File bukti harus gambar JPEG/PNG/WebP maks. 2 MB';
+    if (!isValidImageDataUri(v)) return 'File bukti harus gambar JPEG/PNG/WebP maks. 250 KB (otomatis dikompres sebelum disimpan)';
   }
   return null;
 }

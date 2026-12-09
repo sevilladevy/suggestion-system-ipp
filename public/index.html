@@ -95,12 +95,13 @@
           <label style="flex:1">Estimasi Waktu Dihemat (menit/bulan, opsional)<input name="estimated_time_saved" type="number" min="0" step="1" placeholder="Contoh: 360"></label>
         </div>
         <p class="muted" style="font-size:13px;margin-top:-6px">Estimasi di atas hanya perkiraan pengusul untuk bahan penilaian awal — penghematan terverifikasi tetap ditentukan Admin/Finance setelah verifikasi efektivitas.</p>
-        <label>Foto / Bukti Pendukung — unggah gambar (JPG/PNG/WebP, maks. 2 MB)
+        <label>Foto / Bukti Pendukung — unggah gambar (JPG/PNG/WebP, otomatis dikompres maks. 250 KB)
           <input type="file" id="attachment-file" accept="image/jpeg,image/png,image/webp">
         </label>
         <div id="attachment-preview" class="hidden" style="margin-bottom:14px">
           <img id="attachment-preview-img" alt="Preview bukti pendukung" class="attachment-preview">
           <div class="muted" id="attachment-preview-name" style="font-size:13px"></div>
+          <div class="muted" id="attachment-info" style="font-size:13px"></div>
           <button type="button" class="secondary" id="attachment-remove" style="min-height:40px;margin-top:6px">Hapus File</button>
         </div>
         <label>atau tempel tautan bukti (https://…)<input name="attachment" placeholder="Contoh: https://drive.google.com/…"></label>
