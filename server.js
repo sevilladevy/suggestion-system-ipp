@@ -1,0 +1,617 @@
+// Suggestion System — PT Injeksi Plastik Pasifik (IPP)
+// Sistem Saran Perbaikan: karyawan mengajukan ide, komite menilai dengan
+// skor standar, pelaksanaan diverifikasi efektivitasnya, lalu diberi reward.
+//
+// Penyimpanan data (dipilih otomatis saat server mulai):
+//   - Bila env DATABASE_URL di-set  -> Postgres (Neon Free).
+//     Dipakai di production (rencana: https://saran.ptipp.app,
+//     hosting Render Free). Koneksi memakai SSL, cocok untuk Neon / Render.
+//   - Bila DATABASE_URL tidak di-set -> file JSON lokal data/db.json.
+//     Dipakai untuk jalan lokal. File ini TIDAK bertahan di hosting gratis
+//     (filesystem ephemeral), jadi di production DATABASE_URL wajib di-set.
+//
+// Jalankan lokal:  node server.js        (atau: npm start)
+// Buka:            http://localhost:3000
+// Perintah lain:   npm install           (hanya perlu bila DATABASE_URL dipakai;
+//                                          package pg murni JavaScript, tanpa native build)
+//
+// Skema yang dipakai (sesuai dokumen skema final yang disetujui):
+//   - 6 kategori, workflow 8 tahap, penilaian komite skor 100.
+//   - Cutoff bulanan tanggal 25 pukul 17.00; rapat komite maks tanggal 7,
+//     pengumuman tanggal 10, pelaksanaan maks 30 hari kerja, pembayaran
+//     reward Terbukti paling lambat tanggal 25 bulan berikutnya.
+//   - Verifikasi 3 lapis wajib; reward Terbukti hanya dibayar bila
+//     verifikasi efektivitas lolos.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { URL } = require('url');
+
+const PORT = process.env.PORT || 3000;
+const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+// ---------------------------------------------------------------------------
+// Skema (satu sumber kebenaran — dipakai server dan dikirim ke frontend)
+// ---------------------------------------------------------------------------
+const CATEGORIES = [
+  { id: 'safety', name: 'Safety / K3', example: 'Penambahan pelindung mesin, perbaikan jalur evakuasi, APD yang lebih sesuai.' },
+  { id: 'kualitas', name: 'Kualitas', example: 'Cara mengurangi cacat molding, pengecekan yang lebih efektif, pencegahan kontaminasi.' },
+  { id: 'efisiensi', name: 'Efisiensi & Biaya', example: 'Penghematan material, listrik, dan waktu ganti mold (changeover).' },
+  { id: 'produktivitas', name: 'Produktivitas', example: 'Perbaikan layout kerja, jig atau alat bantu, penyederhanaan langkah proses.' },
+  { id: 'lingkungan', name: 'Lingkungan (5R)', example: 'Pengelolaan scrap dan limbah, kerapian area kerja, pengurangan sampah plastik.' },
+  { id: 'tempat-kerja', name: 'Tempat Kerja & Lainnya', example: 'Kenyamanan area kerja, komunikasi antarshift, ide di luar kategori di atas.' },
+];
+
+const WORKFLOW = [
+  { n: 1, name: 'Pengajuan', actor: 'Pengusul', sla: 'Kapan saja' },
+  { n: 2, name: 'Registrasi & Verifikasi Awal', actor: 'Admin Sistem', sla: '2 hari kerja' },
+  { n: 3, name: 'Review Atasan Langsung', actor: 'Atasan Langsung', sla: '3 hari kerja' },
+  { n: 4, name: 'Penilaian Komite', actor: 'Tim Penilai / Komite', sla: 'Rapat 2 minggu sekali' },
+  { n: 5, name: 'Keputusan', actor: 'Komite', sla: 'Diterima / Revisi / Ditunda / Belum Diterima' },
+  { n: 6, name: 'Persetujuan & Pelaksanaan', actor: 'Manajemen + PIC', sla: 'Maks. 30 hari kerja' },
+  { n: 7, name: 'Evaluasi & Verifikasi Efektivitas', actor: 'PIC + Quality / HSE', sla: '30 hari setelah pelaksanaan (90 hari untuk penghematan besar)' },
+  { n: 8, name: 'Reward & Penutupan', actor: 'Admin + HRD/GA', sla: 'Reward Terbukti paling lambat tanggal 25 bulan berikutnya' },
+];
+
+const STATUSES = ['Diajukan', 'Verifikasi', 'Review Atasan', 'Penilaian Komite', 'Disetujui', 'Revisi', 'Ditunda', 'Belum Diterima', 'Pelaksanaan', 'Evaluasi', 'Selesai'];
+
+// Urutan tahap workflow (1-8) untuk status yang tampil ke pengusul.
+const STATUS_STAGE = {
+  'Diajukan': 1, 'Verifikasi': 2, 'Review Atasan': 3, 'Penilaian Komite': 4,
+  'Disetujui': 6, 'Revisi': 5, 'Ditunda': 5, 'Belum Diterima': 5,
+  'Pelaksanaan': 6, 'Evaluasi': 7, 'Selesai': 8,
+};
+
+const SCORE_CRITERIA = [
+  { id: 'score_benefit', name: 'Manfaat / dampak perbaikan', max: 30 },
+  { id: 'score_savings', name: 'Penghematan biaya yang dihasilkan', max: 20 },
+  { id: 'score_ease', name: 'Kemudahan dan kecepatan pelaksanaan', max: 20 },
+  { id: 'score_creativity', name: 'Kreativitas dan keaslian ide', max: 15 },
+  { id: 'score_replication', name: 'Dapat diterapkan di area lain', max: 15 },
+];
+
+// Skor kelengkapan Partisipasi (0-6): 1 poin per item yang terpenuhi, tanpa
+// poin setengah, agar konsisten antar-saran. Dinilai Admin di Verifikasi
+// Lapis 1 dan dapat diaudit.
+function completenessScore(d) {
+  let s = 0;
+  if ((d.title || '').trim().length >= 10) s++;                       // 1. Judul jelas dan spesifik
+  if ((d.current_condition || '').trim().length >= 20) s++;           // 2. Kondisi saat ini terisi, lokasi jelas
+  if ((d.proposal || '').trim().length >= 20) s++;                    // 3. Usulan konkret, bukan keluhan tanpa solusi
+  if ((d.benefit || '').trim().length >= 10) s++;                     // 4. Manfaat disebutkan, terukur bila bisa
+  if ((d.attachment || '').trim().length > 0) s++;                    // 5. Foto / bukti pendukung terlampir
+  if ((d.implementation || '').trim().length >= 10) s++;              // 6. Cara pelaksanaan diusulkan
+  return s;
+}
+function participationReward(score) {
+  if (score <= 1) return 0;   // dikembalikan untuk dilengkapi (maks. 7 hari kerja)
+  if (score === 2) return 5000;
+  if (score <= 4) return 10000;
+  return 15000;
+}
+function acceptedReward(total) {
+  if (total >= 80) return 200000;   // Sangat Baik (80-100) + sertifikat
+  if (total >= 60) return 100000;   // Baik (60-79) + sertifikat
+  return 0;                         // 40-59 Cukup (revisi/tunda), <40 Belum Diterima
+}
+// Tambahan Terbukti berdampak — hanya bila verifikasi efektivitas lolos.
+// Efektif sebagian dibayar proporsional (50%). Tidak efektif: Rp0.
+function provenReward(s) {
+  if (s.effectiveness !== 'efektif' && s.effectiveness !== 'efektif_sebagian') return 0;
+  let amount = 0;
+  if (s.high_risk_safety) {
+    amount = 500000; // Safety: menghilangkan risiko tinggi, dinilai HSE
+  } else {
+    const v = Number(s.verified_savings) || 0;
+    if (v <= 0) amount = 0;
+    else if (v < 5000000) amount = 250000;
+    else if (v <= 20000000) amount = 750000;
+    else amount = Math.min(Math.round(v * 0.05), 3000000);
+  }
+  if (s.effectiveness === 'efektif_sebagian') amount = Math.round(amount / 2);
+  return amount;
+}
+function computeRewards(s) {
+  const participation = participationReward(Number(s.completeness_score) || 0);
+  const accepted = acceptedReward(Number(s.committee_total) || 0);
+  const proven = provenReward(s);
+  return {
+    participation_reward: participation,
+    accepted_reward: accepted,
+    proven_reward: proven,
+    total_reward: participation + accepted + proven,
+  };
+}
+
+// Cutoff bulanan: saran masuk tanggal 1-25 ikut periode bulan itu;
+// tanggal 26 sampai akhir bulan otomatis masuk periode bulan berikutnya.
+function periodFor(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  let y = d.getFullYear();
+  let m = d.getMonth() + 1; // 1-12
+  if (d.getDate() > 25 || (d.getDate() === 25 && d.getHours() >= 17)) { m++; if (m > 12) { m = 1; y++; } }
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+function periodLabel(period) {
+  const [y, m] = (period || '').split('-');
+  const idx = Number(m) - 1;
+  return idx >= 0 && idx < 12 ? `${MONTH_NAMES[idx]} ${y}` : period;
+}
+
+const SCHEME = {
+  categories: CATEGORIES,
+  workflow: WORKFLOW,
+  statuses: STATUSES,
+  score_criteria: SCORE_CRITERIA,
+  score_bands: [
+    { min: 80, max: 100, label: 'Sangat Baik' },
+    { min: 60, max: 79, label: 'Baik' },
+    { min: 40, max: 59, label: 'Cukup (revisi / tunda)' },
+    { min: 0, max: 39, label: 'Belum dapat diterima' },
+  ],
+  completeness_items: [
+    'Judul saran jelas dan spesifik',
+    'Kondisi saat ini terisi, lokasi jelas',
+    'Usulan konkret, bukan keluhan tanpa solusi',
+    'Manfaat disebutkan, terukur bila bisa',
+    'Foto / bukti pendukung terlampir',
+    'Cara pelaksanaan diusulkan',
+  ],
+  participation_table: [
+    { score: '0-1', reward: 0, note: 'Dikembalikan untuk dilengkapi (maks. 7 hari kerja)' },
+    { score: '2', reward: 5000, note: 'Voucher / poin' },
+    { score: '3-4', reward: 10000, note: 'Voucher / poin' },
+    { score: '5-6', reward: 15000, note: 'Voucher / poin' },
+  ],
+  participation_note: 'Dinilai Admin pada Verifikasi Lapis 1, dicatat dan dapat diaudit. Maks. 2 saran berbayar per orang per bulan; saran ke-3 dan seterusnya tidak mendapat reward Partisipasi.',
+  rewards: {
+    diterima_baik: { score: '60-79', reward: 100000, note: 'Sertifikat. Dibayar setelah komite menerima saran untuk dilaksanakan.' },
+    diterima_sangat_baik: { score: '80-100', reward: 200000, note: 'Sertifikat. Dibayar setelah komite menerima saran untuk dilaksanakan.' },
+    terbukti: [
+      { condition: 'Penghematan di bawah Rp5.000.000 per tahun', reward: 250000 },
+      { condition: 'Penghematan Rp5.000.000 - Rp20.000.000 per tahun', reward: 750000 },
+      { condition: 'Penghematan di atas Rp20.000.000 per tahun', reward: '5% dari penghematan tahunan, maks. Rp3.000.000 per saran' },
+      { condition: 'Safety: menghilangkan risiko tinggi, tidak terhitung sebagai uang', reward: 500000, note: 'Flat, dinilai HSE' },
+    ],
+    terbaik_bulanan: [
+      { juara: 1, reward: 150000 }, { juara: 2, reward: 100000 }, { juara: 3, reward: 50000 },
+    ],
+    terbaik_tahunan: [
+      { juara: 1, reward: 300000 }, { juara: 2, reward: 200000 }, { juara: 3, reward: 100000 },
+    ],
+    team_note: 'Saran tim (maks. 3 orang): reward dibagi rata.',
+  },
+  cutoff: {
+    pengajuan: 'Tanggal 25 pukul 17.00. Saran masuk tanggal 1-25 dinilai pada periode bulan itu; tanggal 26 sampai akhir bulan otomatis masuk periode bulan berikutnya.',
+    rapat_komite: 'Minggu pertama bulan berikutnya, paling lambat tanggal 7.',
+    pengumuman: 'Tanggal 10 bulan berikutnya.',
+    pelaksanaan: 'Paling lambat 30 hari kerja setelah disetujui, kecuali saran yang membutuhkan investasi besar.',
+    pembayaran_terbukti: 'Paling lambat tanggal 25 bulan berikutnya setelah verifikasi efektivitas lolos, melalui HRD / payroll.',
+  },
+  verification: [
+    { lapis: 1, name: 'Verifikasi awal', actor: 'Admin + Atasan, 2-3 hari', detail: 'Memeriksa kelengkapan, ada tidaknya saran duplikat, kebenaran kondisi lapangan, dan memastikan saran adalah usulan perbaikan — bukan keluhan tanpa solusi.' },
+    { lapis: 2, name: 'Verifikasi kelayakan', actor: 'Komite + HSE', detail: 'Menilai apakah saran dapat dilaksanakan, biayanya masuk akal, dan aman menurut HSE.' },
+    { lapis: 3, name: 'Verifikasi efektivitas', actor: 'PIC + Quality/HSE, 30 hari setelah pelaksanaan (90 hari untuk penghematan besar)', detail: 'Membandingkan data sebelum dan sesudah dengan bukti foto/data. Tidak efektif: reward turun ke level Diterima; efektif sebagian: reward Terbukti dibayar proporsional. Penghematan uang wajib diverifikasi Finance/GA.' },
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// Penyimpanan JSON lokal (dipakai bila DATABASE_URL tidak di-set)
+// ---------------------------------------------------------------------------
+const EMPTY_SUGGESTION = {
+  name: '', nik: '', department: '', shift: '', title: '', category: '',
+  current_condition: '', proposal: '', benefit: '', implementation: '',
+  attachment: '', is_team: false, team_members: '',
+};
+function defaultSuggestion() {
+  return {
+    ...EMPTY_SUGGESTION,
+    status: 'Diajukan', supervisor_comment: '', supervisor_support: null,
+    score_benefit: 0, score_savings: 0, score_ease: 0, score_creativity: 0,
+    score_replication: 0, committee_total: 0, committee_decision: '',
+    committee_reason: '', pic: '', schedule: '', cost_estimate: null,
+    verified_savings: null, high_risk_safety: false,
+    effectiveness: 'belum', effectiveness_note: '',
+  };
+}
+function toIso(value) {
+  if (value === null || value === undefined) return null;
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+function num(v, dflt) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : dflt;
+}
+function normalizeSuggestion(row) {
+  const s = { ...defaultSuggestion(), ...row };
+  s.id = Number(row.id);
+  s.is_team = row.is_team === true || row.is_team === 1 || row.is_team === 't';
+  s.high_risk_safety = row.high_risk_safety === true || row.high_risk_safety === 1 || row.high_risk_safety === 't';
+  s.completeness_score = num(row.completeness_score, 0);
+  s.committee_total = num(row.committee_total, 0);
+  ['score_benefit', 'score_savings', 'score_ease', 'score_creativity', 'score_replication'].forEach((k) => { s[k] = num(row[k], 0); });
+  s.cost_estimate = row.cost_estimate === null || row.cost_estimate === undefined || row.cost_estimate === '' ? null : num(row.cost_estimate, null);
+  s.verified_savings = row.verified_savings === null || row.verified_savings === undefined || row.verified_savings === '' ? null : num(row.verified_savings, null);
+  s.created_at = toIso(row.created_at);
+  s.updated_at = toIso(row.updated_at);
+  const r = computeRewards(s);
+  s.participation_reward = r.participation_reward;
+  s.accepted_reward = r.accepted_reward;
+  s.proven_reward = r.proven_reward;
+  s.total_reward = r.total_reward;
+  s.stage = STATUS_STAGE[s.status] || 1;
+  s.period_label = periodLabel(s.period);
+  return s;
+}
+
+function loadJsonDb() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  try {
+    const raw = fs.readFileSync(DB_FILE, 'utf8');
+    const db = JSON.parse(raw);
+    if (Array.isArray(db.suggestions)) return db;
+  } catch (_) { /* file belum ada / rusak -> baru */ }
+  const db = { suggestions: [], nextSuggestionId: 1 };
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+  return db;
+}
+
+function createJsonStore() {
+  let db = loadJsonDb();
+  const save = () => fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+  const makeCode = (period) => {
+    const seq = db.suggestions.filter((x) => x.period === period).length + 1;
+    return `SS-IPP-${period.replace('-', '')}-${String(seq).padStart(3, '0')}`;
+  };
+  return {
+    kind: 'json',
+    init: async () => {},
+    listSuggestions: async (f) => {
+      let rows = [...db.suggestions];
+      if (f.status) rows = rows.filter((x) => x.status === f.status);
+      if (f.category) rows = rows.filter((x) => x.category === f.category);
+      if (f.period) rows = rows.filter((x) => x.period === f.period);
+      if (f.q) {
+        const q = f.q.toLowerCase();
+        rows = rows.filter((x) => [x.code, x.title, x.name, x.department].join(' ').toLowerCase().includes(q));
+      }
+      rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+      return rows.map(normalizeSuggestion);
+    },
+    getSuggestion: async (id) => {
+      const row = db.suggestions.find((x) => x.id === Number(id));
+      return row ? normalizeSuggestion(row) : null;
+    },
+    createSuggestion: async (data) => {
+      const now = new Date();
+      const period = periodFor(now);
+      const base = { ...defaultSuggestion(), ...data };
+      const s = {
+        ...base,
+        id: db.nextSuggestionId++,
+        code: makeCode(period),
+        period,
+        created_at: now.toISOString(),
+        updated_at: now.toISOString(),
+      };
+      s.completeness_score = completenessScore(s);
+      db.suggestions.push(s); save();
+      return normalizeSuggestion(s);
+    },
+    updateSuggestion: async (id, patch) => {
+      const row = db.suggestions.find((x) => x.id === Number(id));
+      if (!row) return null;
+      Object.assign(row, patch);
+      row.committee_total = ['score_benefit', 'score_savings', 'score_ease', 'score_creativity', 'score_replication']
+        .reduce((a, k) => a + num(row[k], 0), 0);
+      row.updated_at = new Date().toISOString();
+      save();
+      return normalizeSuggestion(row);
+    },
+    deleteSuggestion: async (id) => {
+      const before = db.suggestions.length;
+      db.suggestions = db.suggestions.filter((x) => x.id !== Number(id));
+      if (db.suggestions.length === before) return false;
+      save();
+      return true;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Penyimpanan Postgres (dipakai bila DATABASE_URL di-set — Neon Free)
+// ---------------------------------------------------------------------------
+function createPgStore() {
+  let Pool;
+  try {
+    ({ Pool } = require('pg'));
+  } catch (e) {
+    throw new Error('DATABASE_URL di-set tapi package "pg" belum ter-install. Jalankan: npm install');
+  }
+  // SSL wajib untuk Neon / Render. Pool sengaja kecil (maks. 5 koneksi):
+  // Neon Free membatasi jumlah koneksi, dan aplikasi ini hanya jalan di satu
+  // instance Render Free. Pakai connection string *pooled* Neon
+  // (host ...-pooler....neon.tech) supaya koneksi dikelola PgBouncer Neon.
+  const pool = new Pool({
+    connectionString: DATABASE_URL,
+    ssl: { rejectUnauthorized: false },
+    max: 5,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
+  });
+  pool.on('error', (err) => console.error('Postgres pool error:', err.message));
+
+  const COLS = ['code', 'name', 'nik', 'department', 'shift', 'title', 'category',
+    'current_condition', 'proposal', 'benefit', 'implementation', 'attachment',
+    'is_team', 'team_members', 'completeness_score', 'period', 'status',
+    'supervisor_comment', 'supervisor_support', 'score_benefit', 'score_savings',
+    'score_ease', 'score_creativity', 'score_replication', 'committee_total',
+    'committee_decision', 'committee_reason', 'pic', 'schedule', 'cost_estimate',
+    'verified_savings', 'high_risk_safety', 'effectiveness', 'effectiveness_note'];
+  return {
+    kind: 'postgres',
+    init: async () => {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS suggestions (
+          id SERIAL PRIMARY KEY,
+          code TEXT NOT NULL UNIQUE,
+          name TEXT NOT NULL,
+          nik TEXT NOT NULL DEFAULT '',
+          department TEXT NOT NULL,
+          shift TEXT NOT NULL DEFAULT '',
+          title TEXT NOT NULL,
+          category TEXT NOT NULL,
+          current_condition TEXT NOT NULL,
+          proposal TEXT NOT NULL,
+          benefit TEXT NOT NULL,
+          implementation TEXT NOT NULL DEFAULT '',
+          attachment TEXT NOT NULL DEFAULT '',
+          is_team BOOLEAN NOT NULL DEFAULT FALSE,
+          team_members TEXT NOT NULL DEFAULT '',
+          completeness_score INT NOT NULL DEFAULT 0,
+          period TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'Diajukan',
+          supervisor_comment TEXT NOT NULL DEFAULT '',
+          supervisor_support BOOLEAN,
+          score_benefit INT NOT NULL DEFAULT 0,
+          score_savings INT NOT NULL DEFAULT 0,
+          score_ease INT NOT NULL DEFAULT 0,
+          score_creativity INT NOT NULL DEFAULT 0,
+          score_replication INT NOT NULL DEFAULT 0,
+          committee_total INT NOT NULL DEFAULT 0,
+          committee_decision TEXT NOT NULL DEFAULT '',
+          committee_reason TEXT NOT NULL DEFAULT '',
+          pic TEXT NOT NULL DEFAULT '',
+          schedule TEXT NOT NULL DEFAULT '',
+          cost_estimate NUMERIC,
+          verified_savings NUMERIC,
+          high_risk_safety BOOLEAN NOT NULL DEFAULT FALSE,
+          effectiveness TEXT NOT NULL DEFAULT 'belum',
+          effectiveness_note TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      // Production mulai kosong: tidak ada seed data contoh.
+    },
+    listSuggestions: async (f) => {
+      const where = [];
+      const params = [];
+      if (f.status) { params.push(f.status); where.push(`status = $${params.length}`); }
+      if (f.category) { params.push(f.category); where.push(`category = $${params.length}`); }
+      if (f.period) { params.push(f.period); where.push(`period = $${params.length}`); }
+      if (f.q) { params.push(`%${f.q}%`); where.push(`(code ILIKE $${params.length} OR title ILIKE $${params.length} OR name ILIKE $${params.length} OR department ILIKE $${params.length})`); }
+      const sql = `SELECT * FROM suggestions${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC`;
+      const { rows } = await pool.query(sql, params);
+      return rows.map(normalizeSuggestion);
+    },
+    getSuggestion: async (id) => {
+      const { rows } = await pool.query('SELECT * FROM suggestions WHERE id = $1', [Number(id)]);
+      return rows[0] ? normalizeSuggestion(rows[0]) : null;
+    },
+    createSuggestion: async (data) => {
+      const now = new Date();
+      const period = periodFor(now);
+      const base = { ...defaultSuggestion(), ...data };
+      const score = completenessScore(base);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const { rows: c } = await pool.query('SELECT COUNT(*)::int AS c FROM suggestions WHERE period = $1', [period]);
+        const code = `SS-IPP-${period.replace('-', '')}-${String(c[0].c + 1 + attempt).padStart(3, '0')}`;
+        try {
+          const vals = { ...base, code, period, completeness_score: score };
+          const cols = COLS;
+          const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
+          const { rows } = await pool.query(
+            `INSERT INTO suggestions (${cols.join(', ')}) VALUES (${placeholders}) RETURNING *`,
+            cols.map((k) => vals[k] === undefined ? null : vals[k])
+          );
+          return normalizeSuggestion(rows[0]);
+        } catch (e) {
+          if (e.code === '23505') continue; // kode sudah dipakai, coba nomor berikut
+          throw e;
+        }
+      }
+      throw new Error('Gagal membuat nomor registrasi unik, coba lagi');
+    },
+    updateSuggestion: async (id, patch) => {
+      const cur = await pool.query('SELECT * FROM suggestions WHERE id = $1', [Number(id)]);
+      if (!cur.rows[0]) return null;
+      const merged = { ...cur.rows[0], ...patch };
+      merged.committee_total = ['score_benefit', 'score_savings', 'score_ease', 'score_creativity', 'score_replication']
+        .reduce((a, k) => a + num(merged[k], 0), 0);
+      const sets = [];
+      const params = [];
+      COLS.forEach((k) => {
+        if (k in patch || k === 'committee_total') {
+          params.push(merged[k] === undefined ? null : merged[k]);
+          sets.push(`${k} = $${params.length}`);
+        }
+      });
+      sets.push('updated_at = NOW()');
+      const { rows } = await pool.query(
+        `UPDATE suggestions SET ${sets.join(', ')} WHERE id = $${params.length + 1} RETURNING *`,
+        [...params, Number(id)]
+      );
+      return rows[0] ? normalizeSuggestion(rows[0]) : null;
+    },
+    deleteSuggestion: async (id) => {
+      const { rowCount } = await pool.query('DELETE FROM suggestions WHERE id = $1', [Number(id)]);
+      return rowCount > 0;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// HTTP server — API sama untuk kedua penyimpanan
+// ---------------------------------------------------------------------------
+function sendJson(res, status, obj) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(obj));
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (c) => { data += c; if (data.length > 1e6) req.destroy(); });
+    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { reject(e); } });
+    req.on('error', reject);
+  });
+}
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+
+// Favicon asli IPP (favicon.ico yang diunggah Riza) tertanam sebagai base64,
+// karena file .ico biner tidak bisa di-push lewat konektor GitHub.
+const FAVICON_ICO_BASE64 = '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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAAAADAAAABgAAAAAQAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADGxsYSzci8ip+SJHCiiwALAAAAAAAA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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
+
+const store = DATABASE_URL ? createPgStore() : createJsonStore();
+
+const PATCHABLE = ['status', 'supervisor_comment', 'supervisor_support',
+  'score_benefit', 'score_savings', 'score_ease', 'score_creativity',
+  'score_replication', 'committee_decision', 'committee_reason', 'pic',
+  'schedule', 'cost_estimate', 'verified_savings', 'high_risk_safety',
+  'effectiveness', 'effectiveness_note', 'title', 'category',
+  'current_condition', 'proposal', 'benefit', 'implementation', 'attachment'];
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const p = url.pathname;
+
+    if (p === '/healthz' && req.method === 'GET') {
+      return sendJson(res, 200, { ok: true, store: store.kind });
+    }
+    if (p === '/api/scheme' && req.method === 'GET') {
+      return sendJson(res, 200, SCHEME);
+    }
+    if (p === '/api/suggestions' && req.method === 'GET') {
+      const rows = await store.listSuggestions({
+        status: url.searchParams.get('status') || '',
+        category: url.searchParams.get('category') || '',
+        period: url.searchParams.get('period') || '',
+        q: url.searchParams.get('q') || '',
+      });
+      return sendJson(res, 200, rows);
+    }
+    if (p === '/api/suggestions' && req.method === 'POST') {
+      const b = await readBody(req);
+      const required = ['name', 'department', 'title', 'category', 'current_condition', 'proposal', 'benefit'];
+      for (const k of required) {
+        if (!b[k] || !String(b[k]).trim()) return sendJson(res, 400, { error: `Field ${k} wajib diisi` });
+      }
+      if (!CATEGORIES.some((c) => c.id === b.category)) return sendJson(res, 400, { error: 'Kategori tidak dikenal' });
+      const s = await store.createSuggestion({
+        name: String(b.name).trim(), nik: String(b.nik || '').trim(),
+        department: String(b.department).trim(), shift: String(b.shift || '').trim(),
+        title: String(b.title).trim(), category: b.category,
+        current_condition: String(b.current_condition).trim(),
+        proposal: String(b.proposal).trim(), benefit: String(b.benefit).trim(),
+        implementation: String(b.implementation || '').trim(),
+        attachment: String(b.attachment || '').trim(),
+        is_team: b.is_team === true, team_members: String(b.team_members || '').trim(),
+      });
+      return sendJson(res, 201, s);
+    }
+    const oneMatch = p.match(/^\/api\/suggestions\/(\d+)$/);
+    if (oneMatch && req.method === 'GET') {
+      const s = await store.getSuggestion(Number(oneMatch[1]));
+      if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
+      return sendJson(res, 200, s);
+    }
+    if (oneMatch && req.method === 'PATCH') {
+      const b = await readBody(req);
+      const patch = {};
+      for (const k of PATCHABLE) if (k in b) patch[k] = b[k];
+      if (patch.status && !STATUSES.includes(patch.status)) return sendJson(res, 400, { error: 'Status tidak dikenal' });
+      for (const k of ['score_benefit', 'score_savings', 'score_ease', 'score_creativity', 'score_replication']) {
+        if (k in patch) {
+          const max = { score_benefit: 30, score_savings: 20, score_ease: 20, score_creativity: 15, score_replication: 15 }[k];
+          patch[k] = Math.max(0, Math.min(max, Math.round(Number(patch[k]) || 0)));
+        }
+      }
+      if ('effectiveness' in patch && !['belum', 'efektif', 'efektif_sebagian', 'tidak_efektif'].includes(patch.effectiveness)) {
+        return sendJson(res, 400, { error: 'Nilai efektivitas tidak dikenal' });
+      }
+      const s = await store.updateSuggestion(Number(oneMatch[1]), patch);
+      if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
+      return sendJson(res, 200, s);
+    }
+    if (oneMatch && req.method === 'DELETE') {
+      const ok = await store.deleteSuggestion(Number(oneMatch[1]));
+      if (!ok) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
+      return sendJson(res, 200, { ok: true });
+    }
+    if (p === '/api/export.csv' && req.method === 'GET') {
+      const rows = await store.listSuggestions({
+        status: url.searchParams.get('status') || '',
+        category: url.searchParams.get('category') || '',
+        period: url.searchParams.get('period') || '',
+        q: '',
+      });
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [['Kode', 'Periode', 'Nama', 'NIK', 'Departemen', 'Shift', 'Judul', 'Kategori', 'Status', 'Skor Kelengkapan', 'Skor Komite', 'PIC', 'Penghematan Terverifikasi', 'Efektivitas', 'Reward Total'].join(',')];
+      rows.forEach((r) => lines.push([r.code, r.period, r.name, r.nik, r.department, r.shift, r.title, r.category, r.status, r.completeness_score, r.committee_total, r.pic, r.verified_savings || '', r.effectiveness, r.total_reward].map(esc).join(',')));
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="saran-ipp.csv"' });
+      return res.end('\ufeff' + lines.join('\n'));
+    }
+
+    // File statis. Jalur tab (/admin, /monitor) membuka index.html
+    // dengan tab yang sesuai — bukan 404.
+    const TAB_PATHS = ['/admin', '/monitor', '/monitoring', '/ajukan', '/daftar', '/skema'];
+    if (p === '/favicon.ico') {
+      const buf = Buffer.from(FAVICON_ICO_BASE64, 'base64');
+      res.writeHead(200, { 'Content-Type': 'image/x-icon', 'Content-Length': buf.length });
+      return res.end(buf);
+    }
+    let filePath;
+    if (TAB_PATHS.includes(p)) {
+      filePath = path.join(PUBLIC_DIR, 'index.html');
+    } else {
+      filePath = path.join(PUBLIC_DIR, p === '/' ? 'index.html' : decodeURIComponent(p));
+    }
+    if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) filePath = path.join(filePath, 'index.html');
+    if (!fs.existsSync(filePath)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Tidak ditemukan'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' });
+    fs.createReadStream(filePath).pipe(res);
+  } catch (e) {
+    console.error(e);
+    sendJson(res, 500, { error: String(e.message || e) });
+  }
+});
+
+(async () => {
+  try {
+    await store.init();
+  } catch (e) {
+    console.error('Gagal menyiapkan penyimpanan data:', e.message);
+    if (DATABASE_URL) {
+      console.error('Periksa DATABASE_URL di Render (Neon) lalu deploy ulang. Server tidak dijalankan.');
+      process.exit(1);
+    }
+    throw e;
+  }
+  server.listen(PORT, () => console.log(`Suggestion System IPP (${store.kind}) berjalan di http://localhost:${PORT}`));
+})();
