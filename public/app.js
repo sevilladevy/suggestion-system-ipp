@@ -9,8 +9,7 @@ let currentAdmin = null;
 let editingId = null;
 let attachmentFile = { data: '', name: '', type: '' };
 
-const DEPARTMENTS_FALLBACK = ['Produksi — Injection', 'Produksi — Assembly/Finishing', 'Quality/QC', 'Engineering/Maintenance', 'HRD & GA', 'HSE', 'Logistik/Warehouse', 'PPIC', 'Finance', 'Lainnya'];
-const SHIFTS_FALLBACK = ['Shift 1', 'Shift 2', 'Shift 3', 'Non-shift/Kantor'];
+const DEPARTMENTS_FALLBACK = ['Produksi', 'Quality', 'Warehouse Material', 'Warehouse Finished Goods', 'Delivery', 'Purchase', 'Marketing', 'Engineering', 'HR/GA'];
 function maskNik(nik) {
   const v = String(nik || '');
   if (!v) return '-';
@@ -193,13 +192,9 @@ async function loadScheme() {
   fcat.innerHTML = '<option value="">Semua kategori</option>' + scheme.categories
     .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
   const departments = scheme.departments || DEPARTMENTS_FALLBACK;
-  const shifts = scheme.shifts || SHIFTS_FALLBACK;
   const dsel = $('#department-select');
   if (dsel) dsel.innerHTML = '<option value="">— Pilih departemen —</option>' + departments
     .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
-  const ssel = $('#shift-select');
-  if (ssel) ssel.innerHTML = '<option value="">— Pilih shift —</option>' + shifts
-    .map((x) => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
   const fstat = $('#filter-status');
   fstat.innerHTML = '<option value="">Semua status</option>' + scheme.statuses
     .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
@@ -283,14 +278,6 @@ function renderCompleteness() {
     : 'Maks. 2 saran berbayar per orang per bulan.';
 }
 $('#suggest-form').addEventListener('input', renderCompleteness);
-$('#department-select').addEventListener('change', () => {
-  const other = $('#department-other-wrap');
-  if (!other) return;
-  const isOther = $('#department-select').value === 'Lainnya';
-  other.classList.toggle('hidden', !isOther);
-  $('#department-other').required = isOther;
-  if (!isOther) $('#department-other').value = '';
-});
 $('#attachment-file').addEventListener('change', (e) => {
   const file = e.target.files && e.target.files[0];
   $('#form-error').textContent = '';
@@ -329,8 +316,6 @@ function resetForm() {
   $('#suggest-form').reset();
   attachmentFile = { data: '', name: '', type: '' };
   renderAttachmentPreview();
-  $('#department-other-wrap').classList.add('hidden');
-  $('#department-other').required = false;
   $('#submit-btn').textContent = 'Kirim Saran';
   $('#form-title').textContent = 'Formulir Saran Perbaikan';
   $('#cancel-revise').classList.add('hidden');
@@ -341,18 +326,9 @@ function prefillFormForRevision(s) {
   f.name.value = s.name || '';
   f.nik.value = s.nik || '';
   const depts = scheme.departments || DEPARTMENTS_FALLBACK;
-  if (depts.includes(s.department)) {
-    f.department.value = s.department;
-    $('#department-other-wrap').classList.add('hidden');
-    $('#department-other').required = false;
-    $('#department-other').value = '';
-  } else {
-    f.department.value = 'Lainnya';
-    $('#department-other-wrap').classList.remove('hidden');
-    $('#department-other').required = true;
-    $('#department-other').value = s.department || '';
-  }
-  f.shift.value = (scheme.shifts || SHIFTS_FALLBACK).includes(s.shift) ? s.shift : '';
+  // Departemen lama (di luar 9 pilihan baru) tidak bisa dipilih lagi:
+  // pengusul revisi wajib memilih salah satu dari daftar baru.
+  f.department.value = depts.includes(s.department) ? s.department : '';
   f.title.value = s.title || '';
   f.category.value = s.category || '';
   f.current_condition.value = s.current_condition || '';
@@ -394,8 +370,7 @@ $('#suggest-form').addEventListener('submit', async (e) => {
   if (nik && !/^[A-Za-z0-9]{4,20}$/.test(nik)) { $('#form-error').textContent = 'NIK hanya boleh huruf/angka, 4-20 karakter.'; return; }
   const body = {
     name: f.get('name'), nik, department: f.get('department'),
-    department_other: f.get('department_other') || '',
-    shift: f.get('shift') || '', title: f.get('title'), category: f.get('category'),
+    title: f.get('title'), category: f.get('category'),
     current_condition: f.get('current_condition'), proposal: f.get('proposal'),
     benefit: f.get('benefit'), implementation: f.get('implementation') || '',
     attachment: attachmentFile.data || (f.get('attachment') || ''),
@@ -449,7 +424,7 @@ async function loadList() {
     <div class="suggestion" data-id="${s.id}">
       <h3>${escapeHtml(s.title)}</h3>
       <div>${statusBadge(s.status)} <span class="badge teal">${escapeHtml(categoryName(s.category))}</span> <span class="badge">${escapeHtml(s.code)}</span></div>
-      <div class="meta">${escapeHtml(s.name)} • ${escapeHtml(s.department)}${s.shift ? ' • ' + escapeHtml(s.shift) : ''} • Periode ${escapeHtml(s.period_label)} • ${fmtDate(s.created_at)}</div>
+      <div class="meta">${escapeHtml(s.name)} • ${escapeHtml(s.department)} • Periode ${escapeHtml(s.period_label)} • ${fmtDate(s.created_at)}</div>
       <div class="meta">Skor komite: <b>${s.committee_total}/100</b> • Reward: <b>${fmtRp(s.total_reward)}</b></div>
     </div>`).join('');
   $$('#suggestion-list .suggestion').forEach((card) => card.addEventListener('click', () => openDetail(Number(card.dataset.id))));
@@ -473,7 +448,7 @@ function openDetail(id) {
   currentDetail = s;
   $('#detail-card').classList.remove('hidden');
   $('#detail-title').textContent = s.title;
-  $('#detail-meta').textContent = `${s.code} • ${s.name} • ${s.department}${s.shift ? ' • ' + s.shift : ''} • Periode ${s.period_label} • Diajukan ${fmtDate(s.created_at)}`;
+  $('#detail-meta').textContent = `${s.code} • ${s.name} • ${s.department} • Periode ${s.period_label} • Diajukan ${fmtDate(s.created_at)}`;
   $('#detail-badges').innerHTML = statusBadge(s.status) + ` <span class="badge teal">${escapeHtml(categoryName(s.category))}</span>` +
     (s.is_team ? ' <span class="badge">Saran Tim</span>' : '') +
     (s.high_risk_safety ? ' <span class="badge red">Safety Risiko Tinggi</span>' : '');

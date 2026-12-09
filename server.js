@@ -140,20 +140,16 @@ function maskNik(nik) {
   if (v.length <= 4) return '****';
   return '****' + v.slice(-4);
 }
-// Daftar standar departemen & shift (dipakai validasi server dan dropdown
+// Daftar standar departemen (dipakai validasi server dan dropdown
 // formulir; dikirim ke frontend lewat /api/scheme).
-const DEPARTMENTS = ['Produksi — Injection', 'Produksi — Assembly/Finishing', 'Quality/QC', 'Engineering/Maintenance', 'HRD & GA', 'HSE', 'Logistik/Warehouse', 'PPIC', 'Finance', 'Lainnya'];
-const SHIFTS = ['Shift 1', 'Shift 2', 'Shift 3', 'Non-shift/Kantor'];
+// Field Shift sudah dihapus atas permintaan Riza (2026-12-09) — kolom
+// `shift` di database lama tetap ada, tapi tidak lagi dipakai/ditampilkan.
+const DEPARTMENTS = ['Produksi', 'Quality', 'Warehouse Material', 'Warehouse Finished Goods', 'Delivery', 'Purchase', 'Marketing', 'Engineering', 'HR/GA'];
 function parseTeamMembers(raw) {
   return String(raw || '').split(',').map((x) => x.trim()).filter(Boolean);
 }
-function resolveDepartment(department, departmentOther) {
+function resolveDepartment(department) {
   const d = String(department || '').trim();
-  if (d === 'Lainnya') {
-    const other = String(departmentOther || '').trim();
-    if (!other) return { error: 'Departemen Lainnya wajib diisi' };
-    return { value: other };
-  }
   if (!DEPARTMENTS.includes(d)) return { error: 'Departemen tidak dikenal' };
   return { value: d };
 }
@@ -241,7 +237,6 @@ const SCHEME = {
     { min: 0, max: 39, label: 'Belum dapat diterima' },
   ],
   departments: DEPARTMENTS,
-  shifts: SHIFTS,
   completeness_items: [
     'Judul saran jelas dan spesifik (min. 3 kata)',
     'Kondisi saat ini terisi, lokasi jelas (min. 5 kata)',
@@ -319,6 +314,7 @@ function num(v, dflt) {
 }
 function normalizeSuggestion(row) {
   const s = { ...defaultSuggestion(), ...row };
+  delete s.shift; // Field Shift dihapus dari tampilan/API (kolom DB lama tetap ada).
   s.id = Number(row.id);
   s.is_team = row.is_team === true || row.is_team === 1 || row.is_team === 't';
   s.high_risk_safety = row.high_risk_safety === true || row.high_risk_safety === 1 || row.high_risk_safety === 't';
@@ -616,11 +612,10 @@ function validateFormInput(b, isRevision) {
   if ('nik' in b && b.nik) {
     if (!/^[A-Za-z0-9]{4,20}$/.test(String(b.nik).trim())) return { error: 'NIK hanya boleh huruf/angka, 4-20 karakter' };
   }
-  if ('department' in b || 'department_other' in b) {
-    const r = resolveDepartment(b.department, b.department_other);
+  if ('department' in b) {
+    const r = resolveDepartment(b.department);
     if (r.error) return { error: r.error };
   }
-  if ('shift' in b && b.shift && !SHIFTS.includes(String(b.shift).trim())) return { error: 'Shift tidak dikenal' };
   if ('category' in b && b.category && !CATEGORIES.some((c) => c.id === b.category)) return { error: 'Kategori tidak dikenal' };
   const attErr = validateAttachmentUpload(b.attachment);
   if (attErr) return { error: attErr };
@@ -661,12 +656,12 @@ const server = http.createServer(async (req, res) => {
       }
       const verr = validateFormInput(b, false);
       if (verr.error) return sendJson(res, 400, { error: verr.error });
-      const dept = resolveDepartment(b.department, b.department_other);
+      const dept = resolveDepartment(b.department);
       const team = validateTeam(b.is_team === true, b.team_members);
       if (team.error) return sendJson(res, 400, { error: team.error });
       const s = await store.createSuggestion({
         name: String(b.name).trim().slice(0, 100), nik: String(b.nik || '').trim(),
-        department: dept.value, shift: String(b.shift || '').trim(),
+        department: dept.value,
         title: String(b.title).trim().slice(0, 120), category: b.category,
         current_condition: String(b.current_condition).trim().slice(0, 2000),
         proposal: String(b.proposal).trim().slice(0, 2000),
@@ -765,8 +760,8 @@ const server = http.createServer(async (req, res) => {
         q: '',
       });
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = [['Kode', 'Periode', 'Nama', 'NIK', 'Departemen', 'Shift', 'Judul', 'Kategori', 'Status', 'Skor Kelengkapan', 'Skor Komite', 'PIC', 'Penghematan Terverifikasi', 'Efektivitas', 'Reward Total', 'Estimasi Penghematan', 'Estimasi Waktu Dihemat'].join(',')];
-      rows.forEach((r) => lines.push([r.code, r.period, r.name, maskNik(r.nik), r.department, r.shift, r.title, r.category, r.status, r.completeness_score, r.committee_total, r.pic, r.verified_savings || '', r.effectiveness, r.total_reward, r.estimated_savings || '', r.estimated_time_saved || ''].map(esc).join(',')));
+      const lines = [['Kode', 'Periode', 'Nama', 'NIK', 'Departemen', 'Judul', 'Kategori', 'Status', 'Skor Kelengkapan', 'Skor Komite', 'PIC', 'Penghematan Terverifikasi', 'Efektivitas', 'Reward Total', 'Estimasi Penghematan', 'Estimasi Waktu Dihemat'].join(',')];
+      rows.forEach((r) => lines.push([r.code, r.period, r.name, maskNik(r.nik), r.department, r.title, r.category, r.status, r.completeness_score, r.committee_total, r.pic, r.verified_savings || '', r.effectiveness, r.total_reward, r.estimated_savings || '', r.estimated_time_saved || ''].map(esc).join(',')));
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="saran-ipp.csv"' });
       return res.end('\ufeff' + lines.join('\n'));
     }

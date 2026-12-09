@@ -51,11 +51,7 @@
           <label style="flex:1">Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama pengusul"></label>
           <label style="flex:1">NIK<input name="nik" maxlength="20" pattern="[A-Za-z0-9]{4,20}" title="NIK hanya huruf/angka, 4-20 karakter" placeholder="NIK karyawan"></label>
         </div>
-        <div class="row">
-          <label style="flex:1">Departemen *<select name="department" id="department-select" required></select></label>
-          <label style="flex:1">Shift<select name="shift" id="shift-select"></select></label>
-        </div>
-        <label id="department-other-wrap" class="hidden">Departemen Lainnya *<input name="department_other" id="department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
+        <label>Departemen *<select name="department" id="department-select" required></select></label>
         <label>Judul Saran *<input name="title" required minlength="10" maxlength="120" placeholder="Judul yang jelas dan spesifik (min. 3 kata)"></label>
         <label>Kategori *<select name="category" id="category-select" required></select></label>
         <label>Kondisi Saat Ini (masalah yang terlihat, lokasi jelas) *<textarea name="current_condition" rows="3" required maxlength="2000" placeholder="Jelaskan kondisi saat ini dan lokasinya (min. 5 kata)"></textarea></label>

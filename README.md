@@ -81,8 +81,10 @@ Finance/GA.
   diunggah sebagai file gambar (JPG/PNG/WebP, maks. 2 MB) atau tautan valid;
   skor kelengkapan memakai jumlah kata minimal dan menolak teks filler.
   NIK di daftar/detail hanya tampil 4 digit terakhir; Admin melihat NIK
-  lengkap di panel Admin & Komite. Departemen dan Shift memakai dropdown
-  standar. Saran berstatus Revisi bisa dilengkapi lewat tombol revisi di
+  lengkap di panel Admin & Komite. Departemen memakai dropdown
+  standar (9 pilihan: Produksi, Quality, Warehouse Material, Warehouse
+  Finished Goods, Delivery, Purchase, Marketing, Engineering, HR/GA).
+  Field Shift sudah dihapus. Saran berstatus Revisi bisa dilengkapi lewat tombol revisi di
   detail tanpa membuat nomor registrasi baru. Nav
   disembunyikan di halaman ini (seperti Visitor: tamu/pengusul hanya
   melihat alurnya).
