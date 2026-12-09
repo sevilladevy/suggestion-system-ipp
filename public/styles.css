@@ -195,3 +195,6 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px
   .mainnav { gap: 6px; padding: 8px; }
   .mainnav button { font-size: 12px; min-height: 44px; padding: 8px 4px; }
 }
+
+/* Preview file bukti yang diunggah */
+.attachment-preview { max-width: 240px; max-height: 180px; border-radius: 10px; border: 1px solid var(--border); display: block; }

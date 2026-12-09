@@ -70,13 +70,20 @@ Finance/GA.
 | `POST /api/suggestions` | Buat saran; nomor registrasi `SS-IPP-YYYYMM-001` per periode, skor kelengkapan & estimasi Partisipasi dihitung otomatis |
 | `GET /api/suggestions/:id` | Detail satu saran |
 | `PATCH /api/suggestions/:id` | Ubah status, skor komite (5 kriteria + total otomatis), PIC, penghematan terverifikasi, flag safety, verifikasi efektivitas |
+| `PUT /api/suggestions/:id` | Revisi pengusul (status Diajukan/Verifikasi/Revisi saja): kode registrasi tetap, skor kelengkapan dihitung ulang, status kembali ke Verifikasi |
 | `DELETE /api/suggestions/:id` | Hapus saran |
 | `GET /api/export.csv` | Unduh CSV semua saran |
 
 ## Halaman
 
 - `/` — halaman pengusul: banner campaign, formulir Ajukan Saran dengan
-  checklist kelengkapan live dan estimasi reward Partisipasi. Nav
+  checklist kelengkapan live dan estimasi reward Partisipasi. Bukti pendukung
+  diunggah sebagai file gambar (JPG/PNG/WebP, maks. 2 MB) atau tautan valid;
+  skor kelengkapan memakai jumlah kata minimal dan menolak teks filler.
+  NIK di daftar/detail hanya tampil 4 digit terakhir; Admin melihat NIK
+  lengkap di panel Admin & Komite. Departemen dan Shift memakai dropdown
+  standar. Saran berstatus Revisi bisa dilengkapi lewat tombol revisi di
+  detail tanpa membuat nomor registrasi baru. Nav
   disembunyikan di halaman ini (seperti Visitor: tamu/pengusul hanya
   melihat alurnya).
 - `/monitor` — Daftar Saran (pencarian, filter status/kategori, detail +

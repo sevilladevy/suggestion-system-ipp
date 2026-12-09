@@ -6,6 +6,17 @@ let scheme = null;
 let suggestions = [];
 let currentDetail = null;
 let currentAdmin = null;
+let editingId = null;
+let attachmentFile = { data: '', name: '', type: '' };
+
+const DEPARTMENTS_FALLBACK = ['Produksi — Injection', 'Produksi — Assembly/Finishing', 'Quality/QC', 'Engineering/Maintenance', 'HRD & GA', 'HSE', 'Logistik/Warehouse', 'PPIC', 'Finance', 'Lainnya'];
+const SHIFTS_FALLBACK = ['Shift 1', 'Shift 2', 'Shift 3', 'Non-shift/Kantor'];
+function maskNik(nik) {
+  const v = String(nik || '');
+  if (!v) return '-';
+  if (v.length <= 4) return '****';
+  return '****' + v.slice(-4);
+}
 
 async function api(path, opts) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
@@ -24,16 +35,79 @@ function fmtDate(iso) {
   return new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-// --- Rumus reward (SAMA dengan server.js) ---
+// --- Rumus kelengkapan & reward (SAMA PERSIS dengan server.js) ---
+function wordCount(text) {
+  const t = String(text || '').trim();
+  if (!t) return 0;
+  return t.split(/\s+/).filter(Boolean).length;
+}
+function isFillerText(text) {
+  const t = String(text || '').trim();
+  if (!t) return false;
+  const squashed = t.replace(/\s+/g, '');
+  // Rasio karakter unik: teks bahasa alami (Indonesia) memakai ~20 huruf
+  // berbeda sehingga rasionya ~0,2 — ambang 0,12 hanya menangkap teks yang
+  // nyaris satu-dua karakter berulang seperti "aaaa..." atau "ababab...".
+  if (squashed.length >= 4) {
+    const uniq = new Set(squashed.toLowerCase()).size;
+    if (uniq / squashed.length < 0.12) return true;
+  }
+  const words = t.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length >= 3) {
+    const uniqWords = new Set(words).size;
+    if (uniqWords / words.length < 0.5) return true;
+    // Semua kata hanya satu huruf yang diulang ("aaaa bbbb cccc").
+    if (words.every((w) => /^(.)\1+$/.test(w))) return true;
+  }
+  return false;
+}
+function textOk(text, minWords, minChars) {
+  const t = String(text || '').trim();
+  return t.length >= minChars && wordCount(t) >= minWords && !isFillerText(t);
+}
+function isValidImageDataUri(v) {
+  if (typeof v !== 'string') return false;
+  const m = v.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return false;
+  const bytes = Math.floor(m[2].length * 3 / 4);
+  return bytes >= 20 && bytes <= 2 * 1024 * 1024;
+}
+function isValidUrl(v) {
+  try {
+    const u = new URL(String(v).trim());
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.');
+  } catch (_) { return false; }
+}
+function attachmentOk(v) { return isValidImageDataUri(v) || isValidUrl(v); }
 function completenessScore(d) {
   let s = 0;
-  if ((d.title || '').trim().length >= 10) s++;
-  if ((d.current_condition || '').trim().length >= 20) s++;
-  if ((d.proposal || '').trim().length >= 20) s++;
-  if ((d.benefit || '').trim().length >= 10) s++;
-  if ((d.attachment || '').trim().length > 0) s++;
-  if ((d.implementation || '').trim().length >= 10) s++;
+  if (textOk(d.title, 3, 10)) s++;
+  if (textOk(d.current_condition, 5, 20)) s++;
+  if (textOk(d.proposal, 5, 20)) s++;
+  if (textOk(d.benefit, 3, 10)) s++;
+  if (attachmentOk(d.attachment)) s++;
+  if (textOk(d.implementation, 3, 10)) s++;
   return s;
+}
+function completenessChecks(d) {
+  return [
+    textOk(d.title, 3, 10),
+    textOk(d.current_condition, 5, 20),
+    textOk(d.proposal, 5, 20),
+    textOk(d.benefit, 3, 10),
+    attachmentOk(d.attachment),
+    textOk(d.implementation, 3, 10),
+  ];
+}
+function parseTeamMembers(raw) {
+  return String(raw || '').split(',').map((x) => x.trim()).filter(Boolean);
+}
+function teamError(isTeam, teamMembersRaw) {
+  if (!isTeam) return '';
+  const members = parseTeamMembers(teamMembersRaw);
+  if (members.length < 1) return 'Saran tim wajib mencantumkan 1-2 anggota tambahan (pisahkan dengan koma).';
+  if (members.length > 2) return 'Saran tim maks. 2 anggota tambahan (total maks. 3 orang termasuk pengusul).';
+  return '';
 }
 function participationReward(score) {
   if (score <= 1) return 0;
@@ -118,6 +192,14 @@ async function loadScheme() {
   const fcat = $('#filter-category');
   fcat.innerHTML = '<option value="">Semua kategori</option>' + scheme.categories
     .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+  const departments = scheme.departments || DEPARTMENTS_FALLBACK;
+  const shifts = scheme.shifts || SHIFTS_FALLBACK;
+  const dsel = $('#department-select');
+  if (dsel) dsel.innerHTML = '<option value="">— Pilih departemen —</option>' + departments
+    .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+  const ssel = $('#shift-select');
+  if (ssel) ssel.innerHTML = '<option value="">— Pilih shift —</option>' + shifts
+    .map((x) => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
   const fstat = $('#filter-status');
   fstat.innerHTML = '<option value="">Semua status</option>' + scheme.statuses
     .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
@@ -168,22 +250,29 @@ function formData() {
   return {
     title: f.get('title') || '', current_condition: f.get('current_condition') || '',
     proposal: f.get('proposal') || '', benefit: f.get('benefit') || '',
-    attachment: f.get('attachment') || '', implementation: f.get('implementation') || '',
+    attachment: attachmentFile.data || (f.get('attachment') || ''),
+    implementation: f.get('implementation') || '',
   };
+}
+function renderAttachmentPreview() {
+  const box = $('#attachment-preview');
+  if (!box) return;
+  if (attachmentFile.data) {
+    box.classList.remove('hidden');
+    $('#attachment-preview-img').src = attachmentFile.data;
+    $('#attachment-preview-name').textContent = `${attachmentFile.name} (${Math.round(attachmentFile.data.length * 3 / 4 / 1024)} KB)`;
+  } else {
+    box.classList.add('hidden');
+    $('#attachment-preview-img').removeAttribute('src');
+    $('#attachment-preview-name').textContent = '';
+  }
 }
 function renderCompleteness() {
   if (!scheme) return;
   const d = formData();
   const score = completenessScore(d);
   const items = scheme.completeness_items;
-  const checks = [
-    (d.title || '').trim().length >= 10,
-    (d.current_condition || '').trim().length >= 20,
-    (d.proposal || '').trim().length >= 20,
-    (d.benefit || '').trim().length >= 10,
-    (d.attachment || '').trim().length > 0,
-    (d.implementation || '').trim().length >= 10,
-  ];
+  const checks = completenessChecks(d);
   $('#completeness-list').innerHTML = items.map((it, i) =>
     `<li class="${checks[i] ? 'done' : ''}">${escapeHtml(it)}</li>`).join('');
   $('#completeness-score').textContent = `${score} / 6`;
@@ -194,32 +283,151 @@ function renderCompleteness() {
     : 'Maks. 2 saran berbayar per orang per bulan.';
 }
 $('#suggest-form').addEventListener('input', renderCompleteness);
+$('#department-select').addEventListener('change', () => {
+  const other = $('#department-other-wrap');
+  if (!other) return;
+  const isOther = $('#department-select').value === 'Lainnya';
+  other.classList.toggle('hidden', !isOther);
+  $('#department-other').required = isOther;
+  if (!isOther) $('#department-other').value = '';
+});
+$('#attachment-file').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  $('#form-error').textContent = '';
+  if (!file) return;
+  const okTypes = ['image/jpeg', 'image/png', 'image/webp'];
+  if (!okTypes.includes(file.type)) {
+    $('#form-error').textContent = 'File bukti harus gambar JPG, PNG, atau WebP.';
+    e.target.value = '';
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    $('#form-error').textContent = 'File bukti maks. 2 MB.';
+    e.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    attachmentFile = { data: String(reader.result || ''), name: file.name, type: file.type };
+    renderAttachmentPreview();
+    renderCompleteness();
+  };
+  reader.onerror = () => { $('#form-error').textContent = 'Gagal membaca file bukti.'; };
+  reader.readAsDataURL(file);
+});
+$('#attachment-remove').addEventListener('click', () => {
+  attachmentFile = { data: '', name: '', type: '' };
+  $('#attachment-file').value = '';
+  renderAttachmentPreview();
+  renderCompleteness();
+});
+$('#cancel-revise').addEventListener('click', () => {
+  editingId = null;
+  resetForm();
+});
+function resetForm() {
+  $('#suggest-form').reset();
+  attachmentFile = { data: '', name: '', type: '' };
+  renderAttachmentPreview();
+  $('#department-other-wrap').classList.add('hidden');
+  $('#department-other').required = false;
+  $('#submit-btn').textContent = 'Kirim Saran';
+  $('#form-title').textContent = 'Formulir Saran Perbaikan';
+  $('#cancel-revise').classList.add('hidden');
+  renderCompleteness();
+}
+function prefillFormForRevision(s) {
+  const f = $('#suggest-form');
+  f.name.value = s.name || '';
+  f.nik.value = s.nik || '';
+  const depts = scheme.departments || DEPARTMENTS_FALLBACK;
+  if (depts.includes(s.department)) {
+    f.department.value = s.department;
+    $('#department-other-wrap').classList.add('hidden');
+    $('#department-other').required = false;
+    $('#department-other').value = '';
+  } else {
+    f.department.value = 'Lainnya';
+    $('#department-other-wrap').classList.remove('hidden');
+    $('#department-other').required = true;
+    $('#department-other').value = s.department || '';
+  }
+  f.shift.value = (scheme.shifts || SHIFTS_FALLBACK).includes(s.shift) ? s.shift : '';
+  f.title.value = s.title || '';
+  f.category.value = s.category || '';
+  f.current_condition.value = s.current_condition || '';
+  f.proposal.value = s.proposal || '';
+  f.benefit.value = s.benefit || '';
+  f.implementation.value = s.implementation || '';
+  if (s.attachment && String(s.attachment).startsWith('data:image/')) {
+    attachmentFile = { data: s.attachment, name: s.attachment_name || 'bukti.png', type: s.attachment_type || 'image/png' };
+    f.attachment.value = '';
+  } else {
+    attachmentFile = { data: '', name: '', type: '' };
+    f.attachment.value = s.attachment || '';
+  }
+  $('#attachment-file').value = '';
+  renderAttachmentPreview();
+  f.is_team.checked = !!s.is_team;
+  f.team_members.value = s.team_members || '';
+  f.estimated_savings.value = s.estimated_savings != null ? s.estimated_savings : '';
+  f.estimated_time_saved.value = s.estimated_time_saved != null ? s.estimated_time_saved : '';
+  editingId = s.id;
+  $('#submit-btn').textContent = 'Simpan Revisi';
+  $('#form-title').textContent = `Revisi Saran — ${s.code}`;
+  $('#cancel-revise').classList.remove('hidden');
+  $('#success-card').classList.add('hidden');
+  $('#form-card').classList.remove('hidden');
+  renderCompleteness();
+  showTab('submit', true);
+  $('#form-card').scrollIntoView({ behavior: 'smooth' });
+}
 $('#suggest-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('#form-error').textContent = '';
   const f = new FormData(e.target);
+  const isTeam = f.get('is_team') === 'on';
+  const teamMembers = f.get('team_members') || '';
+  const tErr = teamError(isTeam, teamMembers);
+  if (tErr) { $('#form-error').textContent = tErr; return; }
+  const nik = String(f.get('nik') || '').trim();
+  if (nik && !/^[A-Za-z0-9]{4,20}$/.test(nik)) { $('#form-error').textContent = 'NIK hanya boleh huruf/angka, 4-20 karakter.'; return; }
   const body = {
-    name: f.get('name'), nik: f.get('nik') || '', department: f.get('department'),
+    name: f.get('name'), nik, department: f.get('department'),
+    department_other: f.get('department_other') || '',
     shift: f.get('shift') || '', title: f.get('title'), category: f.get('category'),
     current_condition: f.get('current_condition'), proposal: f.get('proposal'),
     benefit: f.get('benefit'), implementation: f.get('implementation') || '',
-    attachment: f.get('attachment') || '', is_team: f.get('is_team') === 'on',
-    team_members: f.get('team_members') || '',
+    attachment: attachmentFile.data || (f.get('attachment') || ''),
+    attachment_name: attachmentFile.name || '', attachment_type: attachmentFile.type || '',
+    estimated_savings: f.get('estimated_savings') === '' || f.get('estimated_savings') === null ? null : Number(f.get('estimated_savings')),
+    estimated_time_saved: f.get('estimated_time_saved') === '' || f.get('estimated_time_saved') === null ? null : Number(f.get('estimated_time_saved')),
+    is_team: isTeam, team_members: isTeam ? teamMembers : '',
   };
   try {
-    const s = await api('/api/suggestions', { method: 'POST', body: JSON.stringify(body) });
+    let s;
+    if (editingId) {
+      const revisable = (({ title, category, current_condition, proposal, benefit, implementation, attachment, attachment_name, attachment_type, estimated_savings, estimated_time_saved, is_team, team_members }) =>
+        ({ title, category, current_condition, proposal, benefit, implementation, attachment, attachment_name, attachment_type, estimated_savings, estimated_time_saved, is_team, team_members }))(body);
+      s = await api(`/api/suggestions/${editingId}`, { method: 'PUT', body: JSON.stringify(revisable) });
+      editingId = null;
+      $('#submit-btn').textContent = 'Kirim Saran';
+      $('#form-title').textContent = 'Formulir Saran Perbaikan';
+      $('#cancel-revise').classList.add('hidden');
+    } else {
+      s = await api('/api/suggestions', { method: 'POST', body: JSON.stringify(body) });
+    }
     $('#form-card').classList.add('hidden');
     $('#success-card').classList.remove('hidden');
     $('#success-code').textContent = s.code;
-    $('#success-detail').textContent = `${s.title} • Periode ${s.period_label} • Skor kelengkapan ${s.completeness_score}/6 • Estimasi Partisipasi ${fmtRp(s.participation_reward)}`;
+    $('#success-detail').textContent = `${s.title} • Periode ${s.period_label} • Status ${s.status} • Skor kelengkapan ${s.completeness_score}/6 • Estimasi Partisipasi ${fmtRp(s.participation_reward)}`;
     $('#success-card').scrollIntoView({ behavior: 'smooth' });
   } catch (err) { $('#form-error').textContent = err.message; }
 });
 $('#new-suggestion').addEventListener('click', () => {
   $('#success-card').classList.add('hidden');
   $('#form-card').classList.remove('hidden');
-  $('#suggest-form').reset();
-  renderCompleteness();
+  resetForm();
 });
 
 // --- Daftar saran ---
@@ -271,10 +479,18 @@ function openDetail(id) {
     (s.high_risk_safety ? ' <span class="badge red">Safety Risiko Tinggi</span>' : '');
   $('#detail-timeline').innerHTML = renderTimeline(s);
   const r = computeRewards(s);
+  const attachmentHtml = (() => {
+    const a = s.attachment || '';
+    if (a.startsWith('data:image/')) return `<img src="${escapeHtml(a)}" alt="Bukti pendukung" style="max-width:240px;max-height:180px;border-radius:10px;border:1px solid var(--border)"><br><span class="muted">${escapeHtml(s.attachment_name || 'bukti')}</span>`;
+    if (a && isValidUrl(a)) return `<a href="${escapeHtml(a)}" target="_blank" rel="noopener">${escapeHtml(a)}</a>`;
+    return escapeHtml(a || '-');
+  })();
   $('#detail-kv').innerHTML = [
-    ['NIK', s.nik || '-'], ['Kondisi Saat Ini', s.current_condition], ['Usulan Perbaikan', s.proposal],
+    ['NIK', maskNik(s.nik)], ['Kondisi Saat Ini', s.current_condition], ['Usulan Perbaikan', s.proposal],
     ['Manfaat yang Diharapkan', s.benefit], ['Cara Pelaksanaan', s.implementation || '-'],
-    ['Foto / Bukti', s.attachment || '-'], ['Anggota Tim', s.team_members || '-'],
+    ['Foto / Bukti', attachmentHtml, true], ['Anggota Tim', s.team_members || '-'],
+    ['Estimasi Penghematan (pengusul)', s.estimated_savings != null ? fmtRp(s.estimated_savings) + ' /tahun' : '-'],
+    ['Estimasi Waktu Dihemat (pengusul)', s.estimated_time_saved != null ? `${s.estimated_time_saved} menit/bulan` : '-'],
     ['Komentar Atasan', s.supervisor_comment || '-'], ['Dukungan Atasan', s.supervisor_support === true ? 'Mendukung' : (s.supervisor_support === false ? 'Tidak mendukung' : '-')],
     ['Keputusan Komite', s.committee_decision || '-'], ['Alasan Keputusan', s.committee_reason || '-'],
     ['PIC Pelaksana', s.pic || '-'], ['Jadwal', s.schedule || '-'],
@@ -282,7 +498,9 @@ function openDetail(id) {
     ['Penghematan Terverifikasi', s.verified_savings != null ? fmtRp(s.verified_savings) + ' /tahun' : '-'],
     ['Verifikasi Efektivitas', ({ belum: 'Belum diverifikasi', efektif: 'Efektif', efektif_sebagian: 'Efektif sebagian', tidak_efektif: 'Tidak efektif' })[s.effectiveness] || s.effectiveness],
     ['Catatan Efektivitas', s.effectiveness_note || '-'],
-  ].map(([k, v]) => `<div><b>${escapeHtml(k)}</b><br>${escapeHtml(v)}</div>`).join('');
+  ].map(([k, v, raw]) => `<div><b>${escapeHtml(k)}</b><br>${raw ? v : escapeHtml(v)}</div>`).join('');
+  const reviseBtn = $('#detail-revise');
+  if (reviseBtn) reviseBtn.classList.toggle('hidden', !['Diajukan', 'Verifikasi', 'Revisi'].includes(s.status));
   $('#detail-reward').innerHTML = `
     <tr><td>Skor Kelengkapan</td><td>${s.completeness_score} / 6</td><td>Partisipasi: ${fmtRp(r.participation)}</td></tr>
     <tr><td>Skor Komite</td><td>${s.committee_total} / 100 (${bandLabel(s.committee_total)})</td><td>Diterima: ${fmtRp(r.accepted)}</td></tr>
@@ -291,6 +509,9 @@ function openDetail(id) {
   $('#detail-card').scrollIntoView({ behavior: 'smooth' });
 }
 $('#detail-close').addEventListener('click', () => $('#detail-card').classList.add('hidden'));
+$('#detail-revise').addEventListener('click', () => {
+  if (currentDetail) prefillFormForRevision(currentDetail);
+});
 $('#detail-admin').addEventListener('click', () => {
   if (currentDetail) { showTab('admin', true); loadAdmin(currentDetail); }
 });
@@ -326,7 +547,8 @@ function loadAdmin(s) {
   $('#admin-empty').classList.add('hidden');
   $('#admin-panel').classList.remove('hidden');
   $('#admin-title').textContent = `${s.code} — ${s.title}`;
-  $('#admin-meta').textContent = `${s.name} • ${s.department} • Periode ${s.period_label} • Skor kelengkapan ${s.completeness_score}/6`;
+  $('#admin-meta').textContent = `${s.name} • NIK ${s.nik || '-'} • ${s.department} • Periode ${s.period_label} • Skor kelengkapan ${s.completeness_score}/6` +
+    ((s.estimated_savings != null || s.estimated_time_saved != null) ? ` • Estimasi pengusul: ${s.estimated_savings != null ? fmtRp(s.estimated_savings) + '/tahun' : '-'}${s.estimated_time_saved != null ? `, ${s.estimated_time_saved} menit/bulan` : ''} (belum terverifikasi)` : '');
   $('#admin-status').value = s.status;
   $('#admin-supervisor').value = s.supervisor_comment || '';
   $('#admin-support').checked = s.supervisor_support === true;

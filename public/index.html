@@ -44,26 +44,41 @@
     </div>
 
     <div class="card" id="form-card">
-      <h2>Formulir Saran Perbaikan</h2>
+      <h2 id="form-title">Formulir Saran Perbaikan</h2>
       <p class="muted">Satu saran, satu topik. Saran harus berupa usulan perbaikan — bukan keluhan tanpa solusi dan bukan laporan kerusakan biasa (itu jalur maintenance / laporan K3).</p>
       <form id="suggest-form">
         <div class="row">
-          <label style="flex:1">Nama Lengkap *<input name="name" required placeholder="Nama pengusul"></label>
-          <label style="flex:1">NIK<input name="nik" placeholder="NIK karyawan"></label>
+          <label style="flex:1">Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama pengusul"></label>
+          <label style="flex:1">NIK<input name="nik" maxlength="20" pattern="[A-Za-z0-9]{4,20}" title="NIK hanya huruf/angka, 4-20 karakter" placeholder="NIK karyawan"></label>
         </div>
         <div class="row">
-          <label style="flex:1">Departemen *<input name="department" required placeholder="Contoh: Produksi — Injection"></label>
-          <label style="flex:1">Shift<input name="shift" placeholder="Contoh: Shift 2"></label>
+          <label style="flex:1">Departemen *<select name="department" id="department-select" required></select></label>
+          <label style="flex:1">Shift<select name="shift" id="shift-select"></select></label>
         </div>
-        <label>Judul Saran *<input name="title" required minlength="10" placeholder="Judul yang jelas dan spesifik"></label>
+        <label id="department-other-wrap" class="hidden">Departemen Lainnya *<input name="department_other" id="department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
+        <label>Judul Saran *<input name="title" required minlength="10" maxlength="120" placeholder="Judul yang jelas dan spesifik (min. 3 kata)"></label>
         <label>Kategori *<select name="category" id="category-select" required></select></label>
-        <label>Kondisi Saat Ini (masalah yang terlihat, lokasi jelas) *<textarea name="current_condition" rows="3" required placeholder="Jelaskan kondisi saat ini dan lokasinya"></textarea></label>
-        <label>Usulan Perbaikan *<textarea name="proposal" rows="3" required placeholder="Usulan yang konkret dan bisa dilaksanakan"></textarea></label>
-        <label>Manfaat yang Diharapkan *<textarea name="benefit" rows="2" required placeholder="Manfaatnya apa? Sebutkan angka bila bisa (waktu, biaya, cacat, risiko)"></textarea></label>
-        <label>Cara Pelaksanaan yang Diusulkan<textarea name="implementation" rows="2" placeholder="Langkah pelaksanaannya seperti apa"></textarea></label>
-        <label>Foto / Bukti Pendukung (tautan atau keterangan file)<input name="attachment" placeholder="Contoh: foto mesin 3 sebelum perbaikan"></label>
+        <label>Kondisi Saat Ini (masalah yang terlihat, lokasi jelas) *<textarea name="current_condition" rows="3" required maxlength="2000" placeholder="Jelaskan kondisi saat ini dan lokasinya (min. 5 kata)"></textarea></label>
+        <label>Usulan Perbaikan *<textarea name="proposal" rows="3" required maxlength="2000" placeholder="Usulan yang konkret dan bisa dilaksanakan (min. 5 kata)"></textarea></label>
+        <label>Manfaat yang Diharapkan *<textarea name="benefit" rows="2" required maxlength="1000" placeholder="Manfaatnya apa? Sebutkan angka bila bisa (waktu, biaya, cacat, risiko)"></textarea></label>
+        <label>Cara Pelaksanaan yang Diusulkan<textarea name="implementation" rows="2" maxlength="1000" placeholder="Langkah pelaksanaannya seperti apa (min. 3 kata untuk 1 poin)"></textarea></label>
+        <div class="row">
+          <label style="flex:1">Estimasi Penghematan (Rp/tahun, opsional)<input name="estimated_savings" type="number" min="0" step="1" placeholder="Contoh: 12000000"></label>
+          <label style="flex:1">Estimasi Waktu Dihemat (menit/bulan, opsional)<input name="estimated_time_saved" type="number" min="0" step="1" placeholder="Contoh: 360"></label>
+        </div>
+        <p class="muted" style="font-size:13px;margin-top:-6px">Estimasi di atas hanya perkiraan pengusul untuk bahan penilaian awal — penghematan terverifikasi tetap ditentukan Admin/Finance setelah verifikasi efektivitas.</p>
+        <label>Foto / Bukti Pendukung — unggah gambar (JPG/PNG/WebP, maks. 2 MB)
+          <input type="file" id="attachment-file" accept="image/jpeg,image/png,image/webp">
+        </label>
+        <div id="attachment-preview" class="hidden" style="margin-bottom:14px">
+          <img id="attachment-preview-img" alt="Preview bukti pendukung" class="attachment-preview">
+          <div class="muted" id="attachment-preview-name" style="font-size:13px"></div>
+          <button type="button" class="secondary" id="attachment-remove" style="min-height:40px;margin-top:6px">Hapus File</button>
+        </div>
+        <label>atau tempel tautan bukti (https://…)<input name="attachment" placeholder="Contoh: https://drive.google.com/…"></label>
+        <p class="muted" style="font-size:13px;margin-top:-6px">Poin bukti hanya dihitung untuk file gambar valid atau tautan valid — keterangan teks bebas tidak dihitung.</p>
         <label class="inline"><input type="checkbox" name="is_team" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Saran tim (maks. 3 orang — reward dibagi rata)</label>
-        <label>Anggota Tim (bila saran tim)<input name="team_members" placeholder="Nama anggota tim lainnya"></label>
+        <label>Anggota Tim (bila saran tim)<input name="team_members" placeholder="Nama anggota tim lainnya, pisahkan dengan koma (1-2 orang)"></label>
 
         <h3>Skor Kelengkapan (live)</h3>
         <ul class="checklist" id="completeness-list"></ul>
@@ -71,6 +86,7 @@
 
         <p class="error" id="form-error"></p>
         <button type="submit" class="primary full" id="submit-btn">Kirim Saran</button>
+        <button type="button" class="secondary full hidden" id="cancel-revise" style="margin-top:8px">Batalkan Revisi</button>
       </form>
       <div class="row" style="margin-top:12px">
         <button class="secondary" data-goto="list">Lihat Daftar Saran</button>
@@ -116,6 +132,7 @@
       <div class="table-wrap"><table><tbody id="detail-reward"></tbody></table></div>
       <div class="row" style="margin-top:12px">
         <button class="secondary" id="detail-close">Tutup Detail</button>
+        <button class="secondary hidden" id="detail-revise">Lengkapi / Revisi Saran</button>
         <button class="primary" id="detail-admin">Buka di Admin &amp; Komite</button>
       </div>
     </div>
