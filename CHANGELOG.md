@@ -2,6 +2,22 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Header ringkas: toggle tema ikon saja + satu tombol Masuk/Daftar (`fresh3`)
+
+- Toggle tema kini **ikon saja** (◐ Otomatis / ☾ Gelap / ☀ Terang;
+  nama mode hanya di tooltip `title`). Label teks dihapus;
+  `applyThemeMode` tidak lagi bergantung pada elemen label.
+- Tombol **Masuk** dan **Daftar** digabung menjadi satu tombol
+  `#btn-auth-entry` ("Masuk / Daftar") yang membuka halaman auth
+  dalam mode Masuk (tab Daftar tetap ada di dalamnya). Referensi
+  lama `#btn-login`/`#btn-register` dibersihkan dari JS.
+- Listener mati untuk tombol hero "Lacak Kode Saya" (sudah dihapus
+  di `fresh2`) dibersihkan. Aset naik versi `fresh3`.
+- Verifikasi Playwright: regresi tetap **24/24 PASS**; siklus tema
+  (Otomatis→Gelap→Terang, persistensi reload) tetap PASS;
+  screenshot header diperiksa (satu tombol Masuk/Daftar + ikon
+  tema di kanan atas); cross-check ID 201 referensi terpenuhi.
+
 ## 2026-12-10 — Hero fresh tanpa tombol CTA (`fresh2`)
 
 - Atas permintaan: tiga tombol hero ("Mulai Ajukan Saran",

@@ -212,11 +212,6 @@ if (_globalSearch) _globalSearch.addEventListener('submit', (e) => {
     loadList();
   }
 });
-const _heroTrackFocus = $('#hero-track-focus');
-if (_heroTrackFocus) _heroTrackFocus.addEventListener('click', () => {
-  const inp = $('#global-search-input');
-  if (inp) { inp.focus(); inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-});
 
 /* ---------- Lacak saran (modal; satu pintu dari header) ---------- */
 function openTrackModal() {
@@ -555,8 +550,7 @@ async function loadMe() {
 function updateAuthUI() {
   const st = $('#auth-status');
   if (st) st.textContent = currentUser ? `Masuk sebagai ${currentUser.name} (${roleLabel(currentUser.role)})` : 'Belum login — pengajuan tanpa login tetap bisa';
-  $('#btn-login')?.classList.toggle('hidden', !!currentUser);
-  $('#btn-register')?.classList.toggle('hidden', !!currentUser);
+  $('#btn-auth-entry')?.classList.toggle('hidden', !!currentUser);
   $('#btn-logout')?.classList.toggle('hidden', !currentUser);
   const dashBtn = $('#btn-dashboard');
   if (dashBtn) {
@@ -643,8 +637,7 @@ function setAuthMode(mode) {
   $('#auth-tab-register')?.classList.toggle('active', mode === 'register');
 }
 function showAuth(mode) { setAuthMode(mode); showTab(mode === 'register' ? 'register' : 'login', true); }
-$('#btn-login')?.addEventListener('click', () => showAuth('login'));
-$('#btn-register')?.addEventListener('click', () => showAuth('register'));
+$('#btn-auth-entry')?.addEventListener('click', () => showAuth('login'));
 $('#auth-tab-login')?.addEventListener('click', () => showAuth('login'));
 $('#auth-tab-register')?.addEventListener('click', () => showAuth('register'));
 $('#admin-gate-login')?.addEventListener('click', () => showAuth('login'));
@@ -1493,10 +1486,10 @@ function applyThemeMode(mode, persist) {
   document.documentElement.dataset.themeMode = m;
   document.documentElement.dataset.theme = resolvedTheme(m);
   if (persist) { try { localStorage.setItem('ippTheme', m); } catch (_) {} }
-  const label = $('#theme-toggle-label'), icon = $('#theme-toggle-icon'), btn = $('#theme-toggle');
-  if (label) label.textContent = m === 'dark' ? 'Gelap' : m === 'light' ? 'Terang' : 'Otomatis';
+  const icon = $('#theme-toggle-icon'), btn = $('#theme-toggle');
+  const modeName = m === 'dark' ? 'Gelap' : m === 'light' ? 'Terang' : 'Otomatis';
   if (icon) icon.textContent = m === 'dark' ? '☾' : m === 'light' ? '☀' : '◐';
-  if (btn) btn.title = `Tema: ${label ? label.textContent : m}. Klik untuk berganti (Otomatis mengikuti sistem).`;
+  if (btn) btn.title = `Tema: ${modeName} — klik untuk berganti (Otomatis mengikuti sistem).`;
 }
 function initTheme() {
   let saved = 'auto';
