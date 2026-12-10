@@ -2,6 +2,27 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Tabel Log Pengajuan di halaman utama (`rebuild2`)
+
+- Ruang kosong bawah halaman pengusul kini terisi kartu **Log
+  Pengajuan Terakhir**: tabel Kode, Judul, Pengusul, Departemen,
+  Tema, Status, Tanggal — diisi dari `GET /api/suggestions`, diurutkan
+  **terbaru → terlama** (`created_at` desc), dengan **total saran**
+  pada chip judul.
+- Baris per halaman **dinamis** (pemilih 5/10/20/50, default 10) +
+  pagination Sebelumnya/Berikutnya; ganti ukuran baris kembali ke
+  halaman 1. Tabel dimuat ulang saat halaman dibuka, tombol Muat
+  Ulang, dan otomatis sesudah pengajuan baru berhasil.
+- Klik baris membuka modal detail yang sama seperti Monitor; karena
+  itu modal detail **dipindahkan keluar dari tab Monitor** ke level
+  halaman (sebelumnya klik dari halaman utama tidak terlihat karena
+  tab-nya nonaktif). Aset naik versi ke `?v=20261210-rebuild2`.
+- Verifikasi lokal: `node --check` lolos; cross-check ID 198 referensi
+  terpenuhi tanpa duplikat; 12 saran uji dibuat via API → total
+  baris 12, urutan desc benar (terbaru `SS-IPP-202612-012`), semua
+  penanda tabel & modal terkonfirmasi di HTML tersaji; data uji
+  dibersihkan.
+
 ## 2026-12-10 — Build ulang total semua halaman dari nol (frontend `rebuild1`) + skill Frontend/Backend
 
 - `public/index.html`, `public/app.js`, `public/styles.css` **ditulis

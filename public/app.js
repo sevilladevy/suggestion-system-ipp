@@ -11,7 +11,8 @@ let scheme = null, currentUser = null;
 let suggestions = [], currentDetail = null, currentAdmin = null;
 let dashSuggestions = [], usersCache = [];
 let lastCreatedId = null, lastPdfToken = null;
-let listPage = 1, dashPage = 1;
+let listPage = 1, dashPage = 1, homeLogPage = 1;
+let homeLogRows = [];
 const PAGE_SIZE = 10;
 const listFilter = { statuses: null };
 const dashFilter = { statuses: null, implementation_status: null, reward_status: null, sort: 'code', sortDir: 1 };
@@ -98,10 +99,11 @@ function renderPager(el, page, total, onPage) {
   const info = document.createElement('span'); info.className = 'page-info'; info.textContent = `Halaman ${page} dari ${total}`;
   el.append(info, mk('Berikutnya ›', page + 1, page >= total));
 }
-function paginate(rows, page) {
-  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+function paginate(rows, page, size) {
+  const pageSize = Math.max(1, Number(size) || PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
   const p = Math.min(Math.max(1, page), totalPages);
-  return { slice: rows.slice((p - 1) * PAGE_SIZE, p * PAGE_SIZE), page: p, totalPages };
+  return { slice: rows.slice((p - 1) * pageSize, p * pageSize), page: p, totalPages, pageSize };
 }
 
 /* ---------- Timeline 4 langkah ---------- */
@@ -518,6 +520,8 @@ $('#suggest-form')?.addEventListener('submit', async (e) => {
     $('#success-detail').textContent = `${s.title} • Periode ${s.period_label}`;
     $('#success-pdf')?.classList.remove('hidden');
     $('#success-card')?.scrollIntoView({ behavior: 'smooth' });
+    homeLogPage = 1;
+    loadHomeLog();
   } catch (err) {
     errEl.textContent = err.message;
   } finally {
@@ -698,6 +702,64 @@ $('#change-password-form')?.addEventListener('submit', async (e) => {
   } catch (err) { errEl.textContent = err.message; }
 });
 
+/* ---------- Log Pengajuan di halaman utama (terbaru -> terlama, baris dinamis) ---------- */
+async function loadHomeLog() {
+  const tbody = $('#home-log-tbody');
+  if (!tbody) return;
+  try {
+    const rows = await fetchSuggestions({});
+    homeLogRows = sortRows(rows, 'created_at', 'desc');
+  } catch (_) {
+    homeLogRows = [];
+  }
+  const totalEl = $('#home-log-total');
+  if (totalEl) totalEl.textContent = `${homeLogRows.length} saran`;
+  const size = Number($('#home-log-size')?.value) || 10;
+  const { slice, page, totalPages } = paginate(homeLogRows, homeLogPage, size);
+  homeLogPage = page;
+  tbody.innerHTML = slice.length ? slice.map((s) => `<tr data-open-detail="${s.id}" style="cursor:pointer" tabindex="0">
+    <td><span class="code-chip">${escapeHtml(s.code)}</span></td>
+    <td>${escapeHtml(s.title)}</td>
+    <td>${escapeHtml(s.name)}</td>
+    <td>${escapeHtml(s.department)}</td>
+    <td>${escapeHtml(categoryName(s.category))}</td>
+    <td>${statusBadge(s.status)}</td>
+    <td>${fmtDate(s.created_at)}</td>
+  </tr>`).join('')
+    : '<tr><td colspan="7"><div class="empty-state"><b>Belum ada pengajuan.</b><br>Saran yang masuk akan muncul di sini, urut terbaru dulu.</div></td></tr>';
+  $$('#home-log-tbody [data-open-detail]').forEach((el) => {
+    const open = () => openDetail(Number(el.dataset.openDetail));
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  });
+  renderPager($('#home-log-pager'), page, totalPages, (p) => { homeLogPage = p; renderHomeLogPage(); });
+}
+function renderHomeLogPage() {
+  const tbody = $('#home-log-tbody');
+  if (!tbody) return;
+  const size = Number($('#home-log-size')?.value) || 10;
+  const { slice, page, totalPages } = paginate(homeLogRows, homeLogPage, size);
+  homeLogPage = page;
+  tbody.innerHTML = slice.length ? slice.map((s) => `<tr data-open-detail="${s.id}" style="cursor:pointer" tabindex="0">
+    <td><span class="code-chip">${escapeHtml(s.code)}</span></td>
+    <td>${escapeHtml(s.title)}</td>
+    <td>${escapeHtml(s.name)}</td>
+    <td>${escapeHtml(s.department)}</td>
+    <td>${escapeHtml(categoryName(s.category))}</td>
+    <td>${statusBadge(s.status)}</td>
+    <td>${fmtDate(s.created_at)}</td>
+  </tr>`).join('')
+    : '<tr><td colspan="7"><div class="empty-state"><b>Belum ada pengajuan.</b></div></td></tr>';
+  $$('#home-log-tbody [data-open-detail]').forEach((el) => {
+    const open = () => openDetail(Number(el.dataset.openDetail));
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  });
+  renderPager($('#home-log-pager'), page, totalPages, (p) => { homeLogPage = p; renderHomeLogPage(); });
+}
+$('#home-log-size')?.addEventListener('change', () => { homeLogPage = 1; renderHomeLogPage(); });
+$('#home-log-refresh')?.addEventListener('click', loadHomeLog);
+
 /* ---------- Daftar saran (publik) ---------- */
 async function fetchSuggestions(params) {
   const q = new URLSearchParams();
@@ -766,7 +828,7 @@ $('#dash-export')?.addEventListener('click', () => { window.location.href = '/ap
 
 /* ---------- Detail saran (modal) ---------- */
 function openDetail(id) {
-  const s = suggestions.find((x) => x.id === id) || dashSuggestions.find((x) => x.id === id) || currentAdmin;
+  const s = suggestions.find((x) => x.id === id) || homeLogRows.find((x) => x.id === id) || dashSuggestions.find((x) => x.id === id) || currentAdmin;
   if (!s) return;
   currentDetail = s;
   $('#detail-card')?.classList.remove('hidden');
@@ -1422,5 +1484,6 @@ $('#award-filter-period')?.addEventListener('input', loadAwards);
   const fromPath = PATH_TABS[location.pathname];
   if (isStaff() && location.pathname === '/') showTab('admin', false);
   else showTab(fromPath || 'submit', false);
+  loadHomeLog();
   syncStickyOffsets();
 })();

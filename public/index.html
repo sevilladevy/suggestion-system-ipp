@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1f3a">
 <meta name="description" content="Suggestion System PT Injeksi Plastik Pasifik — Your Idea, Our Improvement. Karyawan mengajukan ide perbaikan, Komite memutuskan, diimplementasikan, lalu reward diberikan.">
 <title>Suggestion System — PT Injeksi Plastik Pasifik</title>
-<link rel="stylesheet" href="styles.css?v=20261210-rebuild1">
+<link rel="stylesheet" href="styles.css?v=20261210-rebuild2">
 </head>
 <body>
 
@@ -128,6 +128,28 @@
       </div>
     </div>
 
+    <div class="card" style="margin-top:12px">
+      <div class="panel-head">
+        <h2>Log Pengajuan Terakhir</h2>
+        <span class="count-chip" id="home-log-total">— saran</span>
+        <label style="margin:0">Baris per halaman
+          <select id="home-log-size" style="width:auto;display:inline-block;margin-left:6px">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+        </label>
+        <button class="secondary small" id="home-log-refresh" type="button">Muat Ulang</button>
+      </div>
+      <p class="muted">Urut terbaru → terlama. Klik baris untuk membuka detail &amp; alur 4 langkah.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Kode</th><th>Judul</th><th>Pengusul</th><th>Departemen</th><th>Tema</th><th>Status</th><th>Tanggal</th></tr></thead>
+        <tbody id="home-log-tbody"></tbody>
+      </table></div>
+      <div class="pager" id="home-log-pager"></div>
+    </div>
+
     <!-- Modal hasil lacak: satu-satunya pintu masuk pencarian header -->
     <div class="track-backdrop hidden" id="track-backdrop"></div>
     <div class="card track-modal hidden" id="track-card" role="dialog" aria-modal="true" aria-label="Hasil lacak saran">
@@ -226,27 +248,7 @@
     <div id="suggestion-list"></div>
     <div class="pager" id="list-pager"></div>
 
-    <div class="modal-backdrop hidden" id="detail-backdrop"></div>
-    <div class="card detail-modal hidden" id="detail-card" role="dialog" aria-modal="true" aria-label="Detail saran">
-      <div class="detail-head">
-        <h2 id="detail-title"></h2>
-        <button class="secondary small" id="detail-close-top" type="button">Tutup ×</button>
-      </div>
-      <p id="detail-meta" class="muted"></p>
-      <div id="detail-badges" style="margin-bottom:8px"></div>
-      <h3>Alur Sederhana (4 Langkah)</h3>
-      <ol class="timeline" id="detail-timeline"></ol>
-      <h3>Detail Saran</h3>
-      <div class="kv" id="detail-kv"></div>
-      <h3>Rincian Reward</h3>
-      <div class="table-wrap"><table><tbody id="detail-reward"></tbody></table></div>
-      <div class="row" style="margin-top:12px">
-        <button class="secondary" id="detail-close" type="button">Tutup Detail</button>
-        <button class="secondary hidden" id="detail-revise" type="button">Lengkapi / Revisi Saran</button>
-        <button class="secondary hidden" id="detail-pdf" type="button">Unduh PDF Formulir</button>
-        <button class="primary hidden" id="detail-admin" type="button">Buka di Admin &amp; Komite</button>
-      </div>
-    </div>
+    
   </section>
 
   <!-- ===== SKEMA & REWARD ===== -->
@@ -562,10 +564,34 @@
     </div>
   </section>
 
+
+  <!-- Modal detail: di luar tab agar bisa dibuka dari Log halaman utama & Monitor -->
+  <div class="modal-backdrop hidden" id="detail-backdrop"></div>
+    <div class="card detail-modal hidden" id="detail-card" role="dialog" aria-modal="true" aria-label="Detail saran">
+      <div class="detail-head">
+        <h2 id="detail-title"></h2>
+        <button class="secondary small" id="detail-close-top" type="button">Tutup ×</button>
+      </div>
+      <p id="detail-meta" class="muted"></p>
+      <div id="detail-badges" style="margin-bottom:8px"></div>
+      <h3>Alur Sederhana (4 Langkah)</h3>
+      <ol class="timeline" id="detail-timeline"></ol>
+      <h3>Detail Saran</h3>
+      <div class="kv" id="detail-kv"></div>
+      <h3>Rincian Reward</h3>
+      <div class="table-wrap"><table><tbody id="detail-reward"></tbody></table></div>
+      <div class="row" style="margin-top:12px">
+        <button class="secondary" id="detail-close" type="button">Tutup Detail</button>
+        <button class="secondary hidden" id="detail-revise" type="button">Lengkapi / Revisi Saran</button>
+        <button class="secondary hidden" id="detail-pdf" type="button">Unduh PDF Formulir</button>
+        <button class="primary hidden" id="detail-admin" type="button">Buka di Admin &amp; Komite</button>
+      </div>
+    </div>
+
 </main>
 
 <footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement</footer>
 
-<script src="app.js?v=20261210-rebuild1"></script>
+<script src="app.js?v=20261210-rebuild2"></script>
 </body>
 </html>
