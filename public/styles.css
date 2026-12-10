@@ -433,3 +433,6 @@ input[type=file]::file-selector-button:hover{border-color:var(--teal);color:var(
   .fresh-field-row{grid-template-columns:1fr}
   .fresh-ctas .fresh-btn{flex:1;justify-content:center}
 }
+
+/* Halaman / : kartu log di halaman utama disembunyikan; aksesnya lewat tombol ke halaman daftar */
+#tab-submit > div:nth-child(3) { display: none !important; }

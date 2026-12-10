@@ -2,6 +2,20 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Sembunyikan log di halaman utama + tombol langsung ke daftar (`fresh4`)
+
+- `#tab-submit > div:nth-child(3)` (kartu "Log Pengajuan
+  Terakhir" di halaman `/`) **disembunyikan** via CSS
+  `display:none` — elemen tetap di DOM dan JS log tetap aman,
+  hanya tidak tampil. Halaman `/` kini selesai di formulir.
+- Tombol emas **"Lihat Daftar Sumbang Saran"** ditambahkan di
+  hero (di bawah paragraf) yang langsung membuka halaman daftar
+  lengkap (`/monitor`) lewat mekanisme `data-goto` yang sudah ada.
+- Aset naik versi `fresh4`. Verifikasi Playwright khusus:
+  elemen ke-3 terkonfirmasi kartu log dengan computed
+  `display:none`, tombol terlihat, dan klik tombol mendarat di
+  `/monitor` dengan tab daftar aktif; regresi penuh tetap PASS.
+
 ## 2026-12-10 — Header ringkas: toggle tema ikon saja + satu tombol Masuk/Daftar (`fresh3`)
 
 - Toggle tema kini **ikon saja** (◐ Otomatis / ☾ Gelap / ☀ Terang;
