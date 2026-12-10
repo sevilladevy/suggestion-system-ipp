@@ -2,6 +2,28 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Layout padat v3: buang ruang kosong & redundansi, aksen berani
+
+- Banner gambar raksasa di main page **disembunyikan** (elemen tetap
+  di DOM) — ruang vertikal terbesar di halaman pengusul hilang.
+- Hero main page diringkas menjadi strip judul + aksi (gradasi navy →
+  teal, aksen kiri emas); **stepper langkah di hero disembunyikan**
+  karena alur 4 langkah sudah dijelaskan di tab Skema & Reward dan
+  muncul lagi di timeline Lacak Saran (redundansi dihapus).
+- Kartu "Peran Komite" di tab Skema **disembunyikan** (isinya duplikasi
+  kartu alur 4 langkah + teks panel Komite); kartu "Saran Terbaru" di
+  Dashboard **disembunyikan** (duplikasi tabel Semua Saran + antrian).
+- Ritme semua halaman dirapatkan: padding kartu 18→12px, kotak input/
+  tombol min-height 48→44px (target sentuh tetap aman), padding
+  tabel & timeline dipadatkan, margin heading & kartu dipangkas,
+  layout Dashboard menjadi grid rapat satu kolom dengan gap 10px.
+- Eye-catching: tombol "Kirim Saran" kini **emas** dengan teks navy;
+  angka KPI dashboard diberi warna per segmen (total navy, menunggu
+  oranye, approve/implementasi/reward hijau, reject merah).
+- Verifikasi lokal: keseimbangan kurung CSS 0; `/healthz`
+  `{"ok":true,"store":"json"}`; penanda layout padat & kartu tersembunyi
+  tersaji dari server; data uji lokal dibersihkan.
+
 ## 2026-12-10 — Redesign total UI/UX "IPP Command" (sistem desain baru)
 
 - Seluruh permukaan visual diatur ulang sebagai satu sistem desain

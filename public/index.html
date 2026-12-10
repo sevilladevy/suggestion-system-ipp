@@ -236,7 +236,7 @@
       <p class="muted">Pilih tema yang paling sesuai dengan saran Anda saat mengisi formulir.</p>
       <div id="scheme-categories" class="theme-grid"></div>
     </div>
-    <div class="card">
+    <div class="card hidden" aria-hidden="true">
       <h3>Peran Komite</h3>
       <p class="muted">Komite hanya melakukan 4 hal ini — tidak ada lagi skor, PIC, atau verifikasi efektivitas.</p>
       <div id="scheme-komite" class="role-grid"></div>
@@ -317,15 +317,15 @@
         <div class="dash-view" id="dash-view-dashboard">
           <div class="dash-stats" id="dash-stats"></div>
           <div class="schedule-banner" id="dash-schedule" aria-label="Jadwal periode"></div>
-          <div class="card">
+          <div class="card dash-span">
             <h3>Distribusi Tema &amp; Status</h3>
             <div class="breakdown-grid">
               <div id="dash-breakdown-theme"></div>
               <div id="dash-breakdown-status"></div>
             </div>
           </div>
-          <div id="dash-queues"></div>
-          <div class="card">
+          <div id="dash-queues" class="dash-span"></div>
+          <div class="card hidden" aria-hidden="true">
             <h3>Saran Terbaru</h3>
             <div id="dash-recent"></div>
           </div>
