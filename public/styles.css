@@ -612,3 +612,149 @@ button.small { min-height: 36px; padding: 6px 12px; font-size: 13px; }
 @media (min-width: 1600px) {
   #suggestion-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ============================================================
+   REDESAIN 100% 2026-12-10 — COMPACT, INFORMATIF, PROFESIONAL
+   Densitas lebih tinggi di semua halaman, tanpa mengubah isi
+   hero dan formulir 6 field. Aturan di sini ditulis setelah
+   aturan lama sehingga meng-override spacing yang longgar.
+   ============================================================ */
+body { font-size: 15px; }
+main { padding: 10px 12px 24px; }
+.topbar { padding: 8px 16px; }
+.logo { height: 42px; }
+.card { padding: 12px; margin-bottom: 10px; border-radius: 12px; }
+.hero { padding: 12px; margin-bottom: 10px; }
+.hero h2 { font-size: clamp(20px, 5vw, 26px); }
+.steps { margin-top: 10px; }
+.steps span { font-size: 12px; padding: 5px 10px; }
+h2 { font-size: 20px; }
+h3 { font-size: 17px; }
+label { margin-bottom: 8px; }
+input, textarea, select { min-height: 44px; padding: 10px 12px; }
+button { min-height: 44px; padding: 10px 14px; }
+.row { gap: 8px; }
+.page-head { margin: 2px 0 10px; }
+.page-head h2 { font-size: clamp(20px, 4vw, 26px); }
+.filter-card { margin-bottom: 10px; }
+.filter-bar { gap: 8px; }
+.filter-actions { margin-top: 10px; }
+.suggestion { padding: 12px; margin-bottom: 0; }
+.suggestion h3 { font-size: 16px; }
+.dash-queue-item { padding: 8px 0; }
+.dash-stat { padding: 10px 12px; }
+.dash-stat-value { font-size: 20px; }
+.dash-stat-label { font-size: 12.5px; }
+.dash-stats { gap: 10px; margin-bottom: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.dash-queues { gap: 10px; margin-bottom: 10px; }
+.kv div { padding: 5px 0; }
+.timeline li { padding: 6px 0 6px 34px; }
+.reward-est { padding: 10px; margin: 10px 0; }
+.pass-code { padding: 12px 8px; margin: 10px 0; }
+.auth-card, .gate-card { padding: 20px; }
+footer { padding: 14px 12px 20px; }
+
+/* Tabel padat: baris ~40-44px, header sticky di dalam wadah scroll */
+.table-wrap { max-height: 560px; overflow: auto; margin-top: 10px; }
+th, td { padding: 8px 10px; font-size: 13.5px; }
+.table-wrap thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: #eef2f6; box-shadow: 0 1px 0 var(--border);
+}
+th.sortable { cursor: pointer; white-space: nowrap; }
+th.sortable:hover { color: var(--teal-dark); }
+th.sortable::after { content: " ⇅"; opacity: 0.45; font-size: 11px; }
+th.sorted-asc::after { content: " ↑"; opacity: 1; }
+th.sorted-desc::after { content: " ↓"; opacity: 1; }
+#dash-table tbody tr, #user-list tr { cursor: pointer; }
+#dash-table tbody tr:hover td, #user-list tr:hover td { background: #eaf6f5; }
+
+/* Aksi per baris + pager */
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-mini {
+  min-height: 34px; padding: 5px 10px; font-size: 13px;
+  border-radius: 8px; font-weight: 700; white-space: nowrap;
+}
+.btn-mini.ok { background: #e6f6ee; color: #0b6e3f; border: 1px solid #bfe8d2; }
+.btn-mini.ok:hover { background: #0b8a4b; color: #fff; }
+.btn-mini.danger { background: #fdecea; color: #a3211c; border: 1px solid #f5c6c0; }
+.btn-mini.danger:hover { background: #c0392b; color: #fff; }
+.pager {
+  display: flex; gap: 8px; align-items: center; justify-content: flex-end;
+  flex-wrap: wrap; margin-top: 10px;
+}
+.pager .page-info { font-size: 13px; color: var(--muted); margin-right: auto; }
+.pager-btn { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+
+/* Empty state & loading state yang rapi */
+.empty-state { text-align: center; padding: 24px 12px; color: var(--muted); }
+.empty-state b { color: var(--navy); }
+.loading { color: var(--muted); padding: 12px; }
+
+/* Toolbar Kelola Pengguna */
+.users-toolbar {
+  display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-top: 14px;
+}
+.users-toolbar label { flex: 1 1 160px; margin-bottom: 0; }
+.users-toolbar .count-chip { margin-bottom: 2px; }
+
+/* Sidebar dashboard: sticky + scroll sendiri di desktop */
+.dash-sidebar { max-height: calc(100vh - var(--dash-top) - 16px); overflow-y: auto; }
+#dash-menu-toggle { display: none; }
+
+/* Drawer sidebar di HP: geser dari kiri + backdrop */
+.dash-backdrop {
+  position: fixed; inset: 0; z-index: 110;
+  background: rgba(15, 42, 74, 0.55);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+@media (max-width: 860px) {
+  .dash { grid-template-columns: 1fr; }
+  .dash-sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0; z-index: 120;
+    width: min(280px, 84vw); border-radius: 0; padding: 14px;
+    transform: translateX(-105%); transition: transform 200ms ease;
+    max-height: none; overflow-y: auto;
+  }
+  .dash.drawer-open .dash-sidebar { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, 0.4); }
+  .dash-collapse-row { display: none; }
+  .dash-menu { flex-direction: column; }
+  .dash-menu button { flex: none; min-height: 44px; text-align: left; }
+  .dash-side-foot { flex-direction: column; }
+  .dash-side-foot button { flex: none; }
+  .dash.collapsed .dash-brand-text,
+  .dash.collapsed .dash-user,
+  .dash.collapsed .dash-menu button .dash-label,
+  .dash.collapsed .dash-side-foot button .dash-label { display: flex; }
+  .dash.collapsed .dash-sidebar { padding: 14px; }
+  #dash-menu-toggle { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+  .dash-header { gap: 8px; }
+  .dash-header > div { flex: 1 1 200px; min-width: 0; }
+}
+
+/* Tablet & desktop lebar: padding tetap hemat, densitas terjaga */
+@media (min-width: 641px) {
+  main { padding: 14px 20px 32px; }
+  .card, .hero { padding: 16px; }
+}
+@media (min-width: 1024px) {
+  main { padding: 16px 28px 40px; }
+  .topbar { padding: 10px 28px; }
+  .mainnav { padding: 8px 28px; }
+  .hero { padding: 18px; }
+}
+@media (min-width: 1600px) {
+  main { padding: 18px 40px 48px; }
+  .topbar { padding: 10px 40px; }
+  .mainnav { padding: 8px 40px; }
+  footer { padding-left: 40px; padding-right: 40px; }
+}
+@media (max-width: 480px) {
+  .card { padding: 12px 10px; }
+  .dash-stats { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dash-stat { padding: 8px 10px; }
+  .dash-stat-value { font-size: 17px; }
+  .pager { justify-content: center; }
+  .pager .page-info { margin-right: 0; width: 100%; text-align: center; }
+  table { min-width: 480px; }
+}

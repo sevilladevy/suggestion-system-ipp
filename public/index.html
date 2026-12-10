@@ -22,6 +22,7 @@
     <button class="secondary small" id="btn-login" type="button">Masuk</button>
     <button class="secondary small" id="btn-register" type="button">Daftar</button>
     <button class="secondary small hidden" id="btn-dashboard" type="button" title="Buka Dashboard Admin / Komite">Dashboard Admin</button>
+    <button class="secondary small hidden" id="btn-mine" type="button" title="Lihat saran yang saya ajukan">Saran Saya</button>
     <button class="secondary small hidden" id="btn-logout" type="button">Keluar</button>
   </div>
 </header>
@@ -176,10 +177,12 @@
       <div class="row filter-actions">
         <button class="secondary" id="refresh-list">Muat Ulang</button>
         <button class="secondary" id="export-csv">Unduh CSV</button>
+        <label>Urutkan<select id="filter-sort"><option value="new">Terbaru dulu</option><option value="old">Terlama dulu</option><option value="title">Judul A–Z</option><option value="reward">Reward terbesar</option></select></label>
         <label class="inline hidden" id="filter-mine-wrap"><input type="checkbox" id="filter-mine" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Hanya saran saya</label>
       </div>
     </div>
     <div id="suggestion-list"></div>
+    <div class="pager" id="list-pager"></div>
 
     <div class="card hidden detail-card" id="detail-card">
       <div class="detail-head">
@@ -258,6 +261,7 @@
       </div>
     </div>
     <div id="admin-dashboard" class="dash hidden">
+      <div class="dash-backdrop hidden" id="dash-backdrop"></div>
       <aside class="dash-sidebar">
         <div class="dash-collapse-row"><button type="button" id="dash-collapse" title="Ciutkan / lebarkan sidebar" aria-label="Ciutkan / lebarkan sidebar" aria-expanded="true">‹</button></div>
         <div class="dash-brand">
@@ -285,6 +289,7 @@
       </aside>
       <div class="dash-main">
         <div class="dash-header card">
+          <button class="secondary small" id="dash-menu-toggle" type="button" title="Buka menu dashboard" aria-label="Buka menu dashboard">☰ Menu</button>
           <div>
             <h2 id="dash-title">Dashboard Administrator</h2>
             <p class="muted" id="dash-meta">—</p>
@@ -316,7 +321,8 @@
               <button class="secondary" id="dash-refresh" type="button">Muat Ulang</button>
             </div>
             <p class="muted" id="dash-filter-note"></p>
-            <div class="table-wrap"><table><thead><tr><th>Kode</th><th>Judul</th><th>Pengusul</th><th>Departemen</th><th>Status</th><th>Implementasi</th><th>Reward</th><th>Total</th></tr></thead><tbody id="dash-table"></tbody></table></div>
+            <div class="table-wrap"><table><thead id="dash-table-head"><tr><th data-sort="code" class="sortable">Kode</th><th data-sort="title" class="sortable">Judul</th><th data-sort="name" class="sortable">Pengusul</th><th data-sort="department" class="sortable">Departemen</th><th data-sort="status" class="sortable">Status</th><th>Implementasi</th><th>Reward</th><th data-sort="total_reward" class="sortable">Total</th><th>Aksi</th></tr></thead><tbody id="dash-table"></tbody></table></div>
+            <div class="pager" id="dash-pager"></div>
           </div>
           <div class="card admin-panel-card">
             <div class="panel-head"><h2>Penilaian &amp; Pemrosesan Saran</h2><span class="role-badge teal" id="panel-role-badge">KOMITE</span></div>
@@ -379,7 +385,13 @@
         <p class="error" id="user-error"></p>
         <button type="submit" class="primary full">Buat Pengguna</button>
       </form>
-      <div id="user-list" style="margin-top:14px"></div>
+      <div class="users-toolbar">
+        <label>Cari pengguna<input id="users-q" placeholder="Nama atau username"></label>
+        <label>Role<select id="users-role"><option value="">Semua role</option><option value="user">User (Pengusul)</option><option value="komite">Komite</option><option value="admin">Admin</option></select></label>
+        <label>Urutkan<select id="users-sort"><option value="name">Nama A–Z</option><option value="username">Username A–Z</option><option value="role">Role</option><option value="new">Terbaru dulu</option></select></label>
+        <span class="count-chip" id="users-count">— pengguna</span>
+      </div>
+      <div class="table-wrap"><table><thead id="users-table-head"><tr><th data-sort="username" class="sortable">Username</th><th data-sort="name" class="sortable">Nama</th><th data-sort="department" class="sortable">Departemen</th><th data-sort="role" class="sortable">Role</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="user-list"></tbody></table></div>
     </div>
         </div>
 

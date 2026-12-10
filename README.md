@@ -89,6 +89,16 @@ Komite di Kelola Pengguna (username bebas, misal `komite1`), lalu Komite
 login dengan username + password itu. Pengusul daftar sendiri dari halaman
 utama (tombol Daftar) dengan NIK sebagai username.
 
+**Akun demo (dibuat otomatis saat server mulai, bila username belum ada):**
+`comitte` / `comitte123` (role Komite) dan `user` / `user123` (role User).
+Akun ini dibuat oleh `ensureSeedAccounts()` di `server.js` dan hanya
+dibuat bila belum ada — password yang sudah ada tidak pernah ditimpa.
+**Password demo ini lemah dan mudah ditebak: ganti segera setelah dipakai**
+(Admin > Kelola Pengguna > Reset Password, atau pengguna sendiri lewat
+Ganti Password). `user123` hanya 7 karakter — di bawah minimum 8 karakter
+di form pendaftaran — tapi tetap bisa login karena seed dibuat langsung di
+server dan login tidak memeriksa panjang password.
+
 Teknis: password disimpan HANYA sebagai hash scrypt (Node `crypto`,
 tidak ada password default di kode). Sesi memakai cookie `httpOnly` +
 token HMAC stateless (user id + token version + expiry 7 hari,
@@ -292,10 +302,34 @@ Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
   expand** lewat tombol `‹` di atas sidebar (desktop/tablet): saat
   diciutkan sidebar menyempit jadi hanya ikon menu (±72px) dan konten
   utama melebar; preferensi collapse tersimpan di `localStorage` sehingga
-  tetap setelah refresh. Di HP sidebar berubah menjadi menu atas
-  horizontal (toggle collapse tidak berlaku di sana).
+  tetap setelah refresh. Di HP sidebar menjadi drawer: tombol "☰ Menu"
+  di header dashboard membuka sidebar dari kiri dengan backdrop
+  (toggle collapse tidak berlaku di sana).
 
-## Desain & responsive (seluruh aplikasi)
+## Desain & responsive (seluruh aplikasi) — redesain 100% compact (2026-12-10)
+
+Densitas dinaikkan di semua halaman: padding kartu 12px, jarak section
+10px, input/tombol tinggi 44px, baris tabel 40-44px, header tabel sticky
+di dalam wadah scroll (maks. 560px). Dashboard informatif: 7 kartu
+statistik yang bisa diklik (Total, Menunggu Keputusan, Approve, Reject,
+Implementasi Sudah, Reward Sudah, Total Reward), 3 antrian kerja, tabel
+Semua Saran dengan kolom Kode, Judul, Pengusul, Departemen, Status,
+Implementasi, Reward, Total, dan **Aksi** (Lihat, Approve cepat, Reject
+cepat) — lengkap dengan search, filter (Status/Tema/Departemen/Periode),
+**sorting per kolom (klik header)**, dan **pagination 10 baris/halaman**.
+Daftar Saran (/monitor) punya sorting (Terbaru/Terlama/Judul A–Z/Reward
+terbesar) dan pagination 12 kartu/halaman. Kelola Pengguna jadi tabel
+kaya fitur: cari, filter role, urutkan (Nama/Username/Role/Terbaru),
+aksi Nonaktifkan/Aktifkan dan Reset Password per baris. Ada loading
+state ("Memuat…") dan empty state yang rapi di daftar/tabel.
+**Sidebar dashboard di HP jadi drawer**: tombol "☰ Menu" di header
+dashboard membuka sidebar dari kiri dengan backdrop; di desktop/tablet
+sidebar tetap sticky dan bisa di-collapse ke ikon (±72px, preferensi di
+localStorage). Perbedaan per role: Administrator badge emas + semua menu;
+Komite badge teal + menu terbatas (tanpa Kelola Pengguna, Import,
+Laporan, Hapus); Pengusul badge abu + tombol header "Saran Saya" dan
+filter "Hanya saran saya" di Daftar Saran. Isi hero main page dan
+formulir 6 field tidak diubah.
 
 Satu bahasa desain modern yang sama di semua halaman: palet navy/teal
 IPP, header compact, kartu radius 16px dengan shadow halus, tombol
@@ -312,8 +346,8 @@ teks, tombol submit full-width di HP. Daftar saran tampil 2 kolom di
 desktop (3 kolom di monitor sangat lebar) dan 1 kolom di HP/tablet;
 kategori Skema tampil 2-3 kolom di layar lebar. Banner dibatasi
 tingginya di HP supaya tidak memakan setengah layar. Tabel memakai
-scroll horizontal yang rapi di HP; sidebar Admin menjadi topbar/menu
-lipat horizontal di bawah lebar 860px. **Header (topbar) sticky di semua halaman** (menempel di atas saat scroll, dengan efek glass/blur halus) dan **sidebar dashboard juga sticky** di bawah header + nav staf, sehingga menu tetap terlihat saat konten utama di-scroll; tinggi offset-nya dihitung JS dari tinggi header/nav sebenarnya supaya tidak ada konten yang tertutup. Sentuhan futuristik (tetap identitas IPP navy/teal + emas): tombol primary gradient teal dengan hover lift, kartu statistik dengan aksen gradient tipis di atas dan hover lift, badge role dengan glow halus, item menu aktif ber-gradient emas, transisi halus 150-200ms, focus ring jelas. Diuji di lebar 360px (HP), 768px (tablet), dan 1280px
+scroll horizontal yang rapi di HP; sidebar Admin menjadi drawer dari
+kiri (tombol "☰ Menu") di bawah lebar 860px. **Header (topbar) sticky di semua halaman** (menempel di atas saat scroll, dengan efek glass/blur halus) dan **sidebar dashboard juga sticky** di bawah header + nav staf, sehingga menu tetap terlihat saat konten utama di-scroll; tinggi offset-nya dihitung JS dari tinggi header/nav sebenarnya supaya tidak ada konten yang tertutup. Sentuhan futuristik (tetap identitas IPP navy/teal + emas): tombol primary gradient teal dengan hover lift, kartu statistik dengan aksen gradient tipis di atas dan hover lift, badge role dengan glow halus, item menu aktif ber-gradient emas, transisi halus 150-200ms, focus ring jelas. Diuji di lebar 360px (HP), 768px (tablet), dan 1280px
 (desktop): tidak ada horizontal scroll dan tidak ada teks terpotong.
 Setelah perubahan full width, diuji lagi di 360px, 768px, 1280px, dan
 1920px: konten mengisi lebar layar di semua mode tanpa horizontal scroll.

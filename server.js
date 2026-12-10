@@ -374,6 +374,38 @@ async function ensureBootstrapAdmin() {
   console.log('Akun admin awal dibuat dari env SUGGESTION_ADMIN_USER (username tidak ditampilkan di log ini).');
 }
 
+// Akun demo yang diminta Riza (2026-12-10): "comitte" (role komite) dan
+// "user" (role user). Dibuat otomatis saat server mulai BILA username
+// belum ada di database; bila sudah ada, password yang sudah diset
+// TIDAK pernah ditimpa (ganti password lewat Admin > Kelola Pengguna >
+// Reset Password, atau lewat Ganti Password sendiri setelah login).
+// PERINGATAN: password di bawah ini lemah dan sengaja mudah diingat
+// untuk keperluan demo/uji — ganti segera setelah dipakai, terutama
+// sebelum akun dipakai di luar tim internal. "user123" hanya 7 karakter
+// (di bawah minimum 8 karakter di form) — seed ini sengaja melewati
+// validasi form karena password dibuat langsung di server; login
+// sendiri tidak memeriksa panjang password, jadi tetap bisa masuk.
+const SEED_ACCOUNTS = [
+  { username: 'comitte', name: 'Komite SS', nik: '', department: '', role: 'komite', password: 'comitte123' },
+  { username: 'user', name: 'Pengusul', nik: 'user', department: '', role: 'user', password: 'user123' },
+];
+async function ensureSeedAccounts() {
+  for (const a of SEED_ACCOUNTS) {
+    const existing = await store.getUserByUsername(a.username);
+    if (existing) continue;
+    await store.createUser({
+      username: a.username,
+      name: a.name,
+      nik: a.nik,
+      department: a.department,
+      role: a.role,
+      password_hash: hashPassword(a.password),
+      active: true,
+    });
+    console.log(`Akun demo dibuat: ${a.username} (role ${a.role}).`);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Generate PDF Formulir Saran (Submitted) — pdfkit (murni JS, tanpa native
 // build). PROFESIONAL & COMPACT: selalu 1 halaman A4 portrait (595x842 pt,
@@ -1778,6 +1810,7 @@ const server = http.createServer(async (req, res) => {
     await store.init();
     if (!SESSION_SECRET_FROM_ENV) console.warn('PERINGATAN: SESSION_SECRET tidak di-set — token sesi memakai secret acak dan tidak persisten antar-restart. Set SESSION_SECRET di Render.');
     await ensureBootstrapAdmin();
+    await ensureSeedAccounts();
   } catch (e) {
     console.error('Gagal menyiapkan penyimpanan data:', e.message);
     if (DATABASE_URL) {
