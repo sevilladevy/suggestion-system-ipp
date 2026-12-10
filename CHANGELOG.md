@@ -2,6 +2,37 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Antarmuka modern: header cutoff + pencarian global, sidebar lengkap, breakdown dashboard, modal review
+
+- Header sticky: chip **cutoff** periode berjalan (tanggal 25 • 17.00,
+  dihitung dinamis), **pencarian global** kode saran (format
+  `SS-IPP-YYYYMM-NNN` langsung melacak; teks lain membuka Daftar Saran
+  dengan kata kunci terisi), badge **role aktif** dari sesi server
+  (bukan pemilih role client — role tetap ditegakkan server), dan chip
+  **notifikasi** jumlah saran menunggu keputusan untuk Komite/Admin
+  (klik membuka antrian Kelola & Review Komite).
+- Sidebar dashboard: menu kini meliputi Dashboard Overview, Formulir
+  Pengajuan, Lacak Saran / Monitoring, Kelola & Review Komite, Semua
+  Saran, Terbaik, Kelola Pengguna, Laporan, Import, Pengaturan Reward,
+  dan Panduan Skema (collapsible/drawer di HP tetap seperti sebelumnya).
+- Dashboard: **banner jadwal** (cutoff 25, rapat komite maks. tanggal 7,
+  pengumuman tanggal 10 — bulan dihitung dinamis) dan **breakdown
+  visual** distribusi 7 tema improvement + rasio status (Disetujui,
+  Implementasi Sudah, Reward Sudah, Menunggu, Belum Diterima).
+- Review Komite kini **modal dialog** (backdrop, tombol Tutup, Esc)
+  dengan perbandingan **Kondisi Saat Ini + foto bukti** vs **Ide
+  Perbaikan + Keuntungan**; NIK di header panel kini termask (sama
+  seperti detail saran). Tombol **Unduh PDF Formulir** di panel review
+  dan **Unduh Ringkasan (CSV)** di tabel Semua Saran.
+- Hero main page: langkah lama 5 tahap diganti alur 4 langkah
+  (Submit → Keputusan Komite → Implementasi → Reward).
+- Verifikasi lokal (JSON fallback, `node --check` lolos): `/healthz`
+  `{"ok":true,"store":"json"}`; login `comitte` OK; buat saran →
+  `SS-IPP-202612-001`; PATCH Approve + Implementasi Sudah → reward
+  partisipasi Rp5.000; PDF 1 saran terunduh (68.315 byte,
+  `application/pdf`); `GET /api/admin/reward-settings` sebagai Komite
+  tetap **403**.
+
 ## 2026-12-10 — Reward Terbaik Bulanan/Tahunan DINAMIS (diatur Admin)
 
 - Program juara Terbaik Bulanan/Tahunan **dihidupkan lagi** setelah

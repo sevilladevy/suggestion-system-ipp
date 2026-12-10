@@ -17,6 +17,13 @@
     <p>PT Injeksi Plastik Pasifik — Your Idea, Our Improvement</p>
   </div>
   <span class="program-chip">Kaizen • Continuous Improvement</span>
+  <span class="cutoff-chip" id="top-cutoff-chip" title="Batas pengajuan periode berjalan">Cutoff 25 • 17.00</span>
+  <form class="global-search" id="global-search" role="search">
+    <input id="global-search-input" maxlength="40" placeholder="Cari kode saran (SS-IPP-…)" aria-label="Pencarian global kode saran">
+    <button type="submit" class="secondary small" title="Cari / lacak saran">⌕ Cari</button>
+  </form>
+  <button type="button" class="notif-chip hidden" id="top-notif" title="Lihat antrian yang menunggu keputusan Komite"></button>
+  <span class="role-badge grey hidden" id="top-role-badge"></span>
   <div class="authbar" id="auth-bar">
     <span id="auth-status">Belum login — pengajuan tanpa login tetap bisa</span>
     <button class="secondary small" id="btn-login" type="button">Masuk</button>
@@ -43,11 +50,10 @@
       <h2>Ide Anda, Perbaikan Kita</h2>
       <p>Isi 6 kolom di bawah ini, lalu kirim. Setiap saran mendapat nomor registrasi dan bisa dilacak statusnya.</p>
       <div class="steps">
-        <span><b>1</b>Isi formulir</span>
-        <span><b>2</b>Verifikasi</span>
-        <span><b>3</b>Dinilai komite</span>
-        <span><b>4</b>Diverifikasi efektivitasnya</span>
-        <span><b>5</b>Reward</span>
+        <span><b>1</b>Submit saran</span>
+        <span><b>2</b>Keputusan Komite (Approve / Reject)</span>
+        <span><b>3</b>Implementasi (Sudah / Belum)</span>
+        <span><b>4</b>Reward (Sudah / Belum)</span>
       </div>
       <p class="muted" style="margin-top:10px;font-size:13px">Cutoff pengajuan: tanggal 25 pukul 17.00 — saran yang masuk setelah itu dinilai pada periode berikutnya.</p>
     </div>
@@ -275,14 +281,17 @@
           <span class="dash-role-desc" id="dash-role-desc">—</span>
         </div>
         <nav class="dash-menu" aria-label="Menu dashboard">
-          <button type="button" data-dash-view="dashboard" class="active" title="Dashboard"><span class="dash-ico">◉</span><span class="dash-label">Dashboard</span></button>
-          <button type="button" data-dash-view="queue" title="Antrian Penilaian"><span class="dash-ico">⏳</span><span class="dash-label">Antrian Penilaian</span></button>
+          <button type="button" data-dash-view="dashboard" class="active" title="Dashboard Overview"><span class="dash-ico">◉</span><span class="dash-label">Dashboard Overview</span></button>
+          <button type="button" data-tab="submit" data-goto="submit" title="Formulir Pengajuan"><span class="dash-ico">✎</span><span class="dash-label">Formulir Pengajuan</span></button>
+          <button type="button" data-tab="list" data-goto="list" title="Lacak Saran / Monitoring"><span class="dash-ico">⌕</span><span class="dash-label">Lacak Saran / Monitoring</span></button>
+          <button type="button" data-dash-view="queue" title="Kelola &amp; Review Komite"><span class="dash-ico">⏳</span><span class="dash-label">Kelola &amp; Review Komite</span></button>
           <button type="button" data-dash-view="all" title="Semua Saran"><span class="dash-ico">▦</span><span class="dash-label">Semua Saran</span></button>
           <button type="button" data-dash-view="awards" data-admin-only title="Terbaik Bulanan &amp; Tahunan"><span class="dash-ico">★</span><span class="dash-label">Terbaik</span></button>
           <button type="button" data-dash-view="users" data-admin-only title="Kelola Pengguna"><span class="dash-ico">◍</span><span class="dash-label">Kelola Pengguna</span></button>
           <button type="button" data-dash-view="report" data-admin-only title="Laporan"><span class="dash-ico">▭</span><span class="dash-label">Laporan</span></button>
           <button type="button" data-dash-view="import" data-admin-only title="Import Data Lama"><span class="dash-ico">⭳</span><span class="dash-label">Import Data Lama</span></button>
           <button type="button" data-dash-view="reward-settings" data-admin-only title="Pengaturan Reward"><span class="dash-ico">⚙</span><span class="dash-label">Pengaturan Reward</span></button>
+          <button type="button" data-tab="scheme" data-goto="scheme" title="Panduan Skema &amp; Reward"><span class="dash-ico">☰</span><span class="dash-label">Panduan Skema</span></button>
         </nav>
         <div class="dash-side-foot">
           <button type="button" class="secondary" id="dash-main-page" title="Lihat Main Page"><span class="dash-ico">⌂</span><span class="dash-label">Lihat Main Page</span></button>
@@ -302,6 +311,14 @@
 
         <div class="dash-view" id="dash-view-dashboard">
           <div class="dash-stats" id="dash-stats"></div>
+          <div class="schedule-banner" id="dash-schedule" aria-label="Jadwal periode"></div>
+          <div class="card">
+            <h3>Distribusi Tema &amp; Status</h3>
+            <div class="breakdown-grid">
+              <div id="dash-breakdown-theme"></div>
+              <div id="dash-breakdown-status"></div>
+            </div>
+          </div>
           <div id="dash-queues"></div>
           <div class="card">
             <h3>Saran Terbaru</h3>
@@ -321,13 +338,15 @@
               <label style="flex:1">Departemen<select id="dash-department"><option value="">Semua departemen</option></select></label>
               <label style="flex:1">Periode<input id="dash-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
               <button class="secondary" id="dash-refresh" type="button">Muat Ulang</button>
+              <button class="secondary" id="dash-export" type="button">Unduh Ringkasan (CSV)</button>
             </div>
             <p class="muted" id="dash-filter-note"></p>
             <div class="table-wrap"><table><thead id="dash-table-head"><tr><th data-sort="code" class="sortable">Kode</th><th data-sort="title" class="sortable">Judul</th><th data-sort="name" class="sortable">Pengusul</th><th data-sort="department" class="sortable">Departemen</th><th data-sort="status" class="sortable">Status</th><th>Implementasi</th><th>Reward</th><th data-sort="total_reward" class="sortable">Total</th><th>Aksi</th></tr></thead><tbody id="dash-table"></tbody></table></div>
             <div class="pager" id="dash-pager"></div>
           </div>
-          <div class="card admin-panel-card">
-            <div class="panel-head"><h2>Penilaian &amp; Pemrosesan Saran</h2><span class="role-badge teal" id="panel-role-badge">KOMITE</span></div>
+          <div class="review-backdrop hidden" id="review-backdrop"></div>
+          <div class="card admin-panel-card" id="review-card">
+            <div class="panel-head"><h2>Penilaian &amp; Pemrosesan Saran</h2><span class="role-badge teal" id="panel-role-badge">KOMITE</span><button type="button" class="secondary small hidden" id="admin-close">Tutup ×</button></div>
             <p class="muted">Pilih saran dari tabel di atas, atau masukkan nomor registrasi / ID di bawah ini untuk menilai dan memperbarui statusnya.</p>
       <div class="row">
         <label style="flex:1">ID / Kode Saran<input id="admin-lookup" placeholder="Contoh: SS-IPP-202612-001 atau ID angka"></label>
@@ -337,6 +356,19 @@
       <div id="admin-panel" class="hidden">
         <h3 id="admin-title"></h3>
         <p id="admin-meta" class="muted"></p>
+        <div class="compare-grid" id="admin-compare">
+          <div class="compare-col">
+            <b>Kondisi Saat Ini (sebelum)</b>
+            <p id="admin-before"></p>
+            <div id="admin-before-photo"></div>
+          </div>
+          <div class="compare-col">
+            <b>Ide Perbaikan (sesudah)</b>
+            <p id="admin-after"></p>
+            <b>Perkiraan Keuntungan / Dampak</b>
+            <p id="admin-benefit"></p>
+          </div>
+        </div>
         <h3>Penilaian Komite</h3>
         <p class="muted">Komite hanya: beri komentar, pilih Approve / Reject, lalu update Implementasi dan Reward (Sudah / Belum). Tidak ada lagi skor, PIC, penghematan, atau verifikasi efektivitas.</p>
         <label>Komentar Komite<textarea id="admin-reason" rows="3" placeholder="Alasan keputusan, catatan, tindak lanjut"></textarea></label>
@@ -363,6 +395,7 @@
         <p class="error" id="admin-error"></p>
         <div class="row">
           <button class="primary" id="admin-save">Simpan Perubahan</button>
+          <button class="secondary" id="admin-pdf" type="button">Unduh PDF Formulir</button>
           <button class="secondary" id="admin-delete" data-admin-only>Hapus Saran</button>
         </div>
       </div>

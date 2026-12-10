@@ -573,6 +573,15 @@ function updateAuthUI() {
     listBadge.textContent = currentUser ? `${roleLabel(currentUser.role)}: ${currentUser.name}` : 'Publik — daftar terbuka untuk semua';
     listBadge.className = 'role-badge ' + (isAdmin() ? 'gold' : isStaff() ? 'teal' : 'grey');
   }
+  // Badge role aktif di header — hanya menampilkan role sesi yang sebenarnya
+  // (role ditegakkan server; tidak ada pemilih role di client).
+  const topRole = $('#top-role-badge');
+  if (topRole) {
+    topRole.classList.toggle('hidden', !currentUser);
+    topRole.textContent = currentUser ? roleLabel(currentUser.role) : '';
+    topRole.className = 'role-badge ' + (isAdmin() ? 'gold' : isStaff() ? 'teal' : 'grey');
+  }
+  updateTopNotif();
   // Pengusul yang login: isi Nama otomatis dari akunnya (bila form masih kosong).
   if (currentUser && currentUser.name) {
     const nameInput = document.querySelector('#suggest-form [name="name"]');
@@ -586,6 +595,44 @@ function updateAuthUI() {
   }
   applyRoleVisibility();
 }
+// --- Header: chip cutoff, pencarian global kode, notifikasi antrian ---
+function updateCutoffChip() {
+  const el = $('#top-cutoff-chip');
+  if (!el) return;
+  const now = new Date();
+  const period = dashPeriodLabel(dashPeriodFor(now));
+  el.textContent = `Cutoff 25 ${period.split(' ')[0]} • 17.00`;
+  el.title = `Pengajuan periode ${period} ditutup tanggal 25 pukul 17.00; rapat komite maks. tanggal 7, pengumuman tanggal 10 bulan berikutnya.`;
+}
+function updateTopNotif() {
+  const el = $('#top-notif');
+  if (!el) return;
+  const pending = isStaff()
+    ? dashSuggestions.filter((s) => ['Diajukan', 'Verifikasi', 'Review Atasan', 'Penilaian Komite'].includes(s.status)).length
+    : 0;
+  el.classList.toggle('hidden', !(isStaff() && pending > 0));
+  el.textContent = pending ? `⏳ ${pending} menunggu keputusan` : '';
+}
+const _topNotif = $('#top-notif');
+if (_topNotif) _topNotif.addEventListener('click', () => { showTab('admin', true); switchDashView('queue'); });
+const _globalSearch = $('#global-search');
+if (_globalSearch) _globalSearch.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = ($('#global-search-input').value || '').trim();
+  if (!v) return;
+  if (/^SS-IPP-\d{6}-\d{3}$/i.test(v)) {
+    showTab('submit', false);
+    $('#track-code').value = v.toUpperCase();
+    const btn = $('#track-btn');
+    if (btn) btn.click();
+  } else {
+    showTab('list', true);
+    const q = $('#filter-q');
+    if (q) q.value = v;
+    listPage = 1;
+    loadList();
+  }
+});
 function applyRoleVisibility() {
   const staff = isStaff();
   const admin = isAdmin();
@@ -601,7 +648,11 @@ function applyRoleVisibility() {
   }
   if (gateLogin) gateLogin.classList.toggle('hidden', !!currentUser && !staff);
   const panelWrap = $('#admin-panel');
-  if (panelWrap && !staff) panelWrap.classList.add('hidden');
+  if (panelWrap && !staff) {
+    panelWrap.classList.add('hidden');
+    const rc = $('#review-card');
+    if (rc && rc.classList.contains('review-modal')) closeReviewModal();
+  }
   // Dashboard eksklusif: hanya tampil untuk staf yang login; gate login
   // tetap tampil bila belum login. Mode dashboard melebarkan konten dan
   // menyembunyikan banner pengusul supaya tampilannya jelas berbeda.
@@ -925,8 +976,17 @@ function loadAdmin(s) {
   switchDashView('all');
   $('#admin-empty').classList.add('hidden');
   $('#admin-panel').classList.remove('hidden');
+  openReviewModal();
   $('#admin-title').textContent = `${s.code} — ${s.title}`;
-  $('#admin-meta').textContent = `${s.name} • NIK ${s.nik || '-'} • ${s.department} • ${categoryName(s.category)} • Periode ${s.period_label} • Skor kelengkapan ${s.completeness_score}/6`;
+  $('#admin-meta').textContent = `${s.name} • NIK ${maskNik(s.nik)} • ${s.department} • ${categoryName(s.category)} • Periode ${s.period_label} • Skor kelengkapan ${s.completeness_score}/6`;
+  // Perbandingan sebelum (kondisi + foto) vs sesudah (ide + keuntungan).
+  $('#admin-before').textContent = s.current_condition || '-';
+  $('#admin-after').textContent = s.proposal || '-';
+  $('#admin-benefit').textContent = s.benefit || '-';
+  const att = s.attachment || '';
+  $('#admin-before-photo').innerHTML = att.startsWith('data:image/')
+    ? `<img src="${escapeHtml(att)}" alt="Foto kondisi saat ini" class="compare-photo"><div class="muted">${escapeHtml(s.attachment_name || 'bukti')}</div>`
+    : (att && isValidUrl(att) ? `<a href="${escapeHtml(att)}" target="_blank" rel="noopener">Lihat foto bukti</a>` : '<span class="muted">Tidak ada foto bukti.</span>');
   adminDecision = s.status === 'Disetujui' || s.status === 'Selesai' ? 'Disetujui'
     : s.status === 'Belum Diterima' ? 'Belum Diterima' : '';
   syncDecisionButtons();
@@ -935,6 +995,37 @@ function loadAdmin(s) {
   $('#admin-reward-status').value = s.reward_status || 'belum';
   updateAdminPreview();
 }
+function openReviewModal() {
+  const card = $('#review-card'), bd = $('#review-backdrop'), close = $('#admin-close');
+  if (card) card.classList.add('review-modal');
+  if (bd) bd.classList.remove('hidden');
+  if (close) close.classList.remove('hidden');
+}
+function closeReviewModal() {
+  const card = $('#review-card'), bd = $('#review-backdrop'), close = $('#admin-close');
+  if (card) card.classList.remove('review-modal');
+  if (bd) bd.classList.add('hidden');
+  if (close) close.classList.add('hidden');
+  $('#admin-panel').classList.add('hidden');
+  $('#admin-empty').classList.remove('hidden');
+  currentAdmin = null;
+}
+const _reviewBd = $('#review-backdrop');
+if (_reviewBd) _reviewBd.addEventListener('click', closeReviewModal);
+const _adminClose = $('#admin-close');
+if (_adminClose) _adminClose.addEventListener('click', closeReviewModal);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('#review-card') && $('#review-card').classList.contains('review-modal')) closeReviewModal();
+});
+const _adminPdf = $('#admin-pdf');
+if (_adminPdf) _adminPdf.addEventListener('click', () => {
+  if (currentAdmin) window.location.href = `/api/suggestions/${currentAdmin.id}/pdf`;
+});
+const _dashExport = $('#dash-export');
+if (_dashExport) _dashExport.addEventListener('click', () => {
+  const exp = $('#export-csv');
+  if (exp) exp.click();
+});
 function syncDecisionButtons() {
   const ap = $('#admin-approve'), rj = $('#admin-reject');
   if (!ap || !rj) return;
@@ -984,8 +1075,7 @@ $('#admin-delete').addEventListener('click', async () => {
   if (!confirm(`Hapus saran ${currentAdmin.code}?`)) return;
   await api(`/api/suggestions/${currentAdmin.id}`, { method: 'DELETE' });
   currentAdmin = null;
-  $('#admin-panel').classList.add('hidden');
-  $('#admin-empty').classList.remove('hidden');
+  closeReviewModal();
   if (isStaff()) loadDashboard();
 });
 
@@ -1102,9 +1192,51 @@ async function loadDashboard() {
   try { dashSuggestions = await api('/api/suggestions'); }
   catch (_) { dashSuggestions = []; }
   renderDashStats();
+  renderDashSchedule();
+  renderDashBreakdown();
+  updateTopNotif();
   renderDashQueues();
   renderDashRecent();
   renderDashTable();
+}
+function renderDashSchedule() {
+  const el = $('#dash-schedule');
+  if (!el) return;
+  const now = new Date();
+  const [py, pm] = dashPeriodFor(now).split('-').map(Number);
+  const nextMonth = pm === 12 ? `${MONTH_NAMES_ID[0]} ${py + 1}` : `${MONTH_NAMES_ID[pm]} ${py}`;
+  const item = (icon, label, value) => `<div class="schedule-item"><span class="schedule-ico">${icon}</span><div><b>${label}</b><br><span>${value}</span></div></div>`;
+  el.innerHTML =
+    item('▣', 'Cutoff pengajuan', `Tanggal 25 pukul 17.00 — periode ${MONTH_NAMES_ID[pm - 1]} ${py}`) +
+    item('⚖', 'Rapat komite', `Paling lambat tanggal 7 ${nextMonth}`) +
+    item('📢', 'Pengumuman', `Tanggal 10 ${nextMonth}`);
+}
+function barRow(label, value, max) {
+  const pct = max > 0 ? Math.round((value / max) * 100) : 0;
+  return `<div class="bar-row"><span class="bar-label">${escapeHtml(label)}</span><span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span><b>${value}</b></div>`;
+}
+function renderDashBreakdown() {
+  const themeEl = $('#dash-breakdown-theme'), statusEl = $('#dash-breakdown-status');
+  if (!themeEl || !statusEl) return;
+  const rows = dashSuggestions;
+  const cats = (scheme?.categories || []).map((c) => c.id);
+  const themeCounts = cats.map((id) => ({ label: categoryName(id), value: rows.filter((s) => String(s.category) === id).length }));
+  const maxTheme = Math.max(0, ...themeCounts.map((x) => x.value));
+  themeEl.innerHTML = `<b>Per Tema Improvement (${rows.length} saran)</b>` +
+    (themeCounts.length ? themeCounts.map((x) => barRow(x.label, x.value, maxTheme)).join('') : '<p class="muted">Data tema belum tersedia.</p>');
+  const approved = rows.filter((s) => s.status === 'Disetujui' || s.status === 'Selesai').length;
+  const implemented = rows.filter((s) => s.implementation_status === 'sudah').length;
+  const rewarded = rows.filter((s) => s.reward_status === 'sudah').length;
+  const rejected = rows.filter((s) => s.status === 'Belum Diterima').length;
+  const pending = rows.length - approved - rejected;
+  const maxStatus = Math.max(approved, implemented, rewarded, rejected, pending, 0);
+  statusEl.innerHTML = `<b>Rasio Status Implementasi</b>` + [
+    ['Disetujui / Selesai', approved],
+    ['Implementasi Sudah', implemented],
+    ['Reward Sudah', rewarded],
+    ['Menunggu keputusan', Math.max(pending, 0)],
+    ['Belum Diterima', rejected],
+  ].map(([label, value]) => barRow(label, value, maxStatus)).join('');
 }
 function renderDashStats() {
   const rows = dashSuggestions;
@@ -1631,6 +1763,7 @@ if (_importRun) _importRun.addEventListener('click', runImport);
   await loadMe();
   await loadScheme();
   updateAuthUI();
+  updateCutoffChip();
   initDashCollapsed();
   syncStickyOffsets();
   // Staf yang sudah login (session masih hidup) dan membuka root '/'
