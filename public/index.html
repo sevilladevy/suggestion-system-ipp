@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1f3a">
+<script>try{var m=localStorage.getItem('ippTheme');if(m!=='light'&&m!=='dark'&&m!=='auto')m='auto';document.documentElement.dataset.themeMode=m;document.documentElement.dataset.theme=(m==='auto')?(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;}catch(e){document.documentElement.dataset.theme='light';document.documentElement.dataset.themeMode='auto';}</script>
 <meta name="description" content="Suggestion System PT Injeksi Plastik Pasifik — Your Idea, Our Improvement. Karyawan mengajukan ide perbaikan, Komite memutuskan, diimplementasikan, lalu reward diberikan.">
 <title>Suggestion System — PT Injeksi Plastik Pasifik</title>
-<link rel="stylesheet" href="styles.css?v=20261210-rebuild7">
+<link rel="stylesheet" href="styles.css?v=20261210-rebuild8">
 </head>
 <body>
 
@@ -26,6 +27,7 @@
   </form>
   <button type="button" class="notif-chip hidden" id="top-notif" title="Lihat antrian yang menunggu keputusan Komite"></button>
   <span class="role-badge grey hidden" id="top-role-badge"></span>
+  <button type="button" class="secondary small" id="theme-toggle" title="Ganti tema tampilan (Otomatis mengikuti sistem)" aria-label="Ganti tema tampilan"><span id="theme-toggle-icon" aria-hidden="true">◐</span> <span id="theme-toggle-label">Otomatis</span></button>
   <div class="authbar" id="auth-bar">
     <span id="auth-status">Belum login — pengajuan tanpa login tetap bisa</span>
     <button class="secondary small" id="btn-login" type="button">Masuk</button>
@@ -594,6 +596,6 @@
 
 <footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement</footer>
 
-<script src="app.js?v=20261210-rebuild6"></script>
+<script src="app.js?v=20261210-rebuild8"></script>
 </body>
 </html>

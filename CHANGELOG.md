@@ -2,6 +2,23 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Toggle tema di header: Otomatis → Gelap → Terang (`rebuild8`)
+
+- Tombol tema baru di header (`#theme-toggle`, ikon ◐/☾/☀ + label):
+  klik berputar **Otomatis → Gelap → Terang → Otomatis**. Mode
+  Otomatis mengikuti `prefers-color-scheme` sistem dan berubah
+  langsung saat sistem berganti; pilihan manual disimpan di
+  `localStorage` (`ippTheme`) dan berlaku lagi saat halaman dibuka.
+- Script boot inline di `<head>` menerapkan tema tersimpan sebelum
+  render pertama (tanpa kedipan). CSS dark kini memakai
+  `:root[data-theme="dark"]` (token + komponen) menggantikan blok
+  `@media (prefers-color-scheme)` lama yang dihapus — pilihan
+  "Terang" manual tidak lagi kalah oleh media query sistem gelap.
+- Verifikasi Playwright: siklus penuh teruji — awal Otomatis/terang
+  (sistem terang) → klik: Gelap tersimpan (body `rgb(13,24,38)`) →
+  klik: Terang → reload: persistensi Terbukti → klik: kembali
+  Otomatis; regresi UI tetap **24/24 PASS**.
+
 ## 2026-12-10 — Semua rekomendasi audit diimplementasikan: header rapi, mode gelap, fokus modal, print (`rebuild7`)
 
 - **Header**: `authbar` kini `margin-left:auto` (grup Masuk/Daftar

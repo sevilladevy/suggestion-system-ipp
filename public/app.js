@@ -1478,8 +1478,41 @@ $('#award-refresh')?.addEventListener('click', loadAwards);
 $('#award-filter-type')?.addEventListener('change', loadAwards);
 $('#award-filter-period')?.addEventListener('input', loadAwards);
 
+/* ---------- Toggle tema: Otomatis (sistem) -> Gelap -> Terang, tersimpan ---------- */
+const THEME_MODES = ['auto', 'dark', 'light'];
+function resolvedTheme(mode) {
+  if (mode === 'dark' || mode === 'light') return mode;
+  return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function applyThemeMode(mode, persist) {
+  const m = THEME_MODES.includes(mode) ? mode : 'auto';
+  document.documentElement.dataset.themeMode = m;
+  document.documentElement.dataset.theme = resolvedTheme(m);
+  if (persist) { try { localStorage.setItem('ippTheme', m); } catch (_) {} }
+  const label = $('#theme-toggle-label'), icon = $('#theme-toggle-icon'), btn = $('#theme-toggle');
+  if (label) label.textContent = m === 'dark' ? 'Gelap' : m === 'light' ? 'Terang' : 'Otomatis';
+  if (icon) icon.textContent = m === 'dark' ? '☾' : m === 'light' ? '☀' : '◐';
+  if (btn) btn.title = `Tema: ${label ? label.textContent : m}. Klik untuk berganti (Otomatis mengikuti sistem).`;
+}
+function initTheme() {
+  let saved = 'auto';
+  try { saved = localStorage.getItem('ippTheme') || 'auto'; } catch (_) {}
+  applyThemeMode(THEME_MODES.includes(saved) ? saved : 'auto', false);
+  $('#theme-toggle')?.addEventListener('click', () => {
+    const cur = document.documentElement.dataset.themeMode || 'auto';
+    const next = THEME_MODES[(THEME_MODES.indexOf(cur) + 1) % THEME_MODES.length];
+    applyThemeMode(next, true);
+  });
+  if (window.matchMedia) {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+      if (document.documentElement.dataset.themeMode === 'auto') applyThemeMode('auto', false);
+    });
+  }
+}
+
 /* ---------- Init ---------- */
 (async function init() {
+  initTheme();
   await loadScheme();
   await loadMe();
   updateAuthUI();
