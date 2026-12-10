@@ -2,6 +2,32 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Halaman `/` dibangun: hero banner IPP + KPI publik + logo berkas (`rebuild9`)
+
+- Fondasi frontend terakhir (rebuild8 + toggle tema, commit
+  `c216126`) dipulihkan ke `public/`, lalu halaman `/` dibangun
+  sesuai `docs/REKOMENDASI-UI-UX-HOME.md`:
+  - **Hero banner**: `ipp-suggestion-banner.webp` (232KB, `<source>`
+    WebP) dengan fallback `.jpg` (350KB) sebagai latar `cover`,
+    overlay gradien navy→teal (lebih pekat di mobile), eyebrow
+    Kaizen, H1 "Ide Anda, Perbaikan Kita", CTA Ajukan Saran /
+    Lihat & Lacak / Lacak dengan kode, dan **strip KPI publik
+    dinamis** (total saran, sudah diimplementasikan, reward
+    dicairkan — dihitung dari `GET /api/suggestions` saat tabel
+    log dimuat).
+  - Logo header kini berkas asli `/assets/logo-ipp.png`
+    (bukan data-URI tertanam; HTML menyusut 154→39 ribu karakter);
+    set favicon terhubung di `<head>`. Aset naik versi `rebuild9`.
+  - Di bawah hero tetap: grid formulir + panel langkah/jadwal,
+    tabel Log Pengajuan (baris dinamis, pagination, terbaru dulu).
+- Backend & halaman lain tidak diubah (dipulihkan apa adanya dari
+  rebuild8); aturan produk tetap (tanpa nav staf di `/`, skor
+  tidak tampil ke pengusul, satu pintu lacak via header).
+- Verifikasi Playwright: **24/24 PASS** (desktop + mobile) —
+  screenshot desktop menunjukkan hero terbaca jelas di atas
+  banner; mobile memakai overlay lebih pekat setelah temuan
+  screenshot pertama. Data uji lokal dibersihkan.
+
 ## 2026-12-10 — Semua halaman dikosongkan (blank) — tahap awal build ulang berikutnya
 
 - Atas permintaan eksplisit: `public/index.html` ditulis ulang
