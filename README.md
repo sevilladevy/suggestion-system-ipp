@@ -188,7 +188,14 @@ Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
 - `/skema` — Skema & Reward lengkap (dibuka lewat tautan footer main page
   atau nav staf).
 - `/admin` — **Dashboard Admin/Komite eksklusif** (wajib login role
-  Komite/Admin; tanpa login hanya tampil gate login). Tampilannya jelas
+  Komite/Admin; tanpa login hanya tampil gate login). **Admin/Komite
+  tidak perlu mengetik `/admin` manual:** setelah login berhasil dari
+  tombol Masuk di mana pun, otomatis diarahkan ke dashboard; bila sudah
+  login lalu membuka `ss.ptipp.app` (root `/`), juga langsung masuk
+  dashboard. Pengusul biasa (role User) tetap di main page `/` setelah
+  login/daftar. Tombol **Dashboard Admin** (atau Dashboard Komite) di
+  header hanya tampil bila sudah login sebagai staf — tamu yang belum
+  login tidak melihatnya dan main page tetap bersih tanpa nav staf. Tampilannya jelas
   berbeda dari main page: sidebar navy gelap di kiri (logo IPP, badge
   role `ADMINISTRATOR` emas atau `KOMITE`, nama + username yang login,
   menu Dashboard / Antrian Penilaian / Semua Saran / Kelola Pengguna /
@@ -209,8 +216,12 @@ Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
   Pengguna, Terbaik & Reward, dan Laporan hanya tampil untuk Admin —
   Komite tidak melihat menu dan field tersebut (pembatasan juga ditegakkan
   di server: komite tidak boleh hapus saran, ubah PIC/penghematan/
-  efektivitas, atau kelola pengguna). Di HP sidebar berubah menjadi
-  menu atas horizontal.
+  efektivitas, atau kelola pengguna). Sidebar bisa **di-collapse /
+  expand** lewat tombol `‹` di atas sidebar (desktop/tablet): saat
+  diciutkan sidebar menyempit jadi hanya ikon menu (±72px) dan konten
+  utama melebar; preferensi collapse tersimpan di `localStorage` sehingga
+  tetap setelah refresh. Di HP sidebar berubah menjadi menu atas
+  horizontal (toggle collapse tidak berlaku di sana).
 
 ## Desain & responsive (seluruh aplikasi)
 
@@ -226,7 +237,7 @@ textarea dengan tinggi yang pas, select sama tinggi dengan input teks,
 tombol submit full-width di HP. Banner dibatasi tingginya di HP supaya
 tidak memakan setengah layar. Tabel memakai scroll horizontal yang rapi
 di HP; sidebar Admin menjadi topbar/menu lipat horizontal di bawah
-lebar 860px. Diuji di lebar 360px (HP), 768px (tablet), dan 1280px
+lebar 860px. **Header (topbar) sticky di semua halaman** (menempel di atas saat scroll, dengan efek glass/blur halus) dan **sidebar dashboard juga sticky** di bawah header + nav staf, sehingga menu tetap terlihat saat konten utama di-scroll; tinggi offset-nya dihitung JS dari tinggi header/nav sebenarnya supaya tidak ada konten yang tertutup. Sentuhan futuristik (tetap identitas IPP navy/teal + emas): tombol primary gradient teal dengan hover lift, kartu statistik dengan aksen gradient tipis di atas dan hover lift, badge role dengan glow halus, item menu aktif ber-gradient emas, transisi halus 150-200ms, focus ring jelas. Diuji di lebar 360px (HP), 768px (tablet), dan 1280px
 (desktop): tidak ada horizontal scroll dan tidak ada teks terpotong.
 
 Logo IPP dan banner campaign tertanam sebagai data URI (base64) di dalam

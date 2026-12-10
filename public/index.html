@@ -21,6 +21,7 @@
     <span id="auth-status">Belum login — pengajuan tanpa login tetap bisa</span>
     <button class="secondary small" id="btn-login" type="button">Masuk</button>
     <button class="secondary small" id="btn-register" type="button">Daftar</button>
+    <button class="secondary small hidden" id="btn-dashboard" type="button" title="Buka Dashboard Admin / Komite">Dashboard Admin</button>
     <button class="secondary small hidden" id="btn-logout" type="button">Keluar</button>
   </div>
 </header>
@@ -220,6 +221,7 @@
     </div>
     <div id="admin-dashboard" class="dash hidden">
       <aside class="dash-sidebar">
+        <div class="dash-collapse-row"><button type="button" id="dash-collapse" title="Ciutkan / lebarkan sidebar" aria-label="Ciutkan / lebarkan sidebar" aria-expanded="true">‹</button></div>
         <div class="dash-brand">
           <div class="dash-diamond"><span>IPP</span></div>
           <div class="dash-brand-text"><b>Suggestion System</b><span>PT Injeksi Plastik Pasifik</span></div>
@@ -230,16 +232,16 @@
           <span id="dash-user-id">—</span>
         </div>
         <nav class="dash-menu" aria-label="Menu dashboard">
-          <button type="button" data-dash-view="dashboard" class="active">Dashboard</button>
-          <button type="button" data-dash-view="queue">Antrian Penilaian</button>
-          <button type="button" data-dash-view="all">Semua Saran</button>
-          <button type="button" data-dash-view="users" data-admin-only>Kelola Pengguna</button>
-          <button type="button" data-dash-view="awards" data-admin-only>Terbaik &amp; Reward</button>
-          <button type="button" data-dash-view="report" data-admin-only>Laporan</button>
+          <button type="button" data-dash-view="dashboard" class="active" title="Dashboard"><span class="dash-ico">◉</span><span class="dash-label">Dashboard</span></button>
+          <button type="button" data-dash-view="queue" title="Antrian Penilaian"><span class="dash-ico">⏳</span><span class="dash-label">Antrian Penilaian</span></button>
+          <button type="button" data-dash-view="all" title="Semua Saran"><span class="dash-ico">▦</span><span class="dash-label">Semua Saran</span></button>
+          <button type="button" data-dash-view="users" data-admin-only title="Kelola Pengguna"><span class="dash-ico">◍</span><span class="dash-label">Kelola Pengguna</span></button>
+          <button type="button" data-dash-view="awards" data-admin-only title="Terbaik &amp; Reward"><span class="dash-ico">★</span><span class="dash-label">Terbaik &amp; Reward</span></button>
+          <button type="button" data-dash-view="report" data-admin-only title="Laporan"><span class="dash-ico">▭</span><span class="dash-label">Laporan</span></button>
         </nav>
         <div class="dash-side-foot">
-          <button type="button" class="secondary" id="dash-main-page">Lihat Main Page</button>
-          <button type="button" class="secondary" id="dash-logout">Keluar</button>
+          <button type="button" class="secondary" id="dash-main-page" title="Lihat Main Page"><span class="dash-ico">⌂</span><span class="dash-label">Lihat Main Page</span></button>
+          <button type="button" class="secondary" id="dash-logout" title="Keluar"><span class="dash-ico">⏻</span><span class="dash-label">Keluar</span></button>
         </div>
       </aside>
       <div class="dash-main">

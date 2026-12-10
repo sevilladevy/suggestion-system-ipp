@@ -163,6 +163,43 @@ function categoryName(id) {
   return c ? c.name : id;
 }
 
+// --- Sticky header/sidebar: ukur tinggi header + nav staf yang sedang
+// tampil, simpan ke CSS var supaya sidebar dashboard menempel tepat di
+// bawahnya (tidak tertutup header/nav) di semua lebar layar. ---
+function syncStickyOffsets() {
+  const topbar = $('.topbar');
+  const nav = $('.mainnav');
+  const topH = topbar ? Math.ceil(topbar.getBoundingClientRect().height) : 68;
+  const navVisible = nav && !nav.hidden && nav.style.display !== 'none' && nav.offsetHeight > 0;
+  const navH = navVisible ? Math.ceil(nav.getBoundingClientRect().height) : 0;
+  const root = document.documentElement.style;
+  root.setProperty('--topbar-h', topH + 'px');
+  root.setProperty('--dash-top', (topH + navH + 12) + 'px');
+}
+window.addEventListener('resize', syncStickyOffsets);
+
+// --- Sidebar dashboard bisa di-collapse/expand (preferensi tersimpan) ---
+const DASH_COLLAPSED_KEY = 'ipp-dash-collapsed';
+function applyDashCollapsed(collapsed) {
+  const dash = $('#admin-dashboard');
+  if (!dash) return;
+  dash.classList.toggle('collapsed', !!collapsed);
+  const btn = $('#dash-collapse');
+  if (btn) {
+    btn.textContent = collapsed ? '›' : '‹';
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    btn.title = collapsed ? 'Lebarkan sidebar' : 'Ciutkan sidebar';
+  }
+  try { localStorage.setItem(DASH_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch (_) {}
+}
+function initDashCollapsed() {
+  let collapsed = false;
+  try { collapsed = localStorage.getItem(DASH_COLLAPSED_KEY) === '1'; } catch (_) {}
+  // Di HP sidebar jadi menu atas — collapse tidak diterapkan di sana.
+  if (window.innerWidth <= 860) collapsed = false;
+  applyDashCollapsed(collapsed);
+}
+
 // --- Tabs — nav hanya tampil di halaman staf (/monitor, /admin) ---
 const TAB_PATHS = { submit: '/', list: '/monitor', scheme: '/skema', admin: '/admin' };
 function showTab(name, push) {
@@ -189,6 +226,7 @@ function showTab(name, push) {
   if (name === 'admin') { applyRoleVisibility(); if (isStaff()) loadDashboard(); if (isAdmin()) { loadUsers(); loadAwards(); } }
   if (push && history.replaceState) history.replaceState(null, '', TAB_PATHS[name]);
   window.scrollTo({ top: 0 });
+  requestAnimationFrame(syncStickyOffsets);
 }
 $$('.mainnav button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab, true)));
 $$('[data-goto]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.goto, true)));
@@ -524,6 +562,14 @@ function updateAuthUI() {
   $('#btn-login').classList.toggle('hidden', !!currentUser);
   $('#btn-register').classList.toggle('hidden', !!currentUser);
   $('#btn-logout').classList.toggle('hidden', !currentUser);
+  // Tombol Dashboard di header — HANYA untuk Komite/Admin yang login.
+  // Tamu yang belum login tidak melihatnya, dan main page tetap bersih
+  // tanpa nav staf (nav hanya tampil di halaman staf lewat showTab).
+  const dashBtn = $('#btn-dashboard');
+  if (dashBtn) {
+    dashBtn.classList.toggle('hidden', !isStaff());
+    dashBtn.textContent = isAdmin() ? 'Dashboard Admin' : 'Dashboard Komite';
+  }
   const mineWrap = $('#filter-mine-wrap');
   if (mineWrap) mineWrap.classList.toggle('hidden', !currentUser);
   applyRoleVisibility();
@@ -583,6 +629,13 @@ function showAuth(mode) {
   $('#auth-card').scrollIntoView({ behavior: 'smooth' });
 }
 $('#btn-login').addEventListener('click', () => showAuth('login'));
+const _dashBtn = $('#btn-dashboard');
+if (_dashBtn) _dashBtn.addEventListener('click', () => showTab('admin', true));
+const _collapseBtn = $('#dash-collapse');
+if (_collapseBtn) _collapseBtn.addEventListener('click', () => {
+  const dash = $('#admin-dashboard');
+  applyDashCollapsed(dash ? !dash.classList.contains('collapsed') : false);
+});
 $('#btn-register').addEventListener('click', () => showAuth('register'));
 $('#admin-gate-login').addEventListener('click', () => showAuth('login'));
 $('#auth-tab-login').addEventListener('click', () => showAuth('login'));
@@ -606,6 +659,9 @@ $('#login-form').addEventListener('submit', async (e) => {
     $('#auth-card').classList.add('hidden');
     $('#form-card').classList.remove('hidden');
     updateAuthUI(); loadList();
+    // Admin/Komite tidak perlu mengetik /admin manual lagi: setelah
+    // login berhasil langsung masuk dashboard. Pengusul tetap di main page.
+    if (isStaff()) showTab('admin', true);
   } catch (err) { $('#login-error').textContent = err.message; }
 });
 $('#register-form').addEventListener('submit', async (e) => {
@@ -1159,4 +1215,16 @@ $('#dash-period').addEventListener('change', () => { dashFilter.period = $('#das
 $('#dash-refresh').addEventListener('click', () => loadDashboard());
 
 // --- Init: login dulu, baru skema ---
-(async () => { await loadMe(); await loadScheme(); updateAuthUI(); })();
+(async () => {
+  await loadMe();
+  await loadScheme();
+  updateAuthUI();
+  initDashCollapsed();
+  syncStickyOffsets();
+  // Staf yang sudah login (session masih hidup) dan membuka root '/'
+  // langsung diarahkan ke dashboard — tidak perlu mengetik /admin.
+  // Pengusul biasa dan tamu tetap di main page. Tombol "Lihat Main Page"
+  // di dashboard tetap bisa kembali ke '/' karena ini hanya berlaku
+  // sekali saat halaman pertama kali dimuat.
+  if (isStaff() && location.pathname === '/') showTab('admin', true);
+})();
