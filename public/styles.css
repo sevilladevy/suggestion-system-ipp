@@ -436,3 +436,7 @@ input[type=file]::file-selector-button:hover{border-color:var(--teal);color:var(
 
 /* Halaman / : kartu log di halaman utama disembunyikan; aksesnya lewat tombol ke halaman daftar */
 #tab-submit > div:nth-child(3) { display: none !important; }
+
+/* Card Pelacakan SS di halaman utama (pengganti pencarian header) */
+.fresh-track-card{border-top:5px solid var(--amber)}
+.fresh-track-card h2{font-size:22px}

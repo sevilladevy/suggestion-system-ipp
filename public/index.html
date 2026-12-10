@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
 <link rel="manifest" href="/assets/favicon/site.webmanifest">
-<link rel="stylesheet" href="styles.css?v=20261210-fresh4">
+<link rel="stylesheet" href="styles.css?v=20261210-fresh5">
 </head>
 <body>
 
@@ -26,10 +26,6 @@
   </div>
   <span class="program-chip">Kaizen • Continuous Improvement</span>
   <span class="cutoff-chip" id="top-cutoff-chip" title="Batas pengajuan periode berjalan">Cutoff 25 • 17.00</span>
-  <form class="global-search" id="global-search" role="search">
-    <input id="global-search-input" maxlength="40" placeholder="Cari kode saran (SS-IPP-…)" aria-label="Pencarian global kode saran">
-    <button type="submit" class="secondary small" title="Lacak saran dari kode">⌕ Lacak</button>
-  </form>
   <button type="button" class="notif-chip hidden" id="top-notif" title="Lihat antrian yang menunggu keputusan Komite"></button>
   <span class="role-badge grey hidden" id="top-role-badge"></span>
   <button type="button" class="secondary small" id="theme-toggle" title="Tema: Otomatis — klik untuk berganti" aria-label="Ganti tema tampilan"><span id="theme-toggle-icon" aria-hidden="true">◐</span></button>
@@ -94,7 +90,7 @@
             <li><span>Rapat komite</span><b>Maks. tanggal 7</b></li>
             <li><span>Pengumuman</span><b>Tanggal 10</b></li>
           </ul>
-          <p>Sesudah cutoff, saran dinilai pada periode berikutnya. Lacak kapan saja lewat kolom pencarian kode di header atas.</p>
+          <p>Sesudah cutoff, saran dinilai pada periode berikutnya. Lacak kapan saja lewat kartu Pelacakan Saran di bawah formulir.</p>
         </div>
       </aside>
 
@@ -154,7 +150,7 @@
         <p class="muted">Nomor registrasi Anda:</p>
         <div class="pass-code" id="success-code"></div>
         <p id="success-detail" class="muted"></p>
-        <p>Simpan nomor ini, lalu lacak statusnya kapan saja lewat pencarian kode di header.</p>
+        <p>Simpan nomor ini, lalu lacak statusnya kapan saja lewat kartu Pelacakan Saran di halaman ini.</p>
         <button class="primary full" id="success-track" type="button">⌕ Lacak Saran Ini</button>
         <button class="secondary full hidden" id="success-pdf" type="button" style="margin-top:8px">Unduh PDF Formulir</button>
         <button class="secondary full" id="new-suggestion" type="button" style="margin-top:8px">Ajukan Saran Lain</button>
@@ -183,11 +179,15 @@
       <div class="pager" id="home-log-pager"></div>
     </div>
 
-    <!-- Modal hasil lacak: satu-satunya pintu masuk pencarian header -->
-    <div class="track-backdrop hidden" id="track-backdrop"></div>
-    <div class="card track-modal hidden" id="track-card" role="dialog" aria-modal="true" aria-label="Hasil lacak saran">
-      <div class="panel-head"><h2>Lacak Saran</h2><button type="button" class="secondary small" id="track-x" aria-label="Tutup hasil lacak">Tutup ×</button></div>
-      <input type="hidden" id="track-code" maxlength="30">
+    <!-- Card Pelacakan SS: input kode + hasil lengkap (timeline, detail, reward, PDF/revisi) -->
+    <div class="card fresh-track-card" id="track-card" style="margin-top:12px">
+      <span class="fresh-form-tag">Pelacakan Saran</span>
+      <h2>Lacak Saran Anda</h2>
+      <p class="muted">Masukkan kode registrasi (mis. <b>SS-IPP-202612-001</b>) untuk melihat status, alur 4 langkah, detail usulan, dan rincian reward Anda.</p>
+      <div class="row">
+        <label style="flex:2">Kode Registrasi<input id="track-code" maxlength="30" placeholder="Contoh: SS-IPP-202612-001"></label>
+        <button class="primary" id="track-btn" type="button">⌕ Lacak</button>
+      </div>
       <p class="error" id="track-error"></p>
       <div id="track-result" class="hidden">
         <h3 id="track-title"></h3>
@@ -195,6 +195,8 @@
         <div id="track-badges" style="margin-bottom:8px"></div>
         <h3>Status &amp; Alur (4 Langkah)</h3>
         <ol class="timeline" id="track-timeline"></ol>
+        <h3>Detail Usulan</h3>
+        <div class="kv" id="track-kv"></div>
         <h3>Rincian Reward</h3>
         <div class="table-wrap"><table><tbody id="track-reward"></tbody></table></div>
         <div class="row" style="margin-top:12px">
@@ -625,6 +627,6 @@
 
 <footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement</footer>
 
-<script src="app.js?v=20261210-fresh4"></script>
+<script src="app.js?v=20261210-fresh5"></script>
 </body>
 </html>

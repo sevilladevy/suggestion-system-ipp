@@ -214,18 +214,10 @@ if (_globalSearch) _globalSearch.addEventListener('submit', (e) => {
 });
 
 /* ---------- Lacak saran (modal; satu pintu dari header) ---------- */
-function openTrackModal() {
-  $('#track-card')?.classList.remove('hidden');
-  $('#track-backdrop')?.classList.remove('hidden');
-  $('#track-x')?.focus();
-}
 function closeTrackModal() {
-  $('#track-card')?.classList.add('hidden');
-  $('#track-backdrop')?.classList.add('hidden');
   $('#track-result')?.classList.add('hidden');
 }
 async function trackByCode() {
-  openTrackModal();
   const code = ($('#track-code')?.value || '').trim();
   const errEl = $('#track-error'), resEl = $('#track-result');
   if (errEl) errEl.textContent = '';
@@ -244,9 +236,22 @@ async function trackByCode() {
     const canRevise = ['Diajukan', 'Verifikasi', 'Revisi'].includes(s.status) && (isAdmin() || s.is_owner);
     $('#track-revise')?.classList.toggle('hidden', !canRevise);
     $('#track-pdf')?.classList.toggle('hidden', !(s.can_pdf || (lastCreatedId === s.id && lastPdfToken)));
+    const kvEl = $('#track-kv');
+    if (kvEl) kvEl.innerHTML = [
+      ['NIK', maskNik(s.nik)], ['Tema Improvement', categoryName(s.category)],
+      ['Kondisi Saat Ini', s.current_condition], ['Ide Perbaikan', s.proposal],
+      ['Keuntungan / Benefit', s.benefit],
+      ['Foto / Bukti', attachmentHtml(s), true],
+      ['Komentar Komite', s.committee_reason || '-'],
+      ['Implementasi', implLabel(s.implementation_status)],
+      ['Reward', implLabel(s.reward_status)],
+    ].map(([k, v, raw]) => `<div><b>${escapeHtml(k)}</b><br>${raw ? v : escapeHtml(v)}</div>`).join('');
     resEl?.classList.remove('hidden');
+    resEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { if (errEl) errEl.textContent = e.message; }
 }
+$('#track-btn')?.addEventListener('click', trackByCode);
+$('#track-code')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); trackByCode(); } });
 $('#track-close')?.addEventListener('click', closeTrackModal);
 $('#track-x')?.addEventListener('click', closeTrackModal);
 $('#track-backdrop')?.addEventListener('click', closeTrackModal);
@@ -537,8 +542,8 @@ $('#success-pdf')?.addEventListener('click', () => {
   window.location.href = url;
 });
 $('#success-track')?.addEventListener('click', () => {
-  const inp = $('#global-search-input');
-  if (inp) inp.value = $('#success-code')?.textContent || '';
+  const codeEl = $('#track-code');
+  if (codeEl) codeEl.value = $('#success-code')?.textContent || '';
   trackByCode();
 });
 

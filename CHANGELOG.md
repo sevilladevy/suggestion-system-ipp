@@ -2,6 +2,33 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Hapus lacak di header; Card Pelacakan SS lengkap di halaman (`fresh5`)
+
+- Form pencarian kode di header (`#global-search`) **dihapus** —
+  header kini hanya brand, chip Kaizen/cutoff, notifikasi staf,
+  badge role, ikon tema, dan tombol Masuk/Daftar. Handler JS yang
+  bergantung padanya sudah tidak aktif (guard null tetap aman).
+- Di halaman `/` kini ada **Card Pelacakan SS** yang selalu
+  terlihat di bawah formulir (aksen atas emas, label "Pelacakan
+  Saran"): input kode + tombol **⌕ Lacak**, dan hasil lengkapnya
+  memuat judul & meta, badge status/tema, **timeline 4 langkah**,
+  **Detail Usulan** (NIK termask, tema, kondisi, ide, keuntungan,
+  foto bukti, komentar Komite, implementasi, reward), **Rincian
+  Reward**, serta tombol Tutup / Lengkapi-Revisi / Unduh PDF bila
+  berhak. Hasil otomatis ter-scroll ke tampilan.
+- Modal lacak lama diubah fungsinya: kartu bukan lagi modal
+  (tanpa backdrop/input tersembunyi); tombol "Lacak Saran Ini" di
+  kartu sukses kini mengisi kartu pelacakan langsung. Teks petunjuk
+  rail jadwal & kartu sukses diperbarui menunjuk kartu ini.
+  Posisi kartu sengaja setelah kartu log (yang disembunyikan),
+  sehingga aturan `#tab-submit > div:nth-child(3)` tetap menunjuk
+  kartu log, bukan kartu pelacakan.
+- Verifikasi Playwright khusus: header tanpa `#global-search`,
+  kartu terlihat, div ke-3 tetap `display:none`; buat saran uji
+  `SS-IPP-202612-001` → lacak via kartu → hasil tampil dengan
+  timeline 4, detail 9 item, reward 5 baris; tanpa page error.
+  Aset naik versi `fresh5`.
+
 ## 2026-12-10 — Sembunyikan log di halaman utama + tombol langsung ke daftar (`fresh4`)
 
 - `#tab-submit > div:nth-child(3)` (kartu "Log Pengajuan
