@@ -2,6 +2,17 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Hero fresh tanpa tombol CTA (`fresh2`)
+
+- Atas permintaan: tiga tombol hero ("Mulai Ajukan Saran",
+  "Lihat Semua Saran", "Lacak Kode Saya") **dihapus** — hero kini
+  hanya judul besar, paragraf singkat, strip KPI publik, dan kartu
+  banner IPP. Formulir langsung di bawahnya menjadi satu-satunya
+  ajakan bertindak; pelacakan tetap lewat pencarian header.
+- Aset naik versi `fresh2`. Verifikasi Playwright ulang tetap
+  **24/24 PASS**; screenshot desktop diperiksa (hero bersih tanpa
+  tombol, KPI tetap terisi dari API).
+
 ## 2026-12-10 — Halaman `/` dibangun ulang dari nol dengan UI fresh (`fresh1`)
 
 - Mengoreksi pendekatan sebelumnya (memulihkan UI lama + hero):
