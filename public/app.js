@@ -102,9 +102,12 @@ function isValidUrl(v) {
   } catch (_) { return false; }
 }
 function attachmentOk(v) { return isValidImageDataUri(v) || isValidUrl(v); }
-function participationReward(score) {
+function participationReward(score, status) {
   // FLAT Rp5.000 bila saran layak (skor kelengkapan >= 2); skor 0-1 = Rp0.
+  // Saran yang DITOLAK (status 'Belum Diterima') tidak mendapat reward
+  // partisipasi (Rp0) — berapapun skor kelengkapannya.
   if (score <= 1) return 0;
+  if (status === 'Belum Diterima') return 0;
   return 5000;
 }
 function acceptedReward(total) {
@@ -127,7 +130,7 @@ function provenReward(s) {
   return amount;
 }
 function computeRewards(s) {
-  const p = participationReward(Number(s.completeness_score) || 0);
+  const p = participationReward(Number(s.completeness_score) || 0, s.status);
   const a = acceptedReward(Number(s.committee_total) || 0);
   const v = provenReward(s);
   return { participation: p, accepted: a, proven: v, total: p + a + v };
@@ -594,7 +597,7 @@ function applyRoleVisibility() {
   }
   // Field khusus Admin disembunyikan + dinonaktifkan untuk Komite.
   $$('[data-admin-only]').forEach((el) => {
-    const isCard = el.id === 'users-card' || el.id === 'awards-card' || el.id === 'report-card';
+    const isCard = el.id === 'users-card' || el.id === 'awards-card' || el.id === 'report-card' || el.id === 'import-card';
     if (isCard) { el.classList.toggle('hidden', !admin); return; }
     el.classList.toggle('hidden', !admin);
     el.querySelectorAll('input, select, textarea, button').forEach((i) => { i.disabled = !admin; });
@@ -1168,8 +1171,109 @@ function dashProcess(id) {
   const panel = $('#admin-panel');
   if (panel) panel.scrollIntoView({ behavior: 'smooth' });
 }
+// --- Import Data Lama / Reset DB (HANYA Admin) ---
+// File JSON dari Admin (Sumbang_Saran_Import.json): { suggestions: [...] }
+// atau array langsung. File hanya dibaca di browser, divalidasi di sini
+// untuk ringkasan, lalu dikirim ke POST /api/admin/import — server
+// memvalidasi ulang SEMUA baris sebelum menghapus data lama.
+let importRows = null;
+function importSummary(rows) {
+  const byStatus = {};
+  let total = 0;
+  let min = null, max = null;
+  rows.forEach((r) => {
+    byStatus[r.status] = (byStatus[r.status] || 0) + 1;
+    total += participationReward(Number(r.completeness_score) || 0, r.status);
+    const d = new Date(r.created_at);
+    if (!Number.isNaN(d.getTime())) {
+      if (!min || d < min) min = d;
+      if (!max || d > max) max = d;
+    }
+  });
+  return { byStatus, total, min, max };
+}
+function renderImportSummary() {
+  const out = $('#import-summary');
+  const btn = $('#import-run');
+  if (!out) return;
+  if (!importRows) {
+    out.innerHTML = '<p class="muted">Belum ada file dipilih. Pilih file JSON import (mis. Sumbang_Saran_Import.json).</p>';
+    if (btn) btn.disabled = true;
+    return;
+  }
+  const s = importSummary(importRows);
+  const fmtD = (d) => d ? d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+  out.innerHTML = `<p><b>${importRows.length} saran</b> • ${fmtD(s.min)} s.d. ${fmtD(s.max)}</p>
+    <p>Per status: ${Object.entries(s.byStatus).map(([k, v]) => `${escapeHtml(k)}: ${v}`).join(' • ')}</p>
+    <p>Total reward partisipasi (aturan baru, Ditolak = Rp0): <b>${fmtRp(s.total)}</b></p>`;
+  if (btn) btn.disabled = false;
+}
+async function handleImportFile(file) {
+  const errEl = $('#import-error');
+  const setErr = (m) => { if (errEl) errEl.textContent = m || ''; };
+  importRows = null;
+  renderImportSummary();
+  if (!file) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(await file.text());
+  } catch (_) {
+    setErr('File bukan JSON yang valid.');
+    return;
+  }
+  const rows = Array.isArray(parsed) ? parsed : parsed.suggestions;
+  if (!Array.isArray(rows) || !rows.length) {
+    setErr('File harus berisi daftar saran (tidak kosong).');
+    return;
+  }
+  const themes = (scheme && scheme.categories ? scheme.categories.map((c) => c.id) : ['safety', 'quality', 'cost', 'delivery', 'productivity', 'moral', 'environment']);
+  const seen = new Set();
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i] || {};
+    const label = `Baris ${i + 1}`;
+    if (!String(r.name || '').trim()) return setErr(`${label}: Nama wajib diisi`);
+    if (!String(r.department || '').trim()) return setErr(`${label}: Bagian/Departemen wajib diisi`);
+    if (!themes.includes(String(r.category || '').toLowerCase())) return setErr(`${label}: Tema Improvement tidak dikenal`);
+    for (const k of ['current_condition', 'proposal', 'benefit']) {
+      if (!String(r[k] || '').trim()) return setErr(`${label}: ${k} wajib diisi`);
+    }
+    const statuses = (scheme && scheme.statuses) || ['Diajukan', 'Verifikasi', 'Review Atasan', 'Penilaian Komite', 'Disetujui', 'Revisi', 'Ditunda', 'Belum Diterima', 'Pelaksanaan', 'Evaluasi', 'Selesai'];
+    if (!statuses.includes(r.status)) return setErr(`${label}: Status tidak dikenal (${r.status})`);
+    if (!/^SS-IPP-\d{6}-\d{3}$/.test(String(r.code || ''))) return setErr(`${label}: Kode registrasi tidak valid`);
+    if (seen.has(r.code)) return setErr(`${label}: Kode registrasi duplikat (${r.code})`);
+    seen.add(r.code);
+    if (Number.isNaN(new Date(r.created_at).getTime())) return setErr(`${label}: Tanggal pengajuan tidak valid`);
+  }
+  setErr('');
+  importRows = rows;
+  renderImportSummary();
+}
+async function runImport() {
+  const errEl = $('#import-error');
+  const resEl = $('#import-result');
+  if (!importRows || !importRows.length) return;
+  const s = importSummary(importRows);
+  const ok = confirm(`RESET & IMPORT DATA LAMA\n\nIni akan MENGHAPUS semua saran & penghargaan yang ada sekarang (${dashSuggestions.length} saran) dan menggantinya dengan ${importRows.length} saran dari file ini.\nTotal reward partisipasi: ${fmtRp(s.total)}.\nAkun pengguna (Admin/Komite/User) TIDAK dihapus.\n\nLanjutkan?`);
+  if (!ok) return;
+  if (errEl) errEl.textContent = '';
+  if (resEl) resEl.innerHTML = '<p class="muted">Mengimpor…</p>';
+  try {
+    const r = await api('/api/admin/import', { method: 'POST', body: JSON.stringify({ suggestions: importRows }) });
+    if (resEl) resEl.innerHTML = `<p class="ok-text">Import berhasil: ${r.imported} saran masuk.</p>
+      <p>Per status: ${Object.entries(r.by_status || {}).map(([k, v]) => `${escapeHtml(k)}: ${v}`).join(' • ')}</p>
+      <p>Total reward partisipasi: <b>${fmtRp(r.total_participation_reward)}</b></p>`;
+    importRows = null;
+    const input = $('#import-file');
+    if (input) input.value = '';
+    renderImportSummary();
+    await loadDashboard();
+  } catch (e) {
+    if (errEl) errEl.textContent = e.message || 'Import gagal';
+    if (resEl) resEl.innerHTML = '';
+  }
+}
 function switchDashView(view) {
-  const map = { dashboard: 'dash-view-dashboard', queue: 'dash-view-dashboard', all: 'dash-view-all', users: 'dash-view-users', awards: 'dash-view-awards', report: 'dash-view-report' };
+  const map = { dashboard: 'dash-view-dashboard', queue: 'dash-view-dashboard', all: 'dash-view-all', users: 'dash-view-users', awards: 'dash-view-awards', report: 'dash-view-report', import: 'dash-view-import' };
   dashView = map[view] ? view : 'dashboard';
   $$('.dash-view').forEach((v) => v.classList.add('hidden'));
   const target = document.getElementById(map[dashView]);
@@ -1182,7 +1286,7 @@ function switchDashView(view) {
     const q = $('#dash-queues');
     if (q) q.scrollIntoView({ behavior: 'smooth' });
   }
-  const titles = { dashboard: 'Dashboard', queue: 'Antrian Penilaian', all: 'Semua Saran', users: 'Kelola Pengguna', awards: 'Terbaik & Reward', report: 'Laporan' };
+  const titles = { dashboard: 'Dashboard', queue: 'Antrian Penilaian', all: 'Semua Saran', users: 'Kelola Pengguna', awards: 'Terbaik & Reward', report: 'Laporan', import: 'Import Data Lama' };
   const t = $('#dash-title');
   if (t && currentUser) t.textContent = (isAdmin() ? 'Dashboard Administrator' : 'Dashboard Komite') + ' — ' + (titles[view] || 'Dashboard');
 }
@@ -1195,6 +1299,10 @@ $('#dash-category').addEventListener('change', () => { dashFilter.category = $('
 $('#dash-department').addEventListener('change', () => { dashFilter.department = $('#dash-department').value; renderDashTable(); });
 $('#dash-period').addEventListener('change', () => { dashFilter.period = $('#dash-period').value.trim(); renderDashTable(); });
 $('#dash-refresh').addEventListener('click', () => loadDashboard());
+const _importFile = $('#import-file');
+if (_importFile) _importFile.addEventListener('change', () => handleImportFile(_importFile.files[0]));
+const _importRun = $('#import-run');
+if (_importRun) _importRun.addEventListener('click', runImport);
 
 // --- Init: login dulu, baru skema ---
 (async () => {

@@ -603,10 +603,16 @@ function validateAttachmentUpload(attachment) {
   }
   return null;
 }
-function participationReward(score) {
+function participationReward(score, status) {
   // FLAT Rp5.000 bila saran layak (skor kelengkapan >= 2); skor 0-1 = Rp0,
   // dikembalikan untuk dilengkapi (maks. 7 hari kerja).
+  // Saran yang DITOLAK (status 'Belum Diterima') TIDAK mendapat reward
+  // partisipasi (Rp0) — berapapun skor kelengkapannya. Ini ditemukan dari
+  // data Sumbang Saran lama (Nov-Des 2026): 3 saran Ditolak berskor 4-5
+  // sempat terhitung Rp5.000 sehingga total jadi Rp205.000, padahal yang
+  // benar Rp190.000 (38 x Rp5.000).
   if (score <= 1) return 0;
+  if (status === 'Belum Diterima') return 0;
   return 5000;
 }
 function acceptedReward(total) {
@@ -632,7 +638,7 @@ function provenReward(s) {
   return amount;
 }
 function computeRewards(s) {
-  const participation = participationReward(Number(s.completeness_score) || 0);
+  const participation = participationReward(Number(s.completeness_score) || 0, s.status);
   const accepted = acceptedReward(Number(s.committee_total) || 0);
   const proven = provenReward(s);
   return {
@@ -682,8 +688,9 @@ const SCHEME = {
   participation_table: [
     { score: '0-1', reward: 0, note: 'Tidak layak — dikembalikan untuk dilengkapi (maks. 7 hari kerja)' },
     { score: '2-6', reward: 5000, note: 'Flat Rp5.000 (voucher / poin) bila saran layak' },
+    { score: 'Ditolak', reward: 0, note: 'Saran berstatus Belum Diterima (ditolak) tidak mendapat reward partisipasi, berapapun skor kelengkapannya' },
   ],
-  participation_note: 'Dinilai Admin pada Verifikasi Lapis 1, dicatat dan dapat diaudit. Maks. 2 saran berbayar per orang per bulan; saran ke-3 dan seterusnya tidak mendapat reward Partisipasi.',
+  participation_note: 'Dinilai Admin pada Verifikasi Lapis 1, dicatat dan dapat diaudit. Maks. 2 saran berbayar per orang per bulan; saran ke-3 dan seterusnya tidak mendapat reward Partisipasi. Saran yang ditolak (Belum Diterima) tidak mendapat reward partisipasi.',
   rewards: {
     diterima_baik: { score: '60-79', reward: 100000, note: 'Sertifikat. Dibayar setelah komite menerima saran untuk dilaksanakan.' },
     diterima_sangat_baik: { score: '80-100', reward: 200000, note: 'Sertifikat. Dibayar setelah komite menerima saran untuk dilaksanakan.' },
@@ -850,6 +857,27 @@ function createJsonStore() {
       if (db.suggestions.length === before) return false;
       save();
       return true;
+    },
+    // Reset DB + Import data lama (hanya dipanggil endpoint Admin
+    // /api/admin/import, SETELAH semua baris tervalidasi). Hapus semua
+    // suggestions dan awards, PERTAHANKAN users/akun. Baris yang masuk
+    // memakai code/period/created_at/status/score dari file import —
+    // tidak di-generate ulang.
+    resetAndImport: async (rows) => {
+      const now = new Date().toISOString();
+      db.suggestions = rows.map((r, i) => {
+        const base = { ...defaultSuggestion(), ...r };
+        base.id = i + 1;
+        base.completeness_score = Number(r.completeness_score) || completenessScore(base);
+        base.created_at = toIso(r.created_at) || now;
+        base.updated_at = now;
+        return base;
+      });
+      db.nextSuggestionId = db.suggestions.length + 1;
+      db.awards = [];
+      db.nextAwardId = 1;
+      save();
+      return db.suggestions.map(normalizeSuggestion);
     },
     // --- Pengguna (akun login) ---
     listUsers: async () => [...db.users].sort((a, b) => a.id - b.id).map(normalizeUser),
@@ -1077,6 +1105,36 @@ function createPgStore() {
       const { rowCount } = await pool.query('DELETE FROM suggestions WHERE id = $1', [Number(id)]);
       return rowCount > 0;
     },
+    // Reset DB + Import data lama — lihat keterangan di store JSON di atas.
+    // Satu transaksi: TRUNCATE suggestions & awards (RESTART IDENTITY),
+    // lalu INSERT semua baris dengan code/period/created_at dari file.
+    resetAndImport: async (rows) => {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('TRUNCATE suggestions, awards RESTART IDENTITY CASCADE');
+        const now = new Date().toISOString();
+        for (const r of rows) {
+          const base = { ...defaultSuggestion(), ...r };
+          base.completeness_score = Number(r.completeness_score) || completenessScore(base);
+          const vals = { ...base, created_at: toIso(r.created_at) || now, updated_at: now };
+          const cols = [...COLS, 'created_at', 'updated_at'];
+          const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
+          await client.query(
+            `INSERT INTO suggestions (${cols.join(', ')}) VALUES (${placeholders})`,
+            cols.map((k) => vals[k] === undefined ? null : vals[k])
+          );
+        }
+        await client.query('COMMIT');
+      } catch (e) {
+        await client.query('ROLLBACK');
+        throw e;
+      } finally {
+        client.release();
+      }
+      const { rows: inserted } = await pool.query('SELECT * FROM suggestions ORDER BY created_at');
+      return inserted.map(normalizeSuggestion);
+    },
     listUsers: async () => {
       const { rows } = await pool.query('SELECT * FROM users ORDER BY id');
       return rows.map(normalizeUser);
@@ -1170,6 +1228,43 @@ const REVISABLE = ['name', 'category', 'department', 'current_condition', 'propo
   'attachment', 'attachment_name', 'attachment_type'];
 const REVISABLE_STATUSES = ['Diajukan', 'Verifikasi', 'Revisi'];
 // Validasi bersama untuk pengajuan baru (POST) dan revisi (PUT).
+// Validasi satu baris import data lama (dipakai endpoint /api/admin/import).
+// Mengembalikan null bila valid, atau pesan error. Validasi SEMUA baris
+// dulu sebelum reset — bila ada satu baris tidak valid, data lama TIDAK
+// dihapus. Department sengaja TIDAK dipaksa ke dropdown 11 (data lama
+// memakai teks bebas, mis. "Warehouse", "QA STAFF") — disimpan apa adanya.
+function validateImportRow(r, index, seenCodes) {
+  const label = `Baris ${index + 1}`;
+  if (!r || typeof r !== 'object') return `${label}: bukan objek saran`;
+  const name = String(r.name || '').trim();
+  if (!name) return `${label}: Nama wajib diisi`;
+  if (name.length > 100) return `${label}: Nama maks. 100 karakter`;
+  const dept = String(r.department || '').trim();
+  if (!dept) return `${label}: Bagian/Departemen wajib diisi`;
+  if (dept.length > 100) return `${label}: Bagian/Departemen maks. 100 karakter`;
+  const cat = String(r.category || '').trim().toLowerCase();
+  if (!CATEGORIES.some((c) => c.id === cat)) return `${label}: Tema Improvement tidak dikenal (${r.category})`;
+  for (const [k, max] of [['current_condition', 2000], ['proposal', 2000], ['benefit', 1000]]) {
+    const v = String(r[k] || '').trim();
+    if (!v) return `${label}: ${k} wajib diisi`;
+    if (v.length > max) return `${label}: ${k} maks. ${max} karakter`;
+  }
+  if (!STATUSES.includes(r.status)) return `${label}: Status tidak dikenal (${r.status})`;
+  const code = String(r.code || '').trim();
+  if (!/^SS-IPP-\d{6}-\d{3}$/.test(code)) return `${label}: Kode registrasi tidak valid (${code})`;
+  if (seenCodes.has(code)) return `${label}: Kode registrasi duplikat (${code})`;
+  seenCodes.add(code);
+  const period = String(r.period || '').trim();
+  if (!/^\d{4}-\d{2}$/.test(period)) return `${label}: Periode tidak valid (${period})`;
+  if (code.slice(7, 13) !== period.replace('-', '')) return `${label}: Kode ${code} tidak cocok dengan periode ${period}`;
+  const created = new Date(r.created_at);
+  if (!r.created_at || Number.isNaN(created.getTime())) return `${label}: Tanggal pengajuan tidak valid`;
+  if (r.completeness_score !== undefined && r.completeness_score !== null) {
+    const sc = Number(r.completeness_score);
+    if (!Number.isInteger(sc) || sc < 0 || sc > 6) return `${label}: Skor kelengkapan harus 0-6`;
+  }
+  return null;
+}
 function validateFormInput(b, isRevision) {
   const textLen = (k, max) => {
     if (k in b && b[k] !== undefined && b[k] !== null && String(b[k]).length > max) return `Field ${k} maks. ${max} karakter`;
@@ -1534,6 +1629,63 @@ const server = http.createServer(async (req, res) => {
         totalReward += Number(r.total_reward) || 0;
       });
       return sendJson(res, 200, { period, period_label: periodLabel(period), total: rows.length, by_status: byStatus, by_department: byDepartment, by_category: byCategory, total_verified_savings: totalVerifiedSavings, total_reward: totalReward, selesai: byStatus['Selesai'] || 0 });
+    }
+
+    // --- Reset DB + Import data lama (HANYA Admin) ---
+    // POST /api/admin/import — body { "suggestions": [...] } atau array
+    // langsung. Validasi SEMUA baris dulu; bila ada yang tidak valid,
+    // data lama TIDAK dihapus (400 + pesan baris yang bermasalah).
+    // Bila valid: hapus semua suggestions & awards (users/akun
+    // dipertahankan), lalu insert baris import dengan code/period/
+    // created_at/status/score dari file (tidak di-generate ulang).
+    if (p === '/api/admin/import' && req.method === 'POST') {
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const b = await readBody(req);
+      const list = Array.isArray(b) ? b : b.suggestions;
+      if (!Array.isArray(list) || !list.length) return sendJson(res, 400, { error: 'File import harus berisi daftar saran (tidak kosong)' });
+      if (list.length > 500) return sendJson(res, 400, { error: 'File import maks. 500 saran' });
+      const seenCodes = new Set();
+      for (let i = 0; i < list.length; i++) {
+        const err = validateImportRow(list[i], i, seenCodes);
+        if (err) return sendJson(res, 400, { error: err });
+      }
+      const rows = list.map((r) => {
+        const proposal = String(r.proposal).trim().slice(0, 2000);
+        const base = { ...defaultSuggestion(), ...r };
+        return {
+          ...base,
+          name: String(r.name).trim().slice(0, 100),
+          nik: String(r.nik || '').trim(),
+          department: String(r.department).trim().slice(0, 100),
+          title: String(r.title || '').trim() || autoTitle(proposal),
+          category: String(r.category).trim().toLowerCase(),
+          current_condition: String(r.current_condition).trim().slice(0, 2000),
+          proposal,
+          benefit: String(r.benefit).trim().slice(0, 1000),
+          supervisor_comment: String(r.supervisor_comment || '').trim(),
+          committee_reason: String(r.committee_reason || '').trim(),
+          committee_decision: String(r.committee_decision || '').trim(),
+          status: r.status,
+          code: String(r.code).trim(),
+          period: String(r.period).trim(),
+          created_at: new Date(r.created_at).toISOString(),
+          completeness_score: (r.completeness_score === undefined || r.completeness_score === null)
+            ? completenessScore(base) : Number(r.completeness_score),
+          committee_total: Number(r.committee_total) || 0,
+          effectiveness: ['belum', 'efektif', 'efektif_sebagian', 'tidak_efektif'].includes(r.effectiveness) ? r.effectiveness : 'belum',
+          owner_user_id: null,
+          owner_nik: '',
+        };
+      });
+      const inserted = await store.resetAndImport(rows);
+      const byStatus = {};
+      let totalParticipation = 0;
+      inserted.forEach((s) => {
+        byStatus[s.status] = (byStatus[s.status] || 0) + 1;
+        totalParticipation += Number(s.participation_reward) || 0;
+      });
+      return sendJson(res, 200, { imported: inserted.length, by_status: byStatus, total_participation_reward: totalParticipation });
     }
 
     // --- PDF Formulir Saran (Submitted) ---

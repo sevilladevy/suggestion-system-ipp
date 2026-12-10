@@ -52,7 +52,7 @@ Finance/GA.
 **Reward:**
 | Tingkat | Nominal |
 |---|---|
-| Partisipasi | Rp5.000 flat (voucher/poin) bila saran layak, dari skor kelengkapan 0-6 (0-1 = Rp0, dikembalikan maks. 7 hari kerja; 2-6 = Rp5.000). Dinilai Admin di Verifikasi Lapis 1, dapat diaudit. Maks. 2 saran berbayar per orang per bulan. |
+| Partisipasi | Rp5.000 flat (voucher/poin) bila saran layak, dari skor kelengkapan 0-6 (0-1 = Rp0, dikembalikan maks. 7 hari kerja; 2-6 = Rp5.000). Saran yang **ditolak (status Belum Diterima) tidak mendapat reward partisipasi (Rp0)**, berapapun skor kelengkapannya. Dinilai Admin di Verifikasi Lapis 1, dapat diaudit. Maks. 2 saran berbayar per orang per bulan. |
 | Diterima — Baik (60-79) | Rp100.000 + sertifikat |
 | Diterima — Sangat Baik (80-100) | Rp200.000 + sertifikat |
 | Terbukti berdampak | Tambahan: hemat < Rp5 jt/thn Rp250.000; Rp5-20 jt/thn Rp750.000; > Rp20 jt/thn 5% maks. Rp3.000.000; Safety risiko tinggi Rp500.000 flat (dinilai HSE) |
@@ -148,6 +148,25 @@ untuk melihat bukti di aplikasi.
 | `POST /api/awards` | Tetapkan juara 1-3 dari saran Selesai | Admin |
 | `DELETE /api/awards/:id` | Hapus penetapan juara | Admin |
 | `GET /api/report?period=YYYY-MM` | Laporan ringkas per periode | Admin |
+| `POST /api/admin/import` | **Reset DB + Import data lama.** Body `{ "suggestions": [...] }` atau array langsung. Validasi semua baris dulu; bila ada yang tidak valid, data lama TIDAK dihapus. Bila valid: hapus semua suggestions & awards (users/akun dipertahankan), lalu insert baris dengan code/period/created_at/status/score dari file. Kembalikan `{ imported, by_status, total_participation_reward }`. | Admin |
+
+## Import data lama (Reset DB + Import)
+
+Data Sumbang Saran lama (Excel, 6 Nov – 9 Des 2026, 41 saran) sudah
+dipetakan ke file JSON `Sumbang_Saran_Import.json` (41 baris, kode
+SS-IPP-202611-001 s.d. 037 dan SS-IPP-202612-001 s.d. 004; Disetujui 19,
+Selesai 15, Diajukan 4, Belum Diterima 3; total reward partisipasi
+Rp190.000). File JSON ini **tidak di-commit ke repo** (berisi nama
+karyawan) — Admin mengunggahnya lewat UI.
+
+Cara pakai (live): login sebagai Admin → dashboard → menu **Import Data
+Lama** → pilih file JSON → periksa ringkasan (jumlah, rentang tanggal,
+per status, total reward) → klik **Reset & Import** dan konfirmasi.
+Bagian/Departemen data lama dipertahankan apa adanya (teks bebas, mis.
+"Warehouse", "QA STAFF"), tidak dipaksa ke dropdown 11. Manajemen Comment
+masuk ke Komentar Atasan sekaligus Alasan Keputusan. Skor komite tetap 0
+(Excel tidak punya skor komite) dan efektivitas tetap "belum" — data lama
+tidak diklaim efektif terverifikasi.
 
 ## Halaman
 
