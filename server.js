@@ -1207,6 +1207,56 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
+// Body mentah sebagai teks (dipakai endpoint import CSV — bukan JSON).
+function readRawBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (c) => { data += c; if (data.length > 5e6) req.destroy(); });
+    req.on('end', () => resolve(data));
+    req.on('error', reject);
+  });
+}
+const IMPORT_CSV_COLUMNS = ['code', 'period', 'name', 'nik', 'department', 'category', 'title', 'current_condition', 'proposal', 'benefit', 'supervisor_comment', 'committee_reason', 'committee_decision', 'status', 'created_at', 'effectiveness', 'committee_total', 'completeness_score'];
+// Parser CSV (RFC 4180, zero-dependency): field berkutip boleh berisi
+// koma, tanda kutip ganda (""), dan baris baru. Kutip yang tidak
+// seimbang atau header yang tidak cocok -> throw Error dengan pesan
+// yang jelas. Mengembalikan array objek (satu per baris data).
+function parseCsv(text) {
+  if (typeof text !== 'string') throw new Error('File CSV harus berupa teks');
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const rows = [];
+  let row = [], field = '', inQuotes = false, i = 0;
+  const pushField = () => { row.push(field); field = ''; };
+  const pushRow = () => { pushField(); rows.push(row); row = []; };
+  while (i < text.length) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i += 2; }
+        else { inQuotes = false; i++; }
+      } else { field += ch; i++; }
+    } else if (ch === '"') {
+      if (field === '') { inQuotes = true; i++; }
+      else { field += ch; i++; }
+    } else if (ch === ',') { pushField(); i++; }
+    else if (ch === '\r') { if (text[i + 1] === '\n') i++; pushRow(); i++; }
+    else if (ch === '\n') { pushRow(); i++; }
+    else { field += ch; i++; }
+  }
+  if (inQuotes) throw new Error('CSV tidak valid: ada tanda kutip yang tidak ditutup');
+  if (field !== '' || row.length) pushRow();
+  const nonEmpty = rows.filter((r) => r.some((v) => String(v).trim() !== ''));
+  if (!nonEmpty.length) throw new Error('File CSV kosong');
+  const header = nonEmpty[0].map((h) => String(h).trim());
+  if (header.length !== IMPORT_CSV_COLUMNS.length || !IMPORT_CSV_COLUMNS.every((c, idx) => header[idx] === c)) {
+    throw new Error('Header CSV tidak sesuai. Header harus: ' + IMPORT_CSV_COLUMNS.join(','));
+  }
+  return nonEmpty.slice(1).map((r) => {
+    const obj = {};
+    IMPORT_CSV_COLUMNS.forEach((c, idx) => { obj[c] = r[idx] === undefined ? '' : r[idx]; });
+    return obj;
+  });
+}
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 
 // Favicon asli IPP (favicon.ico yang diunggah Riza) tertanam sebagai base64,
@@ -1632,18 +1682,34 @@ const server = http.createServer(async (req, res) => {
     }
 
     // --- Reset DB + Import data lama (HANYA Admin) ---
-    // POST /api/admin/import — body { "suggestions": [...] } atau array
-    // langsung. Validasi SEMUA baris dulu; bila ada yang tidak valid,
-    // data lama TIDAK dihapus (400 + pesan baris yang bermasalah).
-    // Bila valid: hapus semua suggestions & awards (users/akun
-    // dipertahankan), lalu insert baris import dengan code/period/
-    // created_at/status/score dari file (tidak di-generate ulang).
+    // POST /api/admin/import — body teks CSV mentah (Content-Type
+    // text/csv / text/plain) ATAU JSON { "csv": "...teks csv..." }.
+    // Format import adalah CSV saja (bukan JSON). Validasi SEMUA baris
+    // dulu; bila ada yang tidak valid, data lama TIDAK dihapus (400 +
+    // pesan baris yang bermasalah). Bila valid: hapus semua suggestions
+    // & awards (users/akun dipertahankan), lalu insert baris import
+    // dengan code/period/created_at/status/score dari file (tidak
+    // di-generate ulang).
     if (p === '/api/admin/import' && req.method === 'POST') {
       const viewer = await requireAuth(req, res, ['admin']);
       if (!viewer) return;
-      const b = await readBody(req);
-      const list = Array.isArray(b) ? b : b.suggestions;
-      if (!Array.isArray(list) || !list.length) return sendJson(res, 400, { error: 'File import harus berisi daftar saran (tidak kosong)' });
+      const raw = await readRawBody(req);
+      let csvText = raw;
+      if (raw.trim().startsWith('{')) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.csv !== 'string' || !parsed.csv.trim()) {
+            return sendJson(res, 400, { error: 'Format import adalah CSV. Kirim teks CSV mentah atau JSON { "csv": "...teks csv..." }' });
+          }
+          csvText = parsed.csv;
+        } catch (e) {
+          return sendJson(res, 400, { error: 'Body tidak valid: kirim teks CSV mentah atau JSON { "csv": "...teks csv..." }' });
+        }
+      }
+      let list;
+      try { list = parseCsv(csvText); }
+      catch (e) { return sendJson(res, 400, { error: e.message }); }
+      if (!list.length) return sendJson(res, 400, { error: 'File import harus berisi daftar saran (tidak kosong)' });
       if (list.length > 500) return sendJson(res, 400, { error: 'File import maks. 500 saran' });
       const seenCodes = new Set();
       for (let i = 0; i < list.length; i++) {

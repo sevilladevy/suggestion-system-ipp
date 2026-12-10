@@ -376,10 +376,10 @@
         <div class="dash-view hidden" id="dash-view-import">
     <div class="card hidden" id="import-card" data-admin-only>
       <h2>Import Data Lama — Reset &amp; Import</h2>
-      <p class="muted">Hanya Admin. Upload file JSON data Sumbang Saran lama (mis. <b>Sumbang_Saran_Import.json</b>). File dibaca di browser dan divalidasi dulu; server memvalidasi ulang semua baris sebelum menghapus apa pun.</p>
+      <p class="muted">Hanya Admin. Upload file CSV data Sumbang Saran lama (mis. <b>Sumbang_Saran_Import.csv</b>). File dibaca di browser dan divalidasi dulu; server memvalidasi ulang semua baris sebelum menghapus apa pun.</p>
       <p><b>Perhatian:</b> tombol “Reset &amp; Import” akan <b>MENGHAPUS semua saran &amp; penghargaan yang ada sekarang</b> dan menggantinya dengan saran dari file. Akun pengguna (Admin/Komite/User) <b>tidak</b> dihapus.</p>
-      <label>Pilih file JSON import<input type="file" id="import-file" accept=".json,application/json"></label>
-      <div id="import-summary" style="margin-top:12px"><p class="muted">Belum ada file dipilih. Pilih file JSON import (mis. Sumbang_Saran_Import.json).</p></div>
+      <label>Pilih file CSV import<input type="file" id="import-file" accept=".csv,text/csv"></label>
+      <div id="import-summary" style="margin-top:12px"><p class="muted">Belum ada file dipilih. Pilih file CSV import (mis. Sumbang_Saran_Import.csv).</p></div>
       <p class="error" id="import-error"></p>
       <button type="button" class="primary" id="import-run" disabled>Reset &amp; Import</button>
       <div id="import-result" style="margin-top:12px"></div>

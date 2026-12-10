@@ -148,19 +148,19 @@ untuk melihat bukti di aplikasi.
 | `POST /api/awards` | Tetapkan juara 1-3 dari saran Selesai | Admin |
 | `DELETE /api/awards/:id` | Hapus penetapan juara | Admin |
 | `GET /api/report?period=YYYY-MM` | Laporan ringkas per periode | Admin |
-| `POST /api/admin/import` | **Reset DB + Import data lama.** Body `{ "suggestions": [...] }` atau array langsung. Validasi semua baris dulu; bila ada yang tidak valid, data lama TIDAK dihapus. Bila valid: hapus semua suggestions & awards (users/akun dipertahankan), lalu insert baris dengan code/period/created_at/status/score dari file. Kembalikan `{ imported, by_status, total_participation_reward }`. | Admin |
+| `POST /api/admin/import` | **Reset DB + Import data lama (CSV saja).** Body teks CSV mentah (`Content-Type: text/csv`) atau JSON `{ "csv": "...teks csv..." }`. Header CSV wajib: code,period,name,nik,department,category,title,current_condition,proposal,benefit,supervisor_comment,committee_reason,committee_decision,status,created_at,effectiveness,committee_total,completeness_score. Validasi semua baris dulu; bila ada yang tidak valid, data lama TIDAK dihapus. Bila valid: hapus semua suggestions & awards (users/akun dipertahankan), lalu insert baris dengan code/period/created_at/status/score dari file. Kembalikan `{ imported, by_status, total_participation_reward }`. | Admin |
 
 ## Import data lama (Reset DB + Import)
 
 Data Sumbang Saran lama (Excel, 6 Nov – 9 Des 2026, 41 saran) sudah
-dipetakan ke file JSON `Sumbang_Saran_Import.json` (41 baris, kode
+dipetakan ke file CSV `Sumbang_Saran_Import.csv` (41 baris, kode
 SS-IPP-202611-001 s.d. 037 dan SS-IPP-202612-001 s.d. 004; Disetujui 19,
 Selesai 15, Diajukan 4, Belum Diterima 3; total reward partisipasi
-Rp190.000). File JSON ini **tidak di-commit ke repo** (berisi nama
+Rp190.000). File CSV ini **tidak di-commit ke repo** (berisi nama
 karyawan) — Admin mengunggahnya lewat UI.
 
 Cara pakai (live): login sebagai Admin → dashboard → menu **Import Data
-Lama** → pilih file JSON → periksa ringkasan (jumlah, rentang tanggal,
+Lama** → pilih file CSV → periksa ringkasan (jumlah, rentang tanggal,
 per status, total reward) → klik **Reset & Import** dan konfirmasi.
 Bagian/Departemen data lama dipertahankan apa adanya (teks bebas, mis.
 "Warehouse", "QA STAFF"), tidak dipaksa ke dropdown 11. Manajemen Comment

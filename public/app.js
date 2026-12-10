@@ -1172,11 +1172,51 @@ function dashProcess(id) {
   if (panel) panel.scrollIntoView({ behavior: 'smooth' });
 }
 // --- Import Data Lama / Reset DB (HANYA Admin) ---
-// File JSON dari Admin (Sumbang_Saran_Import.json): { suggestions: [...] }
-// atau array langsung. File hanya dibaca di browser, divalidasi di sini
-// untuk ringkasan, lalu dikirim ke POST /api/admin/import — server
-// memvalidasi ulang SEMUA baris sebelum menghapus data lama.
+// File CSV dari Admin (Sumbang_Saran_Import.csv). File hanya dibaca di
+// browser, diurai dan divalidasi di sini untuk ringkasan, lalu teks CSV
+// mentahnya dikirim ke POST /api/admin/import — server memvalidasi ulang
+// SEMUA baris sebelum menghapus data lama. Format import adalah CSV saja.
 let importRows = null;
+let importCsvText = null;
+// Parser CSV (RFC 4180) — cermin dari parseCsv() di server.js: field
+// berkutip boleh berisi koma, kutip ganda (""), dan baris baru.
+function parseCsvText(text) {
+  if (typeof text !== 'string') throw new Error('File CSV harus berupa teks');
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const cols = ['code', 'period', 'name', 'nik', 'department', 'category', 'title', 'current_condition', 'proposal', 'benefit', 'supervisor_comment', 'committee_reason', 'committee_decision', 'status', 'created_at', 'effectiveness', 'committee_total', 'completeness_score'];
+  const rows = [];
+  let row = [], field = '', inQuotes = false, i = 0;
+  const pushField = () => { row.push(field); field = ''; };
+  const pushRow = () => { pushField(); rows.push(row); row = []; };
+  while (i < text.length) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i += 2; }
+        else { inQuotes = false; i++; }
+      } else { field += ch; i++; }
+    } else if (ch === '"') {
+      if (field === '') { inQuotes = true; i++; }
+      else { field += ch; i++; }
+    } else if (ch === ',') { pushField(); i++; }
+    else if (ch === '\r') { if (text[i + 1] === '\n') i++; pushRow(); i++; }
+    else if (ch === '\n') { pushRow(); i++; }
+    else { field += ch; i++; }
+  }
+  if (inQuotes) throw new Error('CSV tidak valid: ada tanda kutip yang tidak ditutup');
+  if (field !== '' || row.length) pushRow();
+  const nonEmpty = rows.filter((r) => r.some((v) => String(v).trim() !== ''));
+  if (!nonEmpty.length) throw new Error('File CSV kosong');
+  const header = nonEmpty[0].map((h) => String(h).trim());
+  if (header.length !== cols.length || !cols.every((c, idx) => header[idx] === c)) {
+    throw new Error('Header CSV tidak sesuai. Header harus: ' + cols.join(','));
+  }
+  return nonEmpty.slice(1).map((r) => {
+    const obj = {};
+    cols.forEach((c, idx) => { obj[c] = r[idx] === undefined ? '' : r[idx]; });
+    return obj;
+  });
+}
 function importSummary(rows) {
   const byStatus = {};
   let total = 0;
@@ -1197,7 +1237,7 @@ function renderImportSummary() {
   const btn = $('#import-run');
   if (!out) return;
   if (!importRows) {
-    out.innerHTML = '<p class="muted">Belum ada file dipilih. Pilih file JSON import (mis. Sumbang_Saran_Import.json).</p>';
+    out.innerHTML = '<p class="muted">Belum ada file dipilih. Pilih file CSV import (mis. Sumbang_Saran_Import.csv).</p>';
     if (btn) btn.disabled = true;
     return;
   }
@@ -1212,17 +1252,23 @@ async function handleImportFile(file) {
   const errEl = $('#import-error');
   const setErr = (m) => { if (errEl) errEl.textContent = m || ''; };
   importRows = null;
+  importCsvText = null;
   renderImportSummary();
   if (!file) return;
-  let parsed;
-  try {
-    parsed = JSON.parse(await file.text());
-  } catch (_) {
-    setErr('File bukan JSON yang valid.');
+  if (!/\.csv$/i.test(file.name || '')) {
+    setErr('File harus berformat CSV (.csv).');
     return;
   }
-  const rows = Array.isArray(parsed) ? parsed : parsed.suggestions;
-  if (!Array.isArray(rows) || !rows.length) {
+  let rows;
+  try {
+    const text = await file.text();
+    rows = parseCsvText(text);
+    importCsvText = text;
+  } catch (e) {
+    setErr(e.message || 'File CSV tidak bisa dibaca.');
+    return;
+  }
+  if (!rows.length) {
     setErr('File harus berisi daftar saran (tidak kosong).');
     return;
   }
@@ -1258,11 +1304,14 @@ async function runImport() {
   if (errEl) errEl.textContent = '';
   if (resEl) resEl.innerHTML = '<p class="muted">Mengimpor…</p>';
   try {
-    const r = await api('/api/admin/import', { method: 'POST', body: JSON.stringify({ suggestions: importRows }) });
+    const res = await fetch('/api/admin/import', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'text/csv; charset=utf-8' }, body: importCsvText });
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(r.error || 'Import gagal');
     if (resEl) resEl.innerHTML = `<p class="ok-text">Import berhasil: ${r.imported} saran masuk.</p>
       <p>Per status: ${Object.entries(r.by_status || {}).map(([k, v]) => `${escapeHtml(k)}: ${v}`).join(' • ')}</p>
       <p>Total reward partisipasi: <b>${fmtRp(r.total_participation_reward)}</b></p>`;
     importRows = null;
+    importCsvText = null;
     const input = $('#import-file');
     if (input) input.value = '';
     renderImportSummary();
