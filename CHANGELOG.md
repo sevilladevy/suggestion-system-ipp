@@ -2,6 +2,31 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Redesign total UI/UX "IPP Command" (sistem desain baru)
+
+- Seluruh permukaan visual diatur ulang sebagai satu sistem desain
+  ("IPP Command"): token `:root` baru (navy ink `#0b1f3a`, teal aksi,
+  emas khusus aksen status/prestasi, slate terang, radius 14px,
+  elevasi tipis); lapisan final `REDESIGN TOTAL 2026` di `styles.css`
+  menggantikan token & permukaan lama tanpa mengubah ID/perilaku JS.
+- Header: solid ink tanpa gradient, garis emas bawah, chip program
+  & cutoff menjadi outline di atas navy; brand uppercase mikro.
+- Hero main page menjadi panel gelap dengan **stepper 4 langkah**
+  (garis penghubung + penomoran) dan tombol aksi cepat pengusul
+  (Lihat & Lacak Semua Saran, Panduan Skema, Lacak dengan kode) —
+  bukan nav staf, sesuai aturan main page.
+- Layout desktop: formulir + kartu Lacak Saran berdampingan (kartu
+  Lacak sticky); tab Skema & Reward dua kolom. Header tabel ink
+  uppercase, zebra lembut, hover teal; timeline tracking dengan
+  penanda nomor & garis bersih; sidebar dashboard ink + menu pill
+  emas; modal review aksen atas emas; `:focus-visible` jelas.
+- Aturan produk tidak berubah: workflow 4 langkah, skor kelengkapan
+  tetap tersembunyi dari pengusul, role ditegakkan server, PDF tetap
+  1 halaman A4.
+- Verifikasi lokal: keseimbangan kurung CSS 0, `node --check` lolos,
+  `/healthz` `{"ok":true,"store":"json"}`, HTML/CSS baru tersaji dari
+  server; data uji lokal dibersihkan sesudah pengujian.
+
 ## 2026-12-10 — Antarmuka modern: header cutoff + pencarian global, sidebar lengkap, breakdown dashboard, modal review
 
 - Header sticky: chip **cutoff** periode berjalan (tanggal 25 • 17.00,

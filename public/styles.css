@@ -803,3 +803,139 @@ th.sorted-desc::after { content: " ↓"; opacity: 1; }
   .breakdown-grid, .compare-grid { grid-template-columns: 1fr; }
   .bar-row { grid-template-columns: 120px 1fr 32px; }
 }
+
+/* =====================================================================
+   REDESIGN TOTAL 2026 — "IPP Command" design system
+   Lapisan final yang menggantikan token & permukaan visual lama.
+   Struktur, ID, perilaku JS, dan aturan produk (AGENTS.md) tidak berubah:
+   workflow 4 langkah, skor tersembunyi dari pengusul, tanpa nav staf
+   di main page, role ditegakkan server.
+   ===================================================================== */
+:root {
+  --navy: #0b1f3a;
+  --navy-2: #12294b;
+  --teal: #0e7c7b;
+  --teal-2: #128a89;
+  --teal-dark: #0a5e5d;
+  --amber: #f2b705;
+  --bg: #e8edf3;
+  --card: #ffffff;
+  --text: #16222f;
+  --muted: #5c6d80;
+  --border: #d3dbe6;
+  --danger: #b42318;
+  --warn: #b54708;
+  --ok: #067647;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(11,31,58,.05), 0 4px 16px rgba(11,31,58,.06);
+  --shadow-lg: 0 2px 6px rgba(11,31,58,.08), 0 16px 40px rgba(11,31,58,.16);
+  --surface-2: #f2f5f9;
+  --ring: 0 0 0 3px rgba(14,124,123,.20);
+}
+body { background: var(--bg); font-size: 15px; }
+::selection { background: var(--amber); color: var(--navy); }
+
+/* Header: ramping, solid ink, tanpa gradient — hierarki lewat bobot & spasi */
+.topbar {
+  background: var(--navy);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-bottom: 3px solid var(--amber);
+  box-shadow: 0 4px 18px rgba(11,31,58,.28);
+  padding: 8px 18px; gap: 10px;
+}
+.logo { height: 42px; border-radius: 8px; padding: 3px; }
+.brand h1 { font-size: 19px; letter-spacing: .2px; font-weight: 800; }
+.brand p { font-size: 12px; letter-spacing: .8px; text-transform: uppercase; opacity: .72; }
+.program-chip { background: transparent; color: var(--amber); border: 1px solid rgba(242,183,5,.55); font-size: 11px; letter-spacing: .6px; text-transform: uppercase; }
+.cutoff-chip { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.25); color: #ffe08a; }
+
+/* Kartu & permukaan: datar, border tipis, elevasi lembut */
+.card { border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
+.banner { border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--border); }
+
+/* Hero: panel ink gelap dengan stepper alur */
+.hero {
+  background: var(--navy); color: #dbe6f2; border: 1px solid var(--navy-2);
+  border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 22px 22px 18px;
+  position: relative; overflow: hidden;
+}
+.hero::after {
+  content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px;
+  border-radius: 50%; border: 28px solid rgba(242,183,5,.14); pointer-events: none;
+}
+.hero h2 { color: #fff; font-size: clamp(24px, 4vw, 34px); font-weight: 800; letter-spacing: -.3px; }
+.hero p { color: #b9c9dc; }
+.hero .muted { color: #93a9c2 !important; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 18px; position: relative; z-index: 1; }
+.steps span {
+  background: transparent; color: #dbe6f2; border-radius: 0; padding: 6px 12px 6px 0;
+  font-size: 13px; font-weight: 600; line-height: 1.35; position: relative;
+}
+.steps span::before {
+  content: ""; position: absolute; top: 12px; left: 34px; right: 6px; height: 2px; background: rgba(255,255,255,.18);
+}
+.steps span:last-child::before { display: none; }
+.steps b {
+  position: relative; z-index: 1; width: 26px; height: 26px; line-height: 26px; font-size: 13px;
+  margin-right: 8px; background: var(--amber); border-radius: 50%;
+}
+.hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; position: relative; z-index: 1; }
+.hero-actions .secondary { background: rgba(255,255,255,.10); color: #fff; border: 1px solid rgba(255,255,255,.30); box-shadow: none; text-decoration: none; display: inline-flex; align-items: center; }
+.hero-action-link { min-height: 48px; border-radius: 12px; padding: 12px 18px; font-weight: 700; font-size: 14px; }
+@media (max-width: 760px) { .steps { grid-template-columns: 1fr 1fr; row-gap: 10px; } .steps span::before { display: none; } }
+
+/* Layout main page: formulir lebar + kartu lacak lengket di desktop */
+@media (min-width: 1024px) {
+  #tab-submit.active { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 14px; align-items: start; }
+  #tab-submit .hero, #tab-submit #success-card { grid-column: 1 / -1; }
+  #tab-submit #form-card { margin-bottom: 0; }
+  #tab-submit #track-card { position: sticky; top: calc(var(--topbar-h) + 14px); }
+  #tab-scheme.active { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  #tab-scheme .page-head { grid-column: 1 / -1; }
+  #tab-scheme .card { margin-bottom: 0; }
+}
+
+/* Tipografi: label mikro & heading tegas */
+h2 { font-size: clamp(20px, 3vw, 26px); font-weight: 800; letter-spacing: -.2px; }
+h3 { font-size: 16px; font-weight: 750; }
+label { font-size: 13px; font-weight: 700; letter-spacing: .2px; color: var(--navy); }
+.muted { color: var(--muted); }
+
+/* Formulir: alas slate, ring fokus teal, radius konsisten */
+input, textarea, select { background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 10px; min-height: 48px; }
+input:focus, textarea:focus, select:focus { background: #fff; border-color: var(--teal); box-shadow: var(--ring); }
+.primary { background: var(--teal); box-shadow: 0 2px 8px rgba(14,124,123,.28); border-radius: 10px; }
+.primary:hover:not(:disabled) { background: var(--teal-dark); filter: none; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(14,124,123,.32); }
+.secondary { border-radius: 10px; border-color: var(--border); }
+.secondary:hover:not(:disabled) { border-color: var(--teal); color: var(--teal-dark); background: #eef7f6; }
+
+/* Tabel: header ink, zebra lembut, hover baris */
+thead th { background: var(--navy); color: #fff; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; }
+tbody tr:nth-child(even) { background: var(--surface-2); }
+tbody tr:hover { background: #e8f3f2; }
+.badge { border-radius: 999px; font-weight: 700; letter-spacing: .2px; }
+
+/* Timeline tracking: penanda bernomor, garis penghubung bersih */
+.timeline li { border-left: 2px solid var(--border); padding: 10px 0 10px 40px; margin-left: 14px; }
+.timeline li::before { width: 28px; height: 28px; line-height: 28px; left: -15px; top: 8px; font-size: 13px; border: 2px solid var(--border); background: #fff; }
+.timeline li.done { border-left-color: var(--teal); }
+.timeline li.done::before { background: var(--teal); border-color: var(--teal); }
+.timeline li.current::before { background: var(--amber); border-color: var(--amber); }
+
+/* Dashboard: sidebar ink dengan menu pill, statistik tegas */
+.dash-sidebar { background: var(--navy); border-radius: var(--radius); border: 1px solid var(--navy-2); }
+.dash-menu button { border-radius: 10px; }
+.dash-menu button.active { background: var(--amber); color: var(--navy); box-shadow: none; }
+.dash-stat { border-radius: var(--radius); text-align: left; }
+.dash-stat::before { height: 4px; background: var(--teal); }
+.schedule-item { border-left-color: var(--teal); border-radius: 12px; }
+
+/* Modal review & perbandingan */
+.admin-panel-card.review-modal { border-radius: 18px; border-top: 5px solid var(--amber); }
+.compare-col { border-radius: 12px; background: var(--surface-2); }
+
+/* Auth: kartu sempit terpusat dengan aksen atas */
+.auth-card { border-top: 5px solid var(--amber); border-radius: 18px; }
+
+/* Fokus terlihat jelas untuk navigasi keyboard */
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
