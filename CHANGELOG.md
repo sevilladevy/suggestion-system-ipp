@@ -2,6 +2,31 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Semua rekomendasi audit diimplementasikan: header rapi, mode gelap, fokus modal, print (`rebuild7`)
+
+- **Header**: `authbar` kini `margin-left:auto` (grup Masuk/Daftar
+  selalu rata kanan saat membungkus — tidak lagi tercecer di baris
+  bawah kiri); chip program disembunyikan ≤1280px dan status auth
+  ≤1080px; brand satu baris dengan ellipsis di mobile.
+- **Tabel log mobile**: kolom Departemen ikut disembunyikan (≤640px)
+  selain Tema & Tanggal — konten inti Kode/Judul/Pengusul/Status
+  terbaca tanpa menghimpit.
+- **Mode gelap** (`prefers-color-scheme: dark`): token permukaan
+  gelap + header navy gelap; dua cacat temuan screenshot diperbaiki
+  — `--ink` tidak lagi dibalik (chip & nomor langkah tetap terbaca)
+  dan `.table-wrap` memakai `var(--card)` (sebelumnya putih menyilaukan
+  di mode gelap). Terverifikasi Playwright `colorScheme: dark`:
+  body `rgb(13,24,38)`, kartu `rgb(21,36,56)`.
+- **Aksesibilitas**: skip-link "Lewati ke konten utama";
+  fokus keyboard otomatis ke tombol/kolom pertama saat modal lacak,
+  detail, dan review terbuka (terverifikasi: `activeElement` =
+  `detail-close-top`); tombol file dipercantik via
+  `::file-selector-button`; `prefers-reduced-motion` mematikan
+  transisi/transform; `@media print` menyembunyikan chrome aplikasi.
+- Verifikasi: Playwright ulang **24/24 PASS** (overflow 0px, target
+  sentuh ≥40px, submit UI, modal dari header, review Komite) +
+  cek mode gelap & fokus modal; aset naik versi `rebuild7`.
+
 ## 2026-12-10 — Verifikasi UI/UX Playwright: bug rute `/login` + target sentuh (`rebuild5`)
 
 - Uji browser otomatis (Playwright 1.65.2, Chromium, desktop 1440px +

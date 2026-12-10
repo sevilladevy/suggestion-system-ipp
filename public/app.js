@@ -222,6 +222,7 @@ if (_heroTrackFocus) _heroTrackFocus.addEventListener('click', () => {
 function openTrackModal() {
   $('#track-card')?.classList.remove('hidden');
   $('#track-backdrop')?.classList.remove('hidden');
+  $('#track-x')?.focus();
 }
 function closeTrackModal() {
   $('#track-card')?.classList.add('hidden');
@@ -834,6 +835,7 @@ function openDetail(id) {
   currentDetail = s;
   $('#detail-card')?.classList.remove('hidden');
   $('#detail-backdrop')?.classList.remove('hidden');
+  $('#detail-close-top')?.focus();
   $('#detail-title').textContent = s.title;
   $('#detail-meta').textContent = `${s.code} • ${s.name} • ${s.department} • Periode ${s.period_label} • Diajukan ${fmtDate(s.created_at)}`;
   $('#detail-badges').innerHTML = statusBadge(s.status) + ` <span class="badge teal">${escapeHtml(categoryName(s.category))}</span>`;
@@ -1111,6 +1113,7 @@ function openReviewModal() {
   $('#review-card')?.classList.add('review-modal');
   $('#review-backdrop')?.classList.remove('hidden');
   $('#admin-close')?.classList.remove('hidden');
+  $('#admin-reason')?.focus();
 }
 function closeReviewModal() {
   $('#review-card')?.classList.remove('review-modal');
