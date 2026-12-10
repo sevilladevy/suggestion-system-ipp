@@ -1,0 +1,121 @@
+# CHANGELOG — Suggestion System IPP
+
+Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
+
+## 2026-12-10 — Reward Terbaik Bulanan/Tahunan DINAMIS (diatur Admin)
+
+- Program juara Terbaik Bulanan/Tahunan **dihidupkan lagi** setelah
+  sempat dibatalkan — kini nominalnya **dinamis, diatur Admin**, bukan
+  hardcode.
+- Baru: tabel `reward_settings` (Postgres) / `db.reward_settings`
+  (JSON fallback). Default: Bulanan Juara 1/2/3 = Rp100.000 / 75.000 /
+  50.000; Tahunan = Rp300.000 / 200.000 / 100.000.
+- Baru: endpoint Admin-only `GET/PUT /api/admin/reward-settings`
+  (401 tanpa login, 403 non-Admin; validasi bilangan bulat >= 0;
+  update parsial tidak mereset nominal lain).
+- Baru: panel Admin **Pengaturan Reward** (6 input nominal + Simpan +
+  Kembalikan ke Default) dan menu **Terbaik** (pilih pemenang Juara 1-3
+  dari saran Approve + Implementasi Sudah) di sidebar Admin saja.
+- Endpoint `/api/awards` dihidupkan lagi: `GET` (publik, daftar
+  pemenang + nominal dari pengaturan saat ini), `POST` (Admin, validasi
+  pemenang + 409 bila peringkat/saran duplikat), `DELETE` (Admin).
+- `/api/scheme` kini mengembalikan nominal bulanan/tahunan dari
+  pengaturan; tab Skema & Reward menampilkannya secara dinamis.
+- Detail saran pemenang menampilkan baris Terbaik + nominalnya; Total
+  Reward = Partisipasi + Terbaik. PDF formulir ikut menampilkan baris
+  Terbaik (tetap 1 halaman A4).
+- Partisipasi flat Rp5.000 (Ditolak Rp0) tidak berubah dan tidak dibuat
+  dinamis. Workflow tetap 4 langkah; Komite tetap hanya komentar +
+  Approve/Reject + Implementasi/Reward Sudah/Belum.
+- Dokumentasi: `AGENTS.md` (baru), `docs/SKILL.md` (baru),
+  `CHANGELOG.md` (baru), `README.md` diperbarui (fitur, role, reward
+  dinamis, API).
+
+## 2026-12-10 — Redesain 100% compact (commit 7369596)
+
+- Relayout penuh: compact (padding kartu 12px, baris tabel 40-44px),
+  dashboard informatif (7 kartu statistik bisa diklik, 3 antrian),
+  sticky header + sticky sidebar (collapsible, drawer di HP),
+  tabel Semua Saran kaya fitur (search, filter, sorting per kolom,
+  pagination 10/halaman, Approve/Reject cepat per baris), /monitor
+  sorting + pagination, Kelola Pengguna (cari/filter/urutkan,
+  Nonaktifkan + Reset Password per baris), badge role per role, tombol
+  "Saran Saya" untuk Pengusul. Live terverifikasi.
+
+## 2026-12-10 — Akun demo comitte & user
+
+- Akun `comitte` (role Komite) dan `user` (role Pengusul) dibuat live di
+  Kelola Pengguna (keduanya Aktif). Seed `ensureSeedAccounts()` di
+  `server.js` membuat keduanya otomatis di database baru bila belum ada
+  (tidak menimpa password yang sudah ada). Password demo lemah — ganti
+  setelah dipakai. Form mensyaratkan password min. 8 karakter.
+
+## 2026-12-10 — Redesain 5 halaman (commit 08f27999)
+
+- `/login` dan `/register` jadi kartu auth terpusat dengan segmented
+  Masuk/Daftar dan catatan peran; `/monitor` filter 5 field + kartu
+  saran baru; `/skema` stepper 4 langkah + kartu tema; `/admin` gate
+  rapi untuk Pengusul + badge role. Main page (`/`) tidak disentuh.
+
+## 2026-12-10 — Penyederhanaan workflow 4 langkah (commit 8fc7d21)
+
+- Alur disederhanakan dari 8 tahap menjadi 4 langkah: Submit → Keputusan
+  Komite (Approve/Reject) → Implementasi (Sudah/Belum) → Reward
+  (Sudah/Belum). Field baru `implementation_status` dan `reward_status`.
+- Komite hanya: komentar, Approve/Reject, Implementasi Sudah/Belum,
+  Reward Sudah/Belum. Dihapus dari panel: skor komite 5 kriteria (100),
+  PIC, jadwal, biaya, penghematan terverifikasi, verifikasi efektivitas,
+  flag safety (server menolak field itu 403).
+- **Terbaik Bulanan/Tahunan dibatalkan** (menu, endpoint 410, nominal
+  dihapus dari semua tampilan). Reward Diterima/Terbukti dihapus karena
+  tidak ada lagi skor komite. Total reward = partisipasi saja.
+- Partisipasi tetap flat Rp5.000 bila layak (skor >= 2); Ditolak Rp0.
+- Untuk 41 data import: Selesai → implementasi 'sudah', lainnya
+  'belum'; reward_status 'belum' untuk semua baris.
+
+## 2026-12-10 — Import 41 Sumbang Saran lama (commit 7d4042f)
+
+- Reset DB + import 41 saran dari `Sumbang_Saran_Import.csv` (Excel
+  6 Nov – 9 Des 2026): Disetujui 19, Selesai 15, Diajukan 4, Belum
+  Diterima 3; total partisipasi Rp190.000 (cocok dengan Excel).
+  Format import diubah dari JSON menjadi **CSV saja**. Ditolak mendapat
+  Rp0 (perbaikan `participationReward()`).
+
+## 2026-12-10 — Form 6 field (commit 2e9ca4f)
+
+- Formulir pengusul disederhanakan menjadi 6 field (Nama, Departemen,
+  Tema, Kondisi, Ide, Keuntungan) karena keterbatasan pemahaman
+  karyawan. Dihapus dari form: NIK, Judul, Cara Pelaksanaan, Estimasi
+  Penghematan/Waktu, Saran Tim. Judul auto-generated dari Ide Perbaikan;
+  skor kelengkapan 0-6 dihitung dari 6 field.
+
+## 2026-12-10 — Full-width & reward bulanan/tahunan (commit 31c45a4, 1392402a)
+
+- Layout full width (kolom 1120/1240px dihapus), responsive semua mode.
+- Reward Terbaik diubah ke Bulanan 100/75/50 ribu, Tahunan 300/200/100
+  ribu (sebelum dibatalkan di 8fc7d21).
+
+## 2026-12-09 — Dashboard Admin eksklusif (commit 741cb47)
+
+- Dashboard Admin/Komite eksklusif: sidebar navy, badge ADMINISTRATOR
+  emas, 8 kartu statistik, 3 antrian kerja. UI seluruh aplikasi
+  dimodernisasi.
+
+## 2026-12-09 — Role login + Generate PDF (commit b808c88, 0ae303b)
+
+- Login berbasis role (User/Komite/Admin): NIK + password, hash scrypt,
+  cookie sesi HMAC, 401/403 ditegakkan server. Admin pertama dari env
+  Render; Komite hanya dibuat Admin.
+- Generate PDF formulir submitted, lalu ditulis ulang jadi **1 halaman
+  A4 portrait** (foto thumbnail maks 140x100 pt). Gambar bukti
+  auto-compress di browser (maks 1000 px, JPEG 0.75, target ~200 KB);
+  server menolak > 250 KB.
+
+## 2026-12-09 — Go-live Neon + Render (commit 71acd2d)
+
+- Versi go-live: Node.js + Postgres (Neon Free `suggestion_ipp`) +
+  Render Free, custom domain **ss.ptipp.app** (Cloudflare CNAME DNS
+  only). `/healthz` = `{"ok":true,"store":"postgres"}`.
+- Sebelumnya: skema & workflow 8 tahap, reward partisipasi 5-15 ribu,
+  Diterima, Terbukti, Terbaik — sebagian besar sudah diganti oleh
+  perubahan di atas.

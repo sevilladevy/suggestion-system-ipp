@@ -22,8 +22,10 @@
 //   - Cutoff bulanan tanggal 25 pukul 17.00; rapat komite maks tanggal 7,
 //     pengumuman tanggal 10, implementasi maks 30 hari kerja.
 //   - Reward: partisipasi flat Rp5.000 bila saran layak (skor >= 2);
-//     saran yang ditolak (Reject) Rp0. Program juara bulanan/tahunan
-//     ditiadakan (dibatalkan 2026-12-10).
+//     saran yang ditolak (Reject) Rp0. Program juara Terbaik
+//     Bulanan/Tahunan dihidupkan lagi 2026-12-10 dengan nominal DINAMIS
+//     yang diatur Admin (Pengaturan Reward) — sempat dibatalkan
+//     2026-12-10, lalu dihidupkan lagi atas permintaan Riza.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -576,10 +578,11 @@ function generateSuggestionPdf(s, viewer) {
       y += 15; hline(y); y += 4;
     };
     rewardRow('Skor Kelengkapan', (s.completeness_score ?? 0) + ' / 6', 'Partisipasi: ' + fmtRpShort(r.participation_reward));
+    if (s.best_award) rewardRow('Terbaik', s.best_award.label, fmtRpShort(s.best_award.amount));
     rewardRow('Keputusan Komite', s.committee_decision || (s.status === 'Disetujui' || s.status === 'Selesai' ? 'Approve' : (s.status === 'Belum Diterima' ? 'Reject' : 'Belum diputuskan')), '');
     rewardRow('Implementasi', (s.implementation_status === 'sudah' ? 'Sudah' : 'Belum'), '');
     rewardRow('Reward', (s.reward_status === 'sudah' ? 'Sudah' : 'Belum'), '');
-    rewardRow('Total Reward', 'Partisipasi saja', fmtRpShort(r.total_reward));
+    rewardRow('Total Reward', s.best_award ? 'Partisipasi + Terbaik' : 'Partisipasi saja', fmtRpShort(r.total_reward));
     y += 2;
     // --- Tanda tangan: 1 baris 4 kolom ---
     section('Tanda Tangan');
@@ -642,12 +645,15 @@ function participationReward(score, status) {
 function computeRewards(s) {
   const participation = participationReward(Number(s.completeness_score) || 0, s.status);
   // Alur sederhana: tidak ada lagi reward Diterima (skor komite) atau
-  // Terbukti (efektivitas). Total reward = partisipasi saja.
+  // Terbukti (efektivitas). Total reward = partisipasi + juara Terbaik
+  // (bila saran ini pemenang; best_reward diisi enrichWithBestAwards).
+  const best = Number(s.best_reward) || 0;
   return {
     participation_reward: participation,
     accepted_reward: 0,
     proven_reward: 0,
-    total_reward: participation,
+    best_reward: best,
+    total_reward: participation + best,
   };
 }
 
@@ -665,6 +671,77 @@ function periodLabel(period) {
   const [y, m] = (period || '').split('-');
   const idx = Number(m) - 1;
   return idx >= 0 && idx < 12 ? `${MONTH_NAMES[idx]} ${y}` : period;
+}
+
+// ---------------------------------------------------------------------------
+// Pengaturan nominal reward Terbaik Bulanan/Tahunan — DINAMIS, diatur Admin.
+// Dibatalkan Riza 2026-12-10 (commit 8fc7d21), dihidupkan lagi 2026-12-10
+// dengan nominal yang bisa diubah Admin lewat panel Pengaturan Reward
+// (bukan lagi hardcode). Default = nilai yang dulu disetujui Riza.
+// Partisipasi flat Rp5.000 TIDAK dinamis dan tidak ada di sini.
+// ---------------------------------------------------------------------------
+const DEFAULT_REWARD_SETTINGS = {
+  monthly: { 1: 100000, 2: 75000, 3: 50000 },
+  yearly: { 1: 300000, 2: 200000, 3: 100000 },
+};
+const REWARD_SETTING_KEYS = ['monthly_1', 'monthly_2', 'monthly_3', 'yearly_1', 'yearly_2', 'yearly_3'];
+function rewardSettingsFromFlat(flat) {
+  const out = {
+    monthly: { 1: DEFAULT_REWARD_SETTINGS.monthly[1], 2: DEFAULT_REWARD_SETTINGS.monthly[2], 3: DEFAULT_REWARD_SETTINGS.monthly[3] },
+    yearly: { 1: DEFAULT_REWARD_SETTINGS.yearly[1], 2: DEFAULT_REWARD_SETTINGS.yearly[2], 3: DEFAULT_REWARD_SETTINGS.yearly[3] },
+  };
+  for (const k of REWARD_SETTING_KEYS) {
+    if (flat && flat[k] !== undefined && flat[k] !== null) out[k.split('_')[0]][Number(k.split('_')[1])] = Number(flat[k]);
+  }
+  return out;
+}
+function rewardSettingsToFlat(s) {
+  return {
+    monthly_1: s.monthly[1], monthly_2: s.monthly[2], monthly_3: s.monthly[3],
+    yearly_1: s.yearly[1], yearly_2: s.yearly[2], yearly_3: s.yearly[3],
+  };
+}
+function rewardSettingsToList(s) {
+  return {
+    monthly: [1, 2, 3].map((rank) => ({ rank, amount: Number(s.monthly[rank]) || 0 })),
+    yearly: [1, 2, 3].map((rank) => ({ rank, amount: Number(s.yearly[rank]) || 0 })),
+  };
+}
+// Validasi body pengaturan dari client (menerima bentuk nested
+// {monthly:{1,2,3}, yearly:{1,2,3}} atau flat {monthly_1, ...}).
+// Field yang tidak dikirim tetap memakai nilai `current` (bukan default),
+// supaya update parsial tidak mereset nominal lain.
+// Mengembalikan {settings} atau {error}.
+function normalizeRewardSettingsInput(b, current) {
+  const raw = {};
+  if (b && typeof b === 'object') {
+    for (const k of REWARD_SETTING_KEYS) if (b[k] !== undefined) raw[k] = b[k];
+    for (const [grp, key] of [['monthly', 'monthly'], ['yearly', 'yearly']]) {
+      if (b[grp] && typeof b[grp] === 'object') {
+        for (const rank of [1, 2, 3]) if (b[grp][rank] !== undefined) raw[`${key}_${rank}`] = b[grp][rank];
+      }
+    }
+  }
+  if (!Object.keys(raw).length) return { error: 'Tidak ada nominal yang dikirim' };
+  const base = current || DEFAULT_REWARD_SETTINGS;
+  const merged = {
+    monthly: { ...base.monthly },
+    yearly: { ...base.yearly },
+  };
+  for (const k of Object.keys(raw)) {
+    const n = Number(raw[k]);
+    if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0 || n > 100000000) {
+      return { error: `Nominal ${k} harus bilangan bulat >= 0 (maks. Rp100.000.000)` };
+    }
+    const [grp, rank] = k.split('_');
+    merged[grp][Number(rank)] = n;
+  }
+  return { settings: merged };
+}
+function bestAwardLabel(a) {
+  if (!a) return '';
+  const kind = a.type === 'monthly' ? 'Bulanan' : 'Tahunan';
+  return `Juara ${a.rank} ${kind} (${a.period})`;
 }
 
 const SCHEME = {
@@ -777,10 +854,11 @@ function loadJsonDb() {
       if (!db.nextUserId) db.nextUserId = db.users.length + 1;
       if (!Array.isArray(db.awards)) db.awards = [];
       if (!db.nextAwardId) db.nextAwardId = db.awards.length + 1;
+      if (!db.reward_settings || typeof db.reward_settings !== 'object') db.reward_settings = rewardSettingsToFlat(DEFAULT_REWARD_SETTINGS);
       return db;
     }
   } catch (_) { /* file belum ada / rusak -> baru */ }
-  const db = { suggestions: [], nextSuggestionId: 1, users: [], nextUserId: 1, awards: [], nextAwardId: 1 };
+  const db = { suggestions: [], nextSuggestionId: 1, users: [], nextUserId: 1, awards: [], nextAwardId: 1, reward_settings: rewardSettingsToFlat(DEFAULT_REWARD_SETTINGS) };
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
   return db;
 }
@@ -889,7 +967,7 @@ function createJsonStore() {
       save();
       return normalizeUser(u);
     },
-    // --- Penghargaan (tidak dipakai lagi — program juara ditiadakan) ---
+    // --- Penghargaan Terbaik (dipilih Admin; nominal dari Pengaturan Reward) ---
     listAwards: async (f) => {
       let rows = [...db.awards];
       if (f.type) rows = rows.filter((x) => x.type === f.type);
@@ -908,6 +986,13 @@ function createJsonStore() {
       if (db.awards.length === before) return false;
       save();
       return true;
+    },
+    // --- Pengaturan nominal reward Terbaik (diatur Admin) ---
+    getRewardSettings: async () => rewardSettingsFromFlat(db.reward_settings || {}),
+    setRewardSettings: async (settings) => {
+      db.reward_settings = rewardSettingsToFlat(settings);
+      save();
+      return rewardSettingsFromFlat(db.reward_settings);
     },
   };
 }
@@ -1020,6 +1105,20 @@ function createPgStore() {
           UNIQUE(type, period, rank)
         );
       `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS reward_settings (
+          key TEXT PRIMARY KEY,
+          value INT NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+      // Nominal default Terbaik (disetujui Riza): hanya diisi bila key
+      // belum ada, supaya nominal yang sudah diubah Admin tidak tertimpa
+      // saat server restart / redeploy.
+      const defaults = rewardSettingsToFlat(DEFAULT_REWARD_SETTINGS);
+      for (const [k, v] of Object.entries(defaults)) {
+        await pool.query(`INSERT INTO reward_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`, [k, v]);
+      }
       await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS owner_user_id INT`);
       await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS owner_nik TEXT NOT NULL DEFAULT ''`);
       await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 0`);
@@ -1180,6 +1279,34 @@ function createPgStore() {
     deleteAward: async (id) => {
       const { rowCount } = await pool.query('DELETE FROM awards WHERE id = $1', [Number(id)]);
       return rowCount > 0;
+    },
+    // --- Pengaturan nominal reward Terbaik (diatur Admin) ---
+    getRewardSettings: async () => {
+      const { rows } = await pool.query('SELECT key, value FROM reward_settings');
+      const flat = {};
+      rows.forEach((r) => { flat[r.key] = Number(r.value); });
+      return rewardSettingsFromFlat(flat);
+    },
+    setRewardSettings: async (settings) => {
+      const flat = rewardSettingsToFlat(settings);
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        for (const [k, v] of Object.entries(flat)) {
+          await client.query(
+            `INSERT INTO reward_settings (key, value, updated_at) VALUES ($1, $2, NOW())
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+            [k, v]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (e) {
+        await client.query('ROLLBACK');
+        throw e;
+      } finally {
+        client.release();
+      }
+      return settings;
     },
   };
 }
@@ -1346,6 +1473,35 @@ function validateFormInput(b, isRevision) {
   return {};
 }
 
+// Tambahkan info juara Terbaik ke saran (bila saran itu pemenang):
+// best_award {type, period, rank, amount, label}, best_reward (nominal
+// dari pengaturan saat ini — bukan hardcode), dan total_reward =
+// partisipasi + best_reward. Bila satu saran menang di lebih dari satu
+// kategori, yang dipakai adalah nominal terbesar.
+async function enrichWithBestAwards(rows) {
+  const list = Array.isArray(rows) ? rows : [rows];
+  if (!list.length) return Array.isArray(rows) ? [] : null;
+  const [awards, settings] = await Promise.all([store.listAwards({}), store.getRewardSettings()]);
+  const bySuggestion = {};
+  for (const a of awards) {
+    const amount = Number((settings[a.type] || {})[a.rank]) || 0;
+    const entry = { ...a, amount, label: bestAwardLabel(a) };
+    const cur = bySuggestion[a.suggestion_id];
+    if (!cur || entry.amount > cur.amount) bySuggestion[a.suggestion_id] = entry;
+  }
+  const out = list.map((s) => {
+    const best = bySuggestion[s.id] || null;
+    const bestReward = best ? best.amount : 0;
+    return {
+      ...s,
+      best_award: best ? { type: best.type, period: best.period, rank: best.rank, amount: best.amount, label: best.label } : null,
+      best_reward: bestReward,
+      total_reward: (Number(s.participation_reward) || 0) + bestReward,
+    };
+  });
+  return Array.isArray(rows) ? out : out[0];
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -1355,7 +1511,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, store: store.kind });
     }
     if (p === '/api/scheme' && req.method === 'GET') {
-      return sendJson(res, 200, SCHEME);
+      const settings = await store.getRewardSettings();
+      return sendJson(res, 200, { ...SCHEME, rewards: rewardSettingsToList(settings) });
     }
     if (p === '/api/suggestions' && req.method === 'GET') {
       const viewer = await getAuthUser(req);
@@ -1369,7 +1526,8 @@ const server = http.createServer(async (req, res) => {
         owner_user_id: mine ? viewer.id : '',
         owner_nik: mine ? (viewer.nik || viewer.username) : '',
       });
-      return sendJson(res, 200, rows.map((r) => viewSuggestion(r, viewer)));
+      const enriched = await enrichWithBestAwards(rows.map((r) => viewSuggestion(r, viewer)));
+      return sendJson(res, 200, enriched);
     }
     if (p === '/api/suggestions' && req.method === 'POST') {
       const viewer = await getAuthUser(req); // pengajuan anonim tetap boleh (QR pabrik)
@@ -1415,7 +1573,7 @@ const server = http.createServer(async (req, res) => {
       const viewer = await getAuthUser(req);
       const s = await store.getSuggestion(Number(oneMatch[1]));
       if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
-      return sendJson(res, 200, viewSuggestion(s, viewer));
+      return sendJson(res, 200, await enrichWithBestAwards(viewSuggestion(s, viewer)));
     }
     if (oneMatch && req.method === 'PUT') {
       // Revisi pengusul: WAJIB login dan harus pemilik saran (atau Admin).
@@ -1644,19 +1802,70 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, publicUser(u));
     }
 
-    // --- Program juara bulanan/tahunan DITIADAKAN (dibatalkan Riza
-    // 2026-12-10). Endpoint pemilihan juara dinonaktifkan: POST/DELETE
-    // mengembalikan 410, GET mengembalikan daftar kosong. Data awards
-    // yang sudah ada di tabel tidak dihapus paksa, tapi tidak dipakai lagi.
+    // --- Program juara Terbaik Bulanan/Tahunan — DIHIDUPKAN LAGI
+    // 2026-12-10 dengan nominal DINAMIS (diatur Admin di Pengaturan
+    // Reward, bukan hardcode). Sebelumnya dibatalkan (commit 8fc7d21).
+    // Admin memilih pemenang dari saran yang sudah Approve DAN
+    // Implementasi Sudah; nominal pemenang diambil dari pengaturan
+    // saat ini. GET publik (daftar pemenang), POST/DELETE hanya Admin.
     if (p === '/api/awards' && req.method === 'GET') {
-      return sendJson(res, 200, []);
+      const settings = await store.getRewardSettings();
+      const rows = await store.listAwards({
+        type: url.searchParams.get('type') || '',
+        period: url.searchParams.get('period') || '',
+      });
+      const out = [];
+      for (const a of rows) {
+        const s = await store.getSuggestion(a.suggestion_id);
+        out.push({
+          ...a,
+          amount: Number((settings[a.type] || {})[a.rank]) || 0,
+          label: bestAwardLabel(a),
+          suggestion_code: s ? s.code : '',
+          suggestion_title: s ? s.title : '',
+          suggestion_name: s ? s.name : '',
+        });
+      }
+      return sendJson(res, 200, out);
     }
     if (p === '/api/awards' && req.method === 'POST') {
-      return sendJson(res, 410, { error: 'Program juara bulanan/tahunan sudah ditiadakan.' });
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const b = await readBody(req);
+      const type = String(b.type || '').trim();
+      const period = String(b.period || '').trim();
+      const rank = Number(b.rank);
+      const suggestionId = Number(b.suggestion_id);
+      if (!['monthly', 'yearly'].includes(type)) return sendJson(res, 400, { error: 'type harus "monthly" (Bulanan) atau "yearly" (Tahunan)' });
+      if (type === 'monthly' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return sendJson(res, 400, { error: 'Periode bulanan harus format YYYY-MM (contoh: 2026-12)' });
+      if (type === 'yearly' && !/^\d{4}$/.test(period)) return sendJson(res, 400, { error: 'Periode tahunan harus format YYYY (contoh: 2026)' });
+      if (![1, 2, 3].includes(rank)) return sendJson(res, 400, { error: 'Juara harus 1, 2, atau 3' });
+      if (!Number.isInteger(suggestionId) || suggestionId <= 0) return sendJson(res, 400, { error: 'suggestion_id tidak valid' });
+      const s = await store.getSuggestion(suggestionId);
+      if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
+      // Pemenang harus sudah Approve DAN Implementasi Sudah.
+      if (!['Disetujui', 'Selesai'].includes(s.status) || s.implementation_status !== 'sudah') {
+        return sendJson(res, 400, { error: 'Pemenang harus saran yang sudah Approve dan Implementasi Sudah' });
+      }
+      const existing = await store.listAwards({ type, period });
+      if (existing.some((x) => x.rank === rank)) return sendJson(res, 409, { error: `Juara ${rank} ${type === 'monthly' ? 'Bulanan' : 'Tahunan'} periode ${period} sudah ada` });
+      if (existing.some((x) => x.suggestion_id === suggestionId)) return sendJson(res, 409, { error: 'Saran ini sudah menjadi pemenang pada periode dan jenis yang sama' });
+      try {
+        const a = await store.createAward({ type, period, rank, suggestion_id: suggestionId });
+        const settings = await store.getRewardSettings();
+        return sendJson(res, 201, { ...a, amount: Number((settings[type] || {})[rank]) || 0, label: bestAwardLabel(a), suggestion_code: s.code, suggestion_title: s.title, suggestion_name: s.name });
+      } catch (e) {
+        if (e.code === '23505') return sendJson(res, 409, { error: 'Juara untuk periode ini sudah ada' });
+        throw e;
+      }
     }
     const awardMatch = p.match(/^\/api\/awards\/(\d+)$/);
     if (awardMatch && req.method === 'DELETE') {
-      return sendJson(res, 410, { error: 'Program juara bulanan/tahunan sudah ditiadakan.' });
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const ok = await store.deleteAward(Number(awardMatch[1]));
+      if (!ok) return sendJson(res, 404, { error: 'Penghargaan tidak ditemukan' });
+      return sendJson(res, 200, { ok: true });
     }
 
     // --- Laporan ringkas (Admin) ---
@@ -1676,6 +1885,27 @@ const server = http.createServer(async (req, res) => {
         totalReward += Number(r.total_reward) || 0;
       });
       return sendJson(res, 200, { period, period_label: periodLabel(period), total: rows.length, by_status: byStatus, by_department: byDepartment, by_category: byCategory, total_reward: totalReward, selesai: byStatus['Selesai'] || 0, implemented, rewarded });
+    }
+
+    // --- Pengaturan nominal reward Terbaik (HANYA Admin) ---
+    // GET/PUT /api/admin/reward-settings. Nominal berlaku untuk periode
+    // berikutnya; pemenang yang sudah dipilih memakai nominal dari
+    // pengaturan saat ini (dinamis, bukan hardcode).
+    if (p === '/api/admin/reward-settings' && req.method === 'GET') {
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const settings = await store.getRewardSettings();
+      return sendJson(res, 200, { monthly: settings.monthly, yearly: settings.yearly, flat: rewardSettingsToFlat(settings) });
+    }
+    if (p === '/api/admin/reward-settings' && req.method === 'PUT') {
+      const viewer = await requireAuth(req, res, ['admin']);
+      if (!viewer) return;
+      const b = await readBody(req);
+      const current = await store.getRewardSettings();
+      const v = normalizeRewardSettingsInput(b, current);
+      if (v.error) return sendJson(res, 400, { error: v.error });
+      const saved = await store.setRewardSettings(v.settings);
+      return sendJson(res, 200, { monthly: saved.monthly, yearly: saved.yearly, flat: rewardSettingsToFlat(saved) });
     }
 
     // --- Reset DB + Import data lama (HANYA Admin) ---
@@ -1756,8 +1986,9 @@ const server = http.createServer(async (req, res) => {
     // --- PDF Formulir Saran (Submitted) ---
     const pdfMatch = p.match(/^\/api\/suggestions\/(\d+)\/pdf$/);
     if (pdfMatch && req.method === 'GET') {
-      const s = await store.getSuggestion(Number(pdfMatch[1]));
-      if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
+      const raw = await store.getSuggestion(Number(pdfMatch[1]));
+      if (!raw) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
+      const s = await enrichWithBestAwards(raw);
       let viewer = await getAuthUser(req);
       let allowed = false;
       if (viewer && (viewer.role === 'admin' || viewer.role === 'komite' || isOwnerOf(viewer, s))) allowed = true;

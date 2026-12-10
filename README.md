@@ -46,15 +46,11 @@ Implementasi dilakukan setelah Approve, maks. 30 hari kerja.
 | Tingkat | Nominal |
 |---|---|
 | Partisipasi | Rp5.000 flat (voucher/poin) bila saran layak, dari skor kelengkapan 0-6 (0-1 = Rp0, dikembalikan maks. 7 hari kerja; 2-6 = Rp5.000). Saran yang **ditolak (status Belum Diterima) tidak mendapat reward partisipasi (Rp0)**, berapapun skor kelengkapannya. Dinilai Admin di Verifikasi Lapis 1, dapat diaudit. Maks. 2 saran berbayar per orang per bulan. |
-| Total Reward | **= Partisipasi saja.** Reward Diterima (dulu Rp100.000/200.000 dari skor komite) dan Terbukti (dulu Rp250.000/750.000/5%/Rp500.000 safety) **tidak lagi dipakai** karena tidak ada lagi skor komite yang menentukannya — dihapus dari Skema, detail saran, dan PDF. |
+| Terbaik Bulanan | **Dinamis — diatur Admin** di menu Pengaturan Reward (default: Juara 1 Rp100.000, Juara 2 Rp75.000, Juara 3 Rp50.000). Pemenang dipilih Admin dari saran yang sudah Approve dan Implementasi Sudah. |
+| Terbaik Tahunan | **Dinamis — diatur Admin** di menu Pengaturan Reward (default: Juara 1 Rp300.000, Juara 2 Rp200.000, Juara 3 Rp100.000). Pemenang dipilih Admin dari saran yang sudah Approve dan Implementasi Sudah. |
+| Total Reward | **= Partisipasi + Terbaik (bila saran itu pemenang).** Reward Diterima (dulu Rp100.000/200.000 dari skor komite) dan Terbukti (dulu Rp250.000/750.000/5%/Rp500.000 safety) **tidak lagi dipakai** karena tidak ada lagi skor komite yang menentukannya — dihapus dari Skema, detail saran, dan PDF. |
 
-**Program juara bulanan/tahunan DITIADAKAN** (dibatalkan 2026-12-10):
-menu juara bulanan/tahunan dihapus dari dashboard, endpoint pemilihan juara
-dinonaktifkan (POST/DELETE `/api/awards` mengembalikan 410, GET
-mengembalikan daftar kosong), dan nominal juara bulanan (dulu 100/75/50
-ribu) serta tahunan (dulu 300/200/100 ribu) dihapus dari semua tampilan.
-Data awards yang sudah ada di tabel tidak dihapus paksa, tapi tidak lagi
-ditampilkan/dipakai di mana pun.
+**Program juara Terbaik Bulanan/Tahunan (dihidupkan lagi 2026-12-10 dengan nominal dinamis):** sempat dibatalkan 2026-12-10 (commit 8fc7d21), lalu dihidupkan lagi atas permintaan Riza dengan nominal yang **bisa diubah Admin** lewat menu **Pengaturan Reward** (bukan hardcode). Nominal default = nilai yang dulu disetujui (Bulanan 100/75/50 ribu, Tahunan 300/200/100 ribu). Perubahan nominal berlaku untuk periode berikutnya; pemenang yang sudah dipilih memakai nominal dari pengaturan saat ini. Menu **Terbaik** (pilih pemenang) dan **Pengaturan Reward** hanya ada di sidebar Admin. Endpoint pemilihan juara: `POST /api/awards` (Admin), `GET /api/awards` (publik, daftar pemenang + nominal), `DELETE /api/awards/:id` (Admin).
 
 **Status saran (nilai lama dipertahankan supaya data import tidak rusak):**
 Diajukan = menunggu keputusan Komite; Disetujui = Approve (implementasi
@@ -75,7 +71,7 @@ belum login dan 403 bila role tidak cukup.
 |---|---|---|
 | **User (Pengusul)** | Daftar sendiri (Nama, NIK, Departemen, password). Username = NIK. | Ajukan saran (boleh juga tanpa login lewat QR), lihat Skema & Reward, lacak saran miliknya (filter "Hanya saran saya"), revisi saran miliknya bila status Diajukan/Verifikasi/Revisi, unduh PDF Formulir saran miliknya, lihat Daftar Saran publik (NIK tetap tersensor). |
 | **Komite (Tim Penilai)** | Hanya dibuat oleh Admin di Kelola Pengguna — tidak bisa daftar sendiri. Wajib login. | Semua fitur User, plus: lihat semua saran, beri komentar, putuskan Approve/Reject, update Status Implementasi Sudah/Belum, update Status Reward Sudah/Belum, lihat rincian reward terhitung (read-only), export CSV. **Tidak boleh:** hapus saran, kelola pengguna, ubah skor komite/PIC/jadwal/penghematan terverifikasi/verifikasi efektivitas (field itu sudah tidak ada di panel dan server menolak bila dikirim lewat API). |
-| **Admin (HRD/GA + IT)** | Akun pertama dari env `SUGGESTION_ADMIN_USER` / `SUGGESTION_ADMIN_PASSWORD`; akun tambahan hanya dibuat Admin yang sudah login. | Semua fitur Komite, plus: verifikasi awal, Kelola Pengguna (buat/nonaktifkan akun, reset password), hapus saran, Import Data Lama (CSV), Laporan Ringkas per periode, export CSV. Admin juga tidak lagi mengisi skor komite/PIC/penghematan/efektivitas (panel sama sederhananya dengan Komite). |
+| **Admin (HRD/GA + IT)** | Akun pertama dari env `SUGGESTION_ADMIN_USER` / `SUGGESTION_ADMIN_PASSWORD`; akun tambahan hanya dibuat Admin yang sudah login. | Semua fitur Komite, plus: verifikasi awal, Kelola Pengguna (buat/nonaktifkan akun, reset password), hapus saran, Import Data Lama (CSV), Laporan Ringkas per periode, **Pengaturan Reward** (ubah nominal Terbaik Bulanan/Tahunan), **Terbaik** (pilih pemenang Juara 1-3), export CSV. Admin juga tidak lagi mengisi skor komite/PIC/penghematan/efektivitas (panel sama sederhananya dengan Komite). |
 
 **Cara login pertama kali (Admin):** sebelum deploy, set 3 env var di
 Render — `SESSION_SECRET` (secret acak panjang, misal hasil
@@ -122,7 +118,8 @@ Pengusul (Nama, NIK — tersensor kecuali untuk Admin, Departemen), Judul
 Ide Perbaikan, Keuntungan / Benefit, Foto/Bukti
 (thumbnail bila file gambar, tautan bila hanya tautan), Alur sederhana
 4 langkah dengan tahap saat ini ditandai, Skor Kelengkapan + Keputusan
-Komite + Status Implementasi/Reward + Rincian Reward (partisipasi saja),
+Komite + Status Implementasi/Reward + Rincian Reward (partisipasi, plus
+baris Terbaik bila saran ini pemenang),
 dan baris tanda tangan Pengusul / Atasan Langsung / Komite / Admin. PDF
 dibuat dengan `pdfkit` (murni JS, tanpa native build, tanpa layanan
 online). PDF selalu 1 halaman: field panjang di-truncate, alur dibuat
@@ -160,9 +157,11 @@ untuk melihat bukti di aplikasi.
 | `GET /api/auth/users` | Daftar pengguna | Admin |
 | `POST /api/auth/users` | Buat akun (komite/admin/user) | Admin |
 | `PATCH /api/auth/users/:id` | Nonaktifkan/aktifkan, ubah role, reset password | Admin |
-| `GET /api/awards` | Program juara ditiadakan — selalu mengembalikan `[]` | Publik |
-| `POST /api/awards` | Dinonaktifkan — mengembalikan 410 (program juara ditiadakan) | — |
-| `DELETE /api/awards/:id` | Dinonaktifkan — mengembalikan 410 (program juara ditiadakan) | — |
+| `GET /api/awards?type=&period=` | Daftar pemenang Terbaik + nominal (diambil dari Pengaturan Reward saat ini) | Publik |
+| `POST /api/awards` | Pilih pemenang: body `{ type: "monthly"\|"yearly", period: "2026-12" / "2026", rank: 1-3, suggestion_id }`. Saran harus sudah Approve dan Implementasi Sudah. Duplikat peringkat atau saran yang sama di periode yang sama → 409. | Admin |
+| `DELETE /api/awards/:id` | Hapus pemenang | Admin |
+| `GET /api/admin/reward-settings` | Nominal Terbaik saat ini: `{ monthly: {1,2,3}, yearly: {1,2,3} }` | Admin |
+| `PUT /api/admin/reward-settings` | Ubah nominal Terbaik (bilangan bulat >= 0). Menerima bentuk nested `{ monthly: {1,2,3}, yearly: {1,2,3} }` atau flat `{ monthly_1, ... }`; field yang tidak dikirim tetap memakai nilai lama. | Admin |
 | `GET /api/report?period=YYYY-MM` | Laporan ringkas per periode | Admin |
 | `POST /api/admin/import` | **Reset DB + Import data lama (CSV saja).** Body teks CSV mentah (`Content-Type: text/csv`) atau JSON `{ "csv": "...teks csv..." }`. Header CSV wajib: code,period,name,nik,department,category,title,current_condition,proposal,benefit,supervisor_comment,committee_reason,committee_decision,status,created_at,effectiveness,committee_total,completeness_score,implementation_status,reward_status. Header lama 18 kolom (tanpa 2 kolom terakhir) tetap diterima: implementation_status default 'belum' (kecuali status Selesai → 'sudah'), reward_status default 'belum'. Validasi semua baris dulu; bila ada yang tidak valid, data lama TIDAK dihapus. Bila valid: hapus semua suggestions & awards (users/akun dipertahankan), lalu insert baris dengan code/period/created_at/status/score dari file. Kembalikan `{ imported, by_status, total_participation_reward }`. | Admin |
 
@@ -262,9 +261,10 @@ Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
   sebagai stepper horizontal (Submit → Keputusan Komite → Implementasi
   → Reward), 7 Tema Improvement sebagai kartu dengan contoh, Peran
   Komite sebagai kartu, tabel Reward Partisipasi flat Rp5.000 (skor
-  2-6, Ditolak Rp0) dengan baris Rp5.000 disorot, tabel Reward, dan
-  Cutoff Periode Bulanan. Tidak ada lagi Terbaik Bulanan/Tahunan, skor
-  komite 100, atau reward Diterima/Terbukti.
+  2-6, Ditolak Rp0) dengan baris Rp5.000 disorot, tabel Reward Terbaik
+  Bulanan/Tahunan dengan nominal **dinamis dari Pengaturan Reward**
+  (diambil live dari `/api/scheme`), dan Cutoff Periode Bulanan. Tidak
+  ada lagi skor komite 100, atau reward Diterima/Terbukti.
 - `/admin` — **Dashboard Admin/Komite eksklusif** (wajib login role
   Komite/Admin; tanpa login hanya tampil gate login berupa kartu
   terpusat dengan logo IPP, deskripsi, dan tombol Masuk; pengusul biasa
@@ -280,8 +280,9 @@ Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
   berbeda dari main page: sidebar navy gelap di kiri (logo IPP, badge
   role `ADMINISTRATOR` emas atau `KOMITE`, nama + username yang login,
   deskripsi peran di bawah nama — Admin: akses penuh, Komite:
-  penilaian — menu Dashboard / Antrian Penilaian / Semua Saran / Kelola
-  Pengguna / Laporan, tombol Lihat Main Page dan Keluar), badge role
+  penilaian — menu Dashboard / Antrian Penilaian / Semua Saran /
+  **Terbaik** (Admin) / Kelola Pengguna / Laporan / Import Data Lama /
+  **Pengaturan Reward** (Admin), tombol Lihat Main Page dan Keluar), badge role
   yang sama juga tampil di header dashboard dan di panel penilaian.
   Konten utama berlatar abu-abu muda, **full width** (mengisi sisa lebar
   layar di samping sidebar). Isinya: header

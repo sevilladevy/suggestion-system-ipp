@@ -278,9 +278,11 @@
           <button type="button" data-dash-view="dashboard" class="active" title="Dashboard"><span class="dash-ico">◉</span><span class="dash-label">Dashboard</span></button>
           <button type="button" data-dash-view="queue" title="Antrian Penilaian"><span class="dash-ico">⏳</span><span class="dash-label">Antrian Penilaian</span></button>
           <button type="button" data-dash-view="all" title="Semua Saran"><span class="dash-ico">▦</span><span class="dash-label">Semua Saran</span></button>
+          <button type="button" data-dash-view="awards" data-admin-only title="Terbaik Bulanan &amp; Tahunan"><span class="dash-ico">★</span><span class="dash-label">Terbaik</span></button>
           <button type="button" data-dash-view="users" data-admin-only title="Kelola Pengguna"><span class="dash-ico">◍</span><span class="dash-label">Kelola Pengguna</span></button>
           <button type="button" data-dash-view="report" data-admin-only title="Laporan"><span class="dash-ico">▭</span><span class="dash-label">Laporan</span></button>
           <button type="button" data-dash-view="import" data-admin-only title="Import Data Lama"><span class="dash-ico">⭳</span><span class="dash-label">Import Data Lama</span></button>
+          <button type="button" data-dash-view="reward-settings" data-admin-only title="Pengaturan Reward"><span class="dash-ico">⚙</span><span class="dash-label">Pengaturan Reward</span></button>
         </nav>
         <div class="dash-side-foot">
           <button type="button" class="secondary" id="dash-main-page" title="Lihat Main Page"><span class="dash-ico">⌂</span><span class="dash-label">Lihat Main Page</span></button>
@@ -419,6 +421,57 @@
       <p class="error" id="import-error"></p>
       <button type="button" class="primary" id="import-run" disabled>Reset &amp; Import</button>
       <div id="import-result" style="margin-top:12px"></div>
+    </div>
+        </div>
+
+        <div class="dash-view hidden" id="dash-view-awards">
+    <div class="page-head" data-admin-only><div><h2>Terbaik Bulanan &amp; Tahunan</h2><p class="muted">Hanya Admin. Pilih pemenang dari saran yang sudah Approve dan Implementasi Sudah — nominal diambil dari Pengaturan Reward saat ini.</p></div><span class="role-badge gold">ADMINISTRATOR</span></div>
+    <div class="card hidden" id="awards-card" data-admin-only>
+      <h2>Pilih Pemenang</h2>
+      <p class="muted">Pemenang harus saran berstatus Disetujui/Selesai dengan Implementasi Sudah. Satu saran hanya bisa menang sekali per jenis + periode; satu peringkat hanya untuk satu pemenang.</p>
+      <div class="row">
+        <label style="flex:1">Jenis<select id="award-type"><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
+        <label style="flex:1">Periode<input id="award-period" maxlength="7" placeholder="Bulanan: 2026-12, Tahunan: 2026"></label>
+        <label style="flex:1">Juara<select id="award-rank"><option value="1">Juara 1</option><option value="2">Juara 2</option><option value="3">Juara 3</option></select></label>
+      </div>
+      <label>Saran pemenang<select id="award-suggestion"><option value="">— Pilih saran —</option></select></label>
+      <p class="muted" id="award-amount-note">Nominal pemenang mengikuti Pengaturan Reward saat ini.</p>
+      <p class="error" id="award-error"></p>
+      <p class="ok-text" id="award-ok"></p>
+      <button type="button" class="primary" id="award-save">Simpan Pemenang</button>
+      <h3 style="margin-top:16px">Daftar Pemenang</h3>
+      <div class="row">
+        <label style="flex:1">Filter jenis<select id="award-filter-type"><option value="">Semua</option><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
+        <label style="flex:1">Filter periode<input id="award-filter-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
+        <button class="secondary" id="award-refresh" type="button">Muat Ulang</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Jenis</th><th>Periode</th><th>Juara</th><th>Saran</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody id="awards-list"></tbody></table></div>
+    </div>
+        </div>
+
+        <div class="dash-view hidden" id="dash-view-reward-settings">
+    <div class="page-head" data-admin-only><div><h2>Pengaturan Reward</h2><p class="muted">Hanya Admin. Ubah nominal reward Terbaik Bulanan &amp; Tahunan — berlaku untuk periode berikutnya.</p></div><span class="role-badge gold">ADMINISTRATOR</span></div>
+    <div class="card hidden" id="reward-settings-card" data-admin-only>
+      <h2>Nominal Reward Terbaik</h2>
+      <p class="muted">Nominal ini dipakai untuk pemenang Terbaik Bulanan/Tahunan (lihat menu Terbaik) dan ditampilkan di Skema &amp; Reward. Perubahan berlaku untuk periode berikutnya; pemenang yang sudah dipilih memakai nominal dari pengaturan saat ini. Partisipasi flat Rp5.000 tidak diubah di sini.</p>
+      <h3>Terbaik Bulanan</h3>
+      <div class="row">
+        <label style="flex:1">Juara 1 (Rp)<input id="rs-monthly-1" type="number" min="0" step="1000" inputmode="numeric"></label>
+        <label style="flex:1">Juara 2 (Rp)<input id="rs-monthly-2" type="number" min="0" step="1000" inputmode="numeric"></label>
+        <label style="flex:1">Juara 3 (Rp)<input id="rs-monthly-3" type="number" min="0" step="1000" inputmode="numeric"></label>
+      </div>
+      <h3>Terbaik Tahunan</h3>
+      <div class="row">
+        <label style="flex:1">Juara 1 (Rp)<input id="rs-yearly-1" type="number" min="0" step="1000" inputmode="numeric"></label>
+        <label style="flex:1">Juara 2 (Rp)<input id="rs-yearly-2" type="number" min="0" step="1000" inputmode="numeric"></label>
+        <label style="flex:1">Juara 3 (Rp)<input id="rs-yearly-3" type="number" min="0" step="1000" inputmode="numeric"></label>
+      </div>
+      <p class="error" id="reward-settings-error"></p>
+      <p class="ok-text" id="reward-settings-ok"></p>
+      <div class="row">
+        <button type="button" class="primary" id="reward-settings-save">Simpan Pengaturan Reward</button>
+        <button type="button" class="secondary" id="reward-settings-reset">Kembalikan ke Default</button>
+      </div>
     </div>
         </div>
       </div>

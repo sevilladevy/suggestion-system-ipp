@@ -150,9 +150,12 @@ function participationReward(score, status) {
 }
 function computeRewards(s) {
   // Alur sederhana: tidak ada lagi reward Diterima (skor komite) atau
-  // Terbukti (efektivitas). Total reward = partisipasi saja.
+  // Terbukti (efektivitas). Total reward = partisipasi + juara Terbaik
+  // (bila saran ini pemenang; best_reward diisi server dari pengaturan
+  // saat ini — bukan hardcode).
   const p = participationReward(Number(s.completeness_score) || 0, s.status);
-  return { participation: p, accepted: 0, proven: 0, total: p };
+  const best = Number(s.best_reward) || 0;
+  return { participation: p, accepted: 0, proven: 0, best, total: p + best };
 }
 function implLabel(v) { return v === 'sudah' ? 'Sudah' : 'Belum'; }
 function statusBadge(status) {
@@ -320,11 +323,15 @@ function renderScheme() {
     `<tr><td>${escapeHtml(r.score)}</td><td>${fmtRp(r.reward)}</td><td>${escapeHtml(r.note)}</td></tr>`).join('') +
     scheme.completeness_items.map((it, i) => `<tr><td colspan="3">${i + 1}. ${escapeHtml(it)} — 1 poin</td></tr>`).join('');
   $('#scheme-participation-note').textContent = scheme.participation_note;
-  // Total reward = partisipasi saja. Tidak ada lagi reward Diterima
-  // (skor komite), Terbukti (efektivitas), atau program juara.
-  $('#scheme-rewards').innerHTML = `
-    <tr><td>Total Reward</td><td>${fmtRp(5000)} bila saran layak (skor 2-6)</td><td>Saran yang ditolak (Reject) tidak mendapat reward (Rp0).</td></tr>
-    <tr><td>Status Reward</td><td>Dicatat Sudah / Belum oleh Komite</td><td>Reward partisipasi sudah diberikan atau belum.</td></tr>`;
+  // Reward Terbaik Bulanan/Tahunan — nominal DINAMIS dari /api/scheme
+  // (diatur Admin di Pengaturan Reward). Partisipasi tetap flat Rp5.000.
+  const rw = scheme.rewards || {};
+  const rows = [];
+  (rw.monthly || []).forEach((r) => rows.push(`<tr><td>Terbaik Bulanan — Juara ${r.rank}</td><td>${fmtRp(r.amount)}</td><td>Saran Approve + Implementasi Sudah, dipilih Admin per periode bulanan.</td></tr>`));
+  (rw.yearly || []).forEach((r) => rows.push(`<tr><td>Terbaik Tahunan — Juara ${r.rank}</td><td>${fmtRp(r.amount)}</td><td>Saran Approve + Implementasi Sudah, dipilih Admin per periode tahunan.</td></tr>`));
+  rows.push(`<tr><td>Total Reward</td><td>Partisipasi + Terbaik (bila menang)</td><td>Saran yang ditolak (Reject) tidak mendapat reward (Rp0).</td></tr>`);
+  rows.push(`<tr><td>Status Reward</td><td>Dicatat Sudah / Belum oleh Komite</td><td>Reward partisipasi sudah diberikan atau belum.</td></tr>`);
+  $('#scheme-rewards').innerHTML = rows.join('');
   const c = scheme.cutoff;
   $('#scheme-cutoff').innerHTML = `
     <tr><td><b>Cutoff pengajuan</b></td><td>${escapeHtml(c.pengajuan)}</td></tr>
@@ -615,7 +622,7 @@ function applyRoleVisibility() {
     if (title) title.textContent = admin ? 'Dashboard Administrator' : 'Dashboard Komite';
     const roleDesc = $('#dash-role-desc');
     if (roleDesc) roleDesc.textContent = admin
-      ? 'Akses penuh: verifikasi, pengguna, import, laporan.'
+      ? 'Akses penuh: verifikasi, pengguna, import, laporan, pengaturan reward, terbaik.'
       : 'Penilaian: komentar, Approve / Reject, implementasi & reward.';
     const headBadge = $('#dash-header-badge');
     if (headBadge) {
@@ -737,6 +744,7 @@ async function trackByCode() {
     <tr><td>Keputusan Komite</td><td>${escapeHtml(s.committee_decision || (s.status === 'Disetujui' || s.status === 'Selesai' ? 'Approve' : (s.status === 'Belum Diterima' ? 'Reject' : 'Belum diputuskan')))}</td><td></td></tr>
     <tr><td>Implementasi</td><td>${implLabel(s.implementation_status)}</td><td></td></tr>
     <tr><td>Reward</td><td>${implLabel(s.reward_status)}</td><td></td></tr>
+    ${s.best_award ? `<tr><td>Terbaik</td><td>${escapeHtml(s.best_award.label)}</td><td>${fmtRp(s.best_award.amount)}</td></tr>` : ''}
     <tr><td><b>Total Reward</b></td><td></td><td><b>${fmtRp(r.total)}</b></td></tr>`;
     const canRevise = ['Diajukan', 'Verifikasi', 'Revisi'].includes(s.status) && (isAdmin() || s.is_owner);
     $('#track-revise').classList.toggle('hidden', !canRevise);
@@ -865,6 +873,7 @@ function openDetail(id) {
     <tr><td>Keputusan Komite</td><td>${escapeHtml(s.committee_decision || (s.status === 'Disetujui' || s.status === 'Selesai' ? 'Approve' : (s.status === 'Belum Diterima' ? 'Reject' : 'Belum diputuskan')))}</td><td></td></tr>
     <tr><td>Implementasi</td><td>${implLabel(s.implementation_status)}</td><td></td></tr>
     <tr><td>Reward</td><td>${implLabel(s.reward_status)}</td><td></td></tr>
+    ${s.best_award ? `<tr><td>Terbaik</td><td>${escapeHtml(s.best_award.label)}</td><td>${fmtRp(s.best_award.amount)}</td></tr>` : ''}
     <tr><td><b>Total Reward</b></td><td></td><td><b>${fmtRp(r.total)}</b></td></tr>`;
   $('#detail-card').scrollIntoView({ behavior: 'smooth' });
 }
@@ -1106,7 +1115,7 @@ function renderDashStats() {
     { key: 'reject', label: 'Reject', value: rows.filter((s) => s.status === 'Belum Diterima').length, sub: 'Belum Diterima' },
     { key: 'implemented', label: 'Implementasi Sudah', value: rows.filter((s) => s.implementation_status === 'sudah').length, sub: 'sudah diimplementasikan' },
     { key: 'rewarded', label: 'Reward Sudah', value: rows.filter((s) => s.reward_status === 'sudah').length, sub: 'reward sudah diberikan' },
-    { key: 'reward', label: 'Total Reward Terhitung', value: fmtRp(rows.reduce((a, s) => a + (Number(s.total_reward) || 0), 0)), sub: 'partisipasi saja' },
+    { key: 'reward', label: 'Total Reward Terhitung', value: fmtRp(rows.reduce((a, s) => a + (Number(s.total_reward) || 0), 0)), sub: 'partisipasi + Terbaik' },
   ];
   const el = $('#dash-stats');
   if (!el) return;
@@ -1416,9 +1425,153 @@ async function runImport() {
     if (resEl) resEl.innerHTML = '';
   }
 }
+// --- Pengaturan Reward & Terbaik Bulanan/Tahunan (hanya Admin) ---
+// Nominal Terbaik dinamis: Admin mengubahnya di Pengaturan Reward,
+// tersimpan di server (Postgres/JSON), dipakai /api/scheme, daftar
+// pemenang, dan detail saran pemenang. Partisipasi flat Rp5.000 tidak
+// diubah di sini.
+const DEFAULT_REWARD_SETTINGS = { monthly: { 1: 100000, 2: 75000, 3: 50000 }, yearly: { 1: 300000, 2: 200000, 3: 100000 } };
+async function loadRewardSettings() {
+  if (!isAdmin()) return;
+  const errEl = $('#reward-settings-error');
+  const okEl = $('#reward-settings-ok');
+  if (errEl) errEl.textContent = '';
+  if (okEl) okEl.textContent = '';
+  try {
+    const s = await api('/api/admin/reward-settings');
+    const set = (id, v) => { const el = $(id); if (el) el.value = v; };
+    set('#rs-monthly-1', s.monthly[1]); set('#rs-monthly-2', s.monthly[2]); set('#rs-monthly-3', s.monthly[3]);
+    set('#rs-yearly-1', s.yearly[1]); set('#rs-yearly-2', s.yearly[2]); set('#rs-yearly-3', s.yearly[3]);
+  } catch (e) { if (errEl) errEl.textContent = e.message || 'Gagal memuat Pengaturan Reward'; }
+}
+async function saveRewardSettings(values) {
+  const errEl = $('#reward-settings-error');
+  const okEl = $('#reward-settings-ok');
+  if (errEl) errEl.textContent = '';
+  if (okEl) okEl.textContent = '';
+  try {
+    const body = values || {
+      monthly: { 1: Number($('#rs-monthly-1').value), 2: Number($('#rs-monthly-2').value), 3: Number($('#rs-monthly-3').value) },
+      yearly: { 1: Number($('#rs-yearly-1').value), 2: Number($('#rs-yearly-2').value), 3: Number($('#rs-yearly-3').value) },
+    };
+    const s = await api('/api/admin/reward-settings', { method: 'PUT', body: JSON.stringify(body) });
+    scheme = await api('/api/scheme'); // Skema ikut memakai nominal baru
+    renderScheme();
+    if (okEl) okEl.textContent = 'Pengaturan Reward tersimpan. Berlaku untuk periode berikutnya.';
+    return s;
+  } catch (e) { if (errEl) errEl.textContent = e.message || 'Gagal menyimpan Pengaturan Reward'; return null; }
+}
+const _rsSave = $('#reward-settings-save');
+if (_rsSave) _rsSave.addEventListener('click', () => saveRewardSettings());
+const _rsReset = $('#reward-settings-reset');
+if (_rsReset) _rsReset.addEventListener('click', async () => {
+  if (!confirm('Kembalikan nominal Terbaik ke default (Bulanan 100/75/50 ribu, Tahunan 300/200/100 ribu)?')) return;
+  await saveRewardSettings(DEFAULT_REWARD_SETTINGS);
+  await loadRewardSettings();
+});
+function awardAmountFor(type, rank) {
+  const list = (scheme?.rewards || {})[type] || [];
+  const row = list.find((x) => Number(x.rank) === Number(rank));
+  return row ? Number(row.amount) || 0 : 0;
+}
+function syncAwardAmountNote() {
+  const note = $('#award-amount-note');
+  if (!note) return;
+  const type = $('#award-type') ? $('#award-type').value : 'monthly';
+  const rank = $('#award-rank') ? $('#award-rank').value : '1';
+  note.textContent = `Nominal pemenang mengikuti Pengaturan Reward saat ini: ${fmtRp(awardAmountFor(type, rank))} untuk Juara ${rank} ${type === 'monthly' ? 'Bulanan' : 'Tahunan'}.`;
+}
+async function loadAwardCandidates() {
+  const sel = $('#award-suggestion');
+  if (!sel) return;
+  try {
+    const [a, b] = await Promise.all([
+      api('/api/suggestions?status=' + encodeURIComponent('Disetujui')),
+      api('/api/suggestions?status=' + encodeURIComponent('Selesai')),
+    ]);
+    const rows = [...a, ...b]
+      .filter((s) => s.implementation_status === 'sudah')
+      .sort((x, y) => String(y.code).localeCompare(String(x.code)));
+    sel.innerHTML = '<option value="">— Pilih saran —</option>' + rows.map((s) =>
+      `<option value="${s.id}">${escapeHtml(s.code)} — ${escapeHtml(s.title)} (${escapeHtml(s.name)})</option>`).join('');
+    if (!rows.length) sel.innerHTML = '<option value="">— Belum ada saran Approve + Implementasi Sudah —</option>';
+  } catch (e) {
+    sel.innerHTML = '<option value="">— Gagal memuat saran —</option>';
+  }
+}
+async function loadAwards() {
+  if (!isAdmin()) return;
+  const errEl = $('#award-error');
+  if (errEl) errEl.textContent = '';
+  const listEl = $('#awards-list');
+  if (listEl) listEl.innerHTML = '<tr><td colspan="6" class="muted">Memuat…</td></tr>';
+  syncAwardAmountNote();
+  await loadAwardCandidates();
+  try {
+    const type = $('#award-filter-type') ? $('#award-filter-type').value : '';
+    const period = $('#award-filter-period') ? $('#award-filter-period').value.trim() : '';
+    const q = new URLSearchParams();
+    if (type) q.set('type', type);
+    if (period) q.set('period', period);
+    const rows = await api('/api/awards' + (String(q) ? '?' + String(q) : ''));
+    if (!rows.length) {
+      if (listEl) listEl.innerHTML = '<tr><td colspan="6" class="muted">Belum ada pemenang. Pilih pemenang di atas.</td></tr>';
+      return;
+    }
+    if (listEl) listEl.innerHTML = rows.map((a) => `<tr>
+      <td>${a.type === 'monthly' ? 'Bulanan' : 'Tahunan'}</td>
+      <td>${escapeHtml(a.period)}</td>
+      <td>Juara ${a.rank}</td>
+      <td>${escapeHtml(a.suggestion_code)} — ${escapeHtml(a.suggestion_title)}<br><span class="muted">${escapeHtml(a.suggestion_name || '')}</span></td>
+      <td>${fmtRp(a.amount)}</td>
+      <td><button type="button" class="secondary small" data-award-del="${a.id}">Hapus</button></td>
+    </tr>`).join('');
+    $$('#awards-list [data-award-del]').forEach((btn) => btn.addEventListener('click', async () => {
+      if (!confirm('Hapus pemenang ini?')) return;
+      try {
+        await api('/api/awards/' + btn.dataset.awardDel, { method: 'DELETE' });
+        await loadAwards();
+        await loadDashboard();
+      } catch (e) { if (errEl) errEl.textContent = e.message || 'Gagal menghapus pemenang'; }
+    }));
+  } catch (e) {
+    if (listEl) listEl.innerHTML = '';
+    if (errEl) errEl.textContent = e.message || 'Gagal memuat daftar pemenang';
+  }
+}
+const _awardSave = $('#award-save');
+if (_awardSave) _awardSave.addEventListener('click', async () => {
+  const errEl = $('#award-error');
+  const okEl = $('#award-ok');
+  if (errEl) errEl.textContent = '';
+  if (okEl) okEl.textContent = '';
+  const type = $('#award-type').value;
+  let period = $('#award-period').value.trim();
+  if (!period) period = type === 'monthly' ? dashPeriodFor(new Date()) : String(new Date().getFullYear());
+  const rank = Number($('#award-rank').value);
+  const suggestionId = Number($('#award-suggestion').value);
+  if (!suggestionId) { if (errEl) errEl.textContent = 'Pilih saran pemenang dulu.'; return; }
+  try {
+    const a = await api('/api/awards', { method: 'POST', body: JSON.stringify({ type, period, rank, suggestion_id: suggestionId }) });
+    if (okEl) okEl.textContent = `Pemenang tersimpan: ${a.label} — ${a.suggestion_code} (${fmtRp(a.amount)}).`;
+    await loadAwards();
+    await loadDashboard();
+  } catch (e) { if (errEl) errEl.textContent = e.message || 'Gagal menyimpan pemenang'; }
+});
+const _awardType = $('#award-type');
+if (_awardType) _awardType.addEventListener('change', () => {
+  const p = $('#award-period');
+  if (p && !p.value) p.placeholder = _awardType.value === 'monthly' ? 'Bulanan: 2026-12' : 'Tahunan: 2026';
+  syncAwardAmountNote();
+});
+const _awardRank = $('#award-rank');
+if (_awardRank) _awardRank.addEventListener('change', syncAwardAmountNote);
+const _awardRefresh = $('#award-refresh');
+if (_awardRefresh) _awardRefresh.addEventListener('click', loadAwards);
+
 function switchDashView(view) {
   closeDashDrawer();
-  const map = { dashboard: 'dash-view-dashboard', queue: 'dash-view-dashboard', all: 'dash-view-all', users: 'dash-view-users', report: 'dash-view-report', import: 'dash-view-import' };
+  const map = { dashboard: 'dash-view-dashboard', queue: 'dash-view-dashboard', all: 'dash-view-all', awards: 'dash-view-awards', users: 'dash-view-users', report: 'dash-view-report', import: 'dash-view-import', 'reward-settings': 'dash-view-reward-settings' };
   dashView = map[view] ? view : 'dashboard';
   $$('.dash-view').forEach((v) => v.classList.add('hidden'));
   const target = document.getElementById(map[dashView]);
@@ -1426,11 +1579,13 @@ function switchDashView(view) {
   $$('.dash-menu button').forEach((b) => b.classList.toggle('active', b.dataset.dashView === view));
   if (dashView === 'all') renderDashTable();
   if (dashView === 'users') loadUsers();
+  if (dashView === 'awards') loadAwards();
+  if (dashView === 'reward-settings') loadRewardSettings();
   if (dashView === 'queue') {
     const q = $('#dash-queues');
     if (q) q.scrollIntoView({ behavior: 'smooth' });
   }
-  const titles = { dashboard: 'Dashboard', queue: 'Antrian Penilaian', all: 'Semua Saran', users: 'Kelola Pengguna', report: 'Laporan', import: 'Import Data Lama' };
+  const titles = { dashboard: 'Dashboard', queue: 'Antrian Penilaian', all: 'Semua Saran', awards: 'Terbaik Bulanan & Tahunan', users: 'Kelola Pengguna', report: 'Laporan', import: 'Import Data Lama', 'reward-settings': 'Pengaturan Reward' };
   const t = $('#dash-title');
   if (t && currentUser) t.textContent = (isAdmin() ? 'Dashboard Administrator' : 'Dashboard Komite') + ' — ' + (titles[view] || 'Dashboard');
 }
