@@ -2,6 +2,29 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Verifikasi UI/UX Playwright: bug rute `/login` + target sentuh (`rebuild5`)
+
+- Uji browser otomatis (Playwright 1.65.2, Chromium, desktop 1440px +
+  mobile 390px) menemukan bug nyata: `showTab('login'|'register')`
+  mencari `#tab-login`/`#tab-register` yang tidak ada (section-nya
+  `#tab-auth`) sehingga navigasi langsung ke `/login` menampilkan
+  halaman kosong. Diperbaiki dengan pemetaan section eksplisit di
+  `showTab`.
+- Target sentuh di bawah 40px dinaikkan ke ≥40px: tombol kecil
+  header (36→40), chip notifikasi (38→40), tombol collapse sidebar
+  (32→40).
+- Perbaikan mobile dari screenshot audit: judul brand satu baris
+  (subjudul disembunyikan di ≤640px) dan kolom Tema/Tanggal pada
+  tabel Log Pengajuan disembunyikan di layar kecil agar konten inti
+  terbaca tanpa menghimpit.
+- Hasil akhir: **24 cek PASS, 0 FAIL** — overflow horizontal 0px di
+  desktop & mobile, tidak ada kontrol tertutup overlay, form→submit
+  UI terbit kode, modal lacak dari header (timeline 4 langkah) +
+  Esc menutup, monitor & skema terisi, login Komite → dashboard →
+  modal review → simpan berhasil; satu-satunya bunyi console adalah
+  probe `GET /api/auth/me` 401 sebelum login (memang diharapkan).
+  Screenshot audit disimpan di luar repo (folder temp sesi uji).
+
 ## 2026-12-10 — Tabel Log Pengajuan di halaman utama (`rebuild2`)
 
 - Ruang kosong bawah halaman pengusul kini terisi kartu **Log

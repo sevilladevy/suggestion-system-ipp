@@ -148,7 +148,8 @@ const TAB_PATHS = { submit: '/', list: '/monitor', scheme: '/skema', admin: '/ad
 const PATH_TABS = { '/': 'submit', '/monitor': 'list', '/skema': 'scheme', '/admin': 'admin', '/login': 'login', '/register': 'register' };
 function showTab(name, push) {
   const tabName = name === 'auth' ? 'login' : name;
-  $$('.tab').forEach((el) => el.classList.toggle('active', el.id === 'tab-' + tabName));
+  const sectionId = (tabName === 'login' || tabName === 'register') ? 'tab-auth' : 'tab-' + tabName;
+  $$('.tab').forEach((el) => el.classList.toggle('active', el.id === sectionId));
   // Nav staf hanya di halaman staf — tidak di main page, login, register (AGENTS.md).
   const nav = $('#mainnav');
   const showNav = ['list', 'scheme', 'admin'].includes(tabName);

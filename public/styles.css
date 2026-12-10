@@ -46,7 +46,7 @@ main{padding:12px 16px 28px;width:100%}
 .cutoff-chip{flex:none;display:inline-flex;align-items:center;background:var(--amber-soft);color:#7a5b00;border:1px solid #e5c33c;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;white-space:nowrap}
 .global-search{display:flex;gap:6px;align-items:center}
 .global-search input{width:215px;min-height:38px;border-radius:999px;padding:7px 14px}
-.notif-chip{display:inline-flex;align-items:center;white-space:nowrap;cursor:pointer;background:var(--danger);color:#fff;border:0;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;min-height:38px}
+.notif-chip{display:inline-flex;align-items:center;white-space:nowrap;cursor:pointer;background:var(--danger);color:#fff;border:0;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;min-height:40px}
 .role-badge{display:inline-flex;align-items:center;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:750;letter-spacing:.4px;text-transform:uppercase;background:var(--surface);color:var(--muted);border:1px solid var(--border);white-space:nowrap}
 .role-badge.teal{background:#e6f4f3;color:var(--teal-dark);border-color:#9fd5d2}
 .role-badge.gold{background:var(--amber-soft);color:#7a5b00;border-color:#e5c33c}
@@ -63,7 +63,7 @@ main{padding:12px 16px 28px;width:100%}
 /* ---------- Kontrol ---------- */
 button{min-height:44px;border:0;border-radius:var(--radius-s);padding:9px 16px;cursor:pointer;font:inherit;font-weight:700;transition:background var(--ease),transform var(--ease),box-shadow var(--ease)}
 button:disabled{opacity:.5;cursor:not-allowed}
-button.small,.btn-mini{min-height:36px;padding:6px 12px;font-size:13px}
+button.small,.btn-mini{min-height:40px;padding:7px 12px;font-size:13px}
 .primary{background:var(--teal);color:#fff;box-shadow:0 2px 8px rgba(14,124,123,.28)}
 .primary:hover:not(:disabled){background:var(--teal-dark);transform:translateY(-1px)}
 .secondary{background:#fff;color:var(--ink);border:1.5px solid var(--border);box-shadow:none}
@@ -204,7 +204,7 @@ body.dash-mode .banner,body.dash-mode main{padding-top:10px}
 .dash-brand-text b{display:block;color:#fff;font-size:14px;line-height:1.25}
 .dash-brand-text span{font-size:11px;color:#93a9c2}
 .dash-collapse-row{display:flex;justify-content:flex-end}
-#dash-collapse{background:rgba(255,255,255,.12);color:#fff;border-radius:8px;min-height:32px;padding:4px 10px}
+#dash-collapse{background:rgba(255,255,255,.12);color:#fff;border-radius:8px;min-height:40px;padding:6px 12px}
 .dash-user{border-top:1px solid rgba(255,255,255,.16);border-bottom:1px solid rgba(255,255,255,.16);padding:10px 2px;display:flex;flex-direction:column;gap:3px;font-size:13px}
 .dash-badge{align-self:flex-start;background:var(--amber);color:var(--ink);font-weight:800;font-size:11px;letter-spacing:.5px;border-radius:999px;padding:3px 10px}
 .dash-badge.komite{background:var(--teal-2);color:#fff}
@@ -276,7 +276,11 @@ footer{padding:14px 16px;color:var(--muted);font-size:12.5px;text-align:center}
 @media(max-width:640px){
   main{padding:10px 10px 22px}
   .program-chip,.global-search input{display:none}
-  .brand{flex-basis:120px}
+  .brand{flex-basis:auto}
+  .brand p{display:none}
+  .brand h1{font-size:15px;white-space:nowrap}
+  #home-log-table th:nth-child(5),#home-log-table td:nth-child(5),
+  #home-log-table th:nth-child(7),#home-log-table td:nth-child(7){display:none}
   #form-card form{grid-template-columns:1fr}
   .filter-bar{grid-template-columns:1fr}
   .kv{grid-template-columns:1fr}
