@@ -2,6 +2,27 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Professional rebuild v4: header terang, hero strip, cache-busting
+
+- Akar keluhan "tidak ada perubahan": aset dimuat tanpa versi sehingga
+  browser memakai `styles.css`/`app.js` lama dari cache, dan lapisan
+  sebelumnya hanya mengubah padding. Kini link aset memakai query
+  versi (`?v=20261210-prof1`) — terverifikasi server menyajikan kedua
+  aset berversi dengan **200**; setiap rilis desain berikutnya wajib
+  menaikkan versi ini.
+- Topbar diubah struktural: navy gelap → **putih bersih** (teks navy,
+  chip program teal-muda, chip cutoff kuning pucat, pencarian global
+  terang, tombol auth outline putih) — pola aplikasi profesional.
+- Hero main page menjadi **strip aksi ramping** (judul & paragraf
+  hero disembunyikan; tiga tombol aksi pengusul tetap); kartu
+  Formulir beraksen atas teal dan judul lebih besar, kartu Lacak
+  beraksen atas emas — formulir langsung menjadi fokus halaman.
+- Kepala tabel teal gelap; kartu KPI dashboard beraksen kiri berwarna
+  per segmen (pengganti garis atas generik).
+- Verifikasi lokal: keseimbangan kurung CSS 0, `/healthz`
+  `{"ok":true,"store":"json"}`, HTML memuat link berversi, CSS & JS
+  berversi tersaji 200; data uji lokal dibersihkan.
+
 ## 2026-12-10 — Layout padat v3: buang ruang kosong & redundansi, aksen berani
 
 - Banner gambar raksasa di main page **disembunyikan** (elemen tetap

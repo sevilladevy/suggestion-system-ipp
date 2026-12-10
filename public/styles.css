@@ -1009,3 +1009,42 @@ table { font-size: 13.5px; }
   .card { padding: 10px; }
   main { padding: 8px 8px 16px; }
 }
+
+/* =====================================================================
+   PROFESSIONAL REBUILD v4 — header terang, hero strip, formulir fokus
+   Perubahan struktural yang terlihat langsung (bukan sekadar padding):
+   topbar navy -> putih bersih khas aplikasi profesional, hero main page
+   menjadi strip aksi ramping, kartu formulir & lacak diberi aksen atas.
+   ===================================================================== */
+.topbar {
+  background: #ffffff; color: var(--navy);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(11,31,58,.06);
+}
+.brand h1 { color: var(--navy); }
+.brand p { color: var(--muted); opacity: 1; }
+.program-chip { background: #e6f4f3; color: var(--teal-dark); border-color: #9fd5d2; }
+.cutoff-chip { background: #fff6d9; color: #7a5b00; border-color: #e5c33c; }
+.global-search input { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+.global-search input::placeholder { color: var(--muted); }
+.topbar .authbar .secondary { background: #ffffff; color: var(--navy); border: 1px solid var(--border); box-shadow: none; }
+.topbar .authbar .secondary:hover { border-color: var(--teal); color: var(--teal-dark); background: #eef7f6; }
+#auth-status { color: var(--muted); }
+#tab-submit .hero { padding: 10px 14px; }
+#tab-submit .hero h2, #tab-submit .hero > p { display: none; }
+#tab-submit .hero::after { display: none; }
+#tab-submit .hero-actions { margin-top: 0; }
+#form-card { border-top: 5px solid var(--teal); }
+#track-card { border-top: 5px solid var(--amber); }
+#form-title { font-size: 22px; }
+thead th { background: var(--teal-dark); }
+.dash-stat { border-left: 5px solid var(--border); }
+.dash-stat:nth-child(1) { border-left-color: var(--navy); }
+.dash-stat:nth-child(2) { border-left-color: var(--warn); }
+.dash-stat:nth-child(3) { border-left-color: var(--ok); }
+.dash-stat:nth-child(4) { border-left-color: var(--danger); }
+.dash-stat:nth-child(5) { border-left-color: var(--teal); }
+.dash-stat:nth-child(6) { border-left-color: var(--ok); }
+.dash-stat:nth-child(7) { border-left-color: var(--amber); }
+.dash-stat::before { display: none; }
+body { background: #edf1f6; }
