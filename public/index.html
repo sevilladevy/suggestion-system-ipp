@@ -40,7 +40,7 @@
   <section class="tab" id="tab-submit">
     <div class="hero">
       <h2>Ide Anda, Perbaikan Kita</h2>
-      <p>Silakan isi data saran, jelaskan kondisi saat ini dan usulan perbaikan Anda, lalu kirim. Setiap saran mendapat nomor registrasi dan bisa dilacak statusnya.</p>
+      <p>Isi 6 kolom di bawah ini, lalu kirim. Setiap saran mendapat nomor registrasi dan bisa dilacak statusnya.</p>
       <div class="steps">
         <span><b>1</b>Isi formulir</span>
         <span><b>2</b>Verifikasi</span>
@@ -78,38 +78,25 @@
 
     <div class="card" id="form-card">
       <h2 id="form-title">Formulir Saran Perbaikan</h2>
-      <p class="muted">Satu saran, satu topik. Saran harus berupa usulan perbaikan — bukan keluhan tanpa solusi dan bukan laporan kerusakan biasa (itu jalur maintenance / laporan K3).</p>
+      <p class="muted">Satu saran, satu topik. Tulis perbaikan yang Anda usulkan — bukan keluhan tanpa solusi dan bukan laporan kerusakan biasa (itu jalur maintenance / laporan K3).</p>
       <form id="suggest-form">
-        <div class="row">
-          <label style="flex:1">Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama pengusul"></label>
-          <label style="flex:1">NIK<input name="nik" maxlength="20" pattern="[A-Za-z0-9]{4,20}" title="NIK hanya huruf/angka, 4-20 karakter" placeholder="NIK karyawan"></label>
-        </div>
-        <label>Departemen *<select name="department" id="department-select" required></select></label>
+        <label>Nama *<input name="name" required maxlength="100" placeholder="Contoh: Budi Santoso"></label>
+        <label>Bagian / Departemen *<select name="department" id="department-select" required></select></label>
         <label id="department-other-wrap" class="hidden">Departemen Lainnya *<input name="department_other" id="department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
-        <label>Judul Saran *<input name="title" required minlength="10" maxlength="120" placeholder="Judul yang jelas dan spesifik"></label>
-        <label>Kategori *<select name="category" id="category-select" required></select></label>
-        <label>Kondisi Saat Ini (masalah yang terlihat, lokasi jelas) *<textarea name="current_condition" rows="3" required maxlength="2000" placeholder="Jelaskan kondisi saat ini dan lokasinya"></textarea></label>
-        <label>Usulan Perbaikan *<textarea name="proposal" rows="3" required maxlength="2000" placeholder="Usulan yang konkret dan bisa dilaksanakan"></textarea></label>
-        <label>Manfaat yang Diharapkan *<textarea name="benefit" rows="2" required maxlength="1000" placeholder="Manfaatnya apa? Sebutkan angka bila bisa (waktu, biaya, cacat, risiko)"></textarea></label>
-        <label>Cara Pelaksanaan yang Diusulkan<textarea name="implementation" rows="2" maxlength="1000" placeholder="Langkah pelaksanaannya seperti apa"></textarea></label>
-        <div class="row">
-          <label style="flex:1">Estimasi Penghematan (Rp/tahun, opsional)<input name="estimated_savings" type="number" min="0" step="1" placeholder="Contoh: 12000000"></label>
-          <label style="flex:1">Estimasi Waktu Dihemat (menit/bulan, opsional)<input name="estimated_time_saved" type="number" min="0" step="1" placeholder="Contoh: 360"></label>
-        </div>
-        <p class="muted" style="font-size:13px;margin-top:-6px">Estimasi di atas hanya perkiraan pengusul untuk bahan penilaian awal — penghematan terverifikasi tetap ditentukan Admin/Finance setelah verifikasi efektivitas.</p>
-        <label>Foto / Bukti Pendukung — unggah gambar (JPG/PNG/WebP, otomatis dikompres maks. 250 KB)
+        <label>Tema Improvement *<select name="category" id="category-select" required></select></label>
+        <label>Kondisi Saat Ini Yang Perlu Diperbaiki *<textarea name="current_condition" rows="3" required maxlength="2000" placeholder="Contoh: Di area molding, scrap menumpuk di lantai dan sering membuat orang tersandung."></textarea></label>
+        <label>Foto Kondisi Saat Ini (opsional) — unggah gambar (JPG/PNG/WebP, otomatis dikompres maks. 250 KB)
           <input type="file" id="attachment-file" accept="image/jpeg,image/png,image/webp">
         </label>
+        <input type="hidden" name="attachment" value="">
         <div id="attachment-preview" class="hidden" style="margin-bottom:14px">
           <img id="attachment-preview-img" alt="Preview bukti pendukung" class="attachment-preview">
           <div class="muted" id="attachment-preview-name" style="font-size:13px"></div>
           <div class="muted" id="attachment-info" style="font-size:13px"></div>
-          <button type="button" class="secondary" id="attachment-remove" style="min-height:40px;margin-top:6px">Hapus File</button>
+          <button type="button" class="secondary" id="attachment-remove" style="min-height:40px;margin-top:6px">Hapus Foto</button>
         </div>
-        <label>atau tempel tautan bukti (https://…)<input name="attachment" placeholder="Contoh: https://drive.google.com/…"></label>
-        <p class="muted" style="font-size:13px;margin-top:-6px">Unggah gambar atau tempel tautan bukti yang valid.</p>
-        <label class="inline"><input type="checkbox" name="is_team" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Saran tim (maks. 3 orang — reward dibagi rata)</label>
-        <label>Anggota Tim (bila saran tim)<input name="team_members" placeholder="Nama anggota tim lainnya, pisahkan dengan koma (1-2 orang)"></label>
+        <label>Ide Perbaikan *<textarea name="proposal" rows="3" required maxlength="2000" placeholder="Contoh: Pasang tempat scrap di setiap mesin dan jadwalkan pengangkutan scrap tiap 2 jam."></textarea></label>
+        <label>Keuntungan / Benefit Setelah Perbaikan *<textarea name="benefit" rows="2" required maxlength="1000" placeholder="Contoh: Area kerja lebih aman dan rapi, waktu bersih-bersih berkurang."></textarea></label>
 
         <p class="error" id="form-error"></p>
         <button type="submit" class="primary full" id="submit-btn">Kirim Saran</button>
@@ -159,7 +146,7 @@
       <div class="row">
         <label style="flex:2">Cari<input id="filter-q" placeholder="Kode, judul, nama, atau departemen"></label>
         <label style="flex:1">Status<select id="filter-status"><option value="">Semua status</option></select></label>
-        <label style="flex:1">Kategori<select id="filter-category"><option value="">Semua kategori</option></select></label>
+        <label style="flex:1">Tema<select id="filter-category"><option value="">Semua tema</option></select></label>
       </div>
       <div class="row">
         <button class="secondary" id="refresh-list">Muat Ulang</button>
@@ -193,7 +180,7 @@
     <div class="card">
       <h2>Skema &amp; Reward</h2>
       <p>Sistem untuk menampung ide perbaikan dari seluruh karyawan, menilainya secara adil dan transparan, melaksanakannya, lalu memberikan penghargaan kepada pengusul.</p>
-      <h3>Tujuh Kategori Saran</h3>
+      <h3>Tujuh Tema Improvement</h3>
       <div id="scheme-categories"></div>
       <h3>Workflow 8 Tahap</h3>
       <ol class="timeline" id="scheme-workflow"></ol>
@@ -268,7 +255,7 @@
             <div class="row">
               <label style="flex:2">Cari<input id="dash-q" placeholder="Kode, judul, nama, atau departemen"></label>
               <label style="flex:1">Status<select id="dash-status"><option value="">Semua status</option></select></label>
-              <label style="flex:1">Kategori<select id="dash-category"><option value="">Semua kategori</option></select></label>
+              <label style="flex:1">Tema<select id="dash-category"><option value="">Semua tema</option></select></label>
             </div>
             <div class="row">
               <label style="flex:1">Departemen<select id="dash-department"><option value="">Semua departemen</option></select></label>
@@ -376,7 +363,7 @@
         <div class="dash-view hidden" id="dash-view-report">
     <div class="card hidden" id="report-card" data-admin-only>
       <h2>Laporan Ringkas</h2>
-      <p class="muted">Hanya Admin. Ringkasan per periode: jumlah saran, per status, per departemen, per kategori, total penghematan terverifikasi, dan total reward.</p>
+      <p class="muted">Hanya Admin. Ringkasan per periode: jumlah saran, per status, per departemen, per tema, total penghematan terverifikasi, dan total reward.</p>
       <div class="row">
         <label style="flex:1">Periode (YYYY-MM)<input id="report-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
         <button class="secondary" id="report-load" type="button">Tampilkan Laporan</button>

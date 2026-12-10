@@ -102,9 +102,9 @@ menghasilkan PDF A4 yang diunduh sebagai `<kode>.pdf`.
 
 Isi PDF: kop IPP (logo ter-embed), judul "Formulir Saran Perbaikan
 (Submitted)", Kode Registrasi, Periode, Tanggal Pengajuan, Status, Data
-Pengusul (Nama, NIK — tersensor kecuali untuk Admin, Departemen), Judul,
-Kategori, Kondisi Saat Ini, Usulan Perbaikan, Manfaat yang Diharapkan,
-Cara Pelaksanaan, Estimasi Penghematan/Waktu, Anggota Tim, Foto/Bukti
+Pengusul (Nama, NIK — tersensor kecuali untuk Admin, Departemen), Judul
+(otomatis dari awal Ide Perbaikan), Tema Improvement, Kondisi Saat Ini,
+Ide Perbaikan, Keuntungan / Benefit, Foto/Bukti
 (thumbnail bila file gambar, tautan bila hanya tautan), Timeline workflow
 8 tahap dengan tahap saat ini ditandai, Skor Kelengkapan + Skor Komite +
 Rincian Reward (bila sudah dinilai), dan baris tanda tangan Pengusul /
@@ -152,21 +152,39 @@ untuk melihat bukti di aplikasi.
 ## Halaman
 
 - `/` — halaman pengusul: banner campaign, formulir Ajukan Saran.
+  Formulir baru (2026-12-10, disederhanakan agar mudah dipahami karyawan)
+  hanya 6 field: Nama, Bagian/Departemen (dropdown 11 pilihan: Produksi,
+  Quality, Warehouse Material, Warehouse Finished Goods, Delivery,
+  Purchase, Marketing, Engineering, HR/GA, PPIC, Lainnya — bila pilih
+  Lainnya, isi nama departemen di kolom teks), Tema Improvement (dropdown
+  7 pilihan: Safety, Quality, Cost, Delivery, Productivity, Moral,
+  Environment), Kondisi Saat Ini Yang Perlu Diperbaiki (textarea + foto
+  opsional di field ini), Ide Perbaikan, Keuntungan / Benefit Setelah
+  Perbaikan. Field lama yang dihapus dari formulir: NIK, Judul Saran,
+  Cara Pelaksanaan, Estimasi Penghematan/Waktu, Saran Tim. Judul dibuat
+  otomatis server dari 60 karakter pertama Ide Perbaikan; NIK tidak lagi
+  diminta — bila pengusul login, NIK diambil dari akunnya (Nama juga
+  terisi otomatis dari akun), bila anonim NIK kosong dan tetap tampil
+  tersensor di Admin.
   Skor kelengkapan dan estimasi reward Partisipasi TIDAK ditampilkan ke
   pengusul saat mengisi formulir maupun di kartu sukses (hanya kode
   registrasi, judul, dan periode); skor tetap dihitung server dan terlihat
-  di panel Admin & Komite. Bukti pendukung diunggah sebagai file gambar
-  (JPG/PNG/WebP, otomatis dikompres di browser maks. 250 KB) atau tautan valid; skor kelengkapan memakai
-  jumlah kata minimal dan menolak teks filler. NIK di daftar/detail hanya
+  di panel Admin & Komite. Skor kelengkapan baru (0-6): 1 poin per field —
+  Nama, Departemen, Tema, Kondisi memadai (min. 5 kata), Ide memadai
+  (min. 5 kata), Keuntungan memadai (min. 3 kata); foto tidak lagi
+  dihitung. Foto bukti diunggah sebagai file gambar (JPG/PNG/WebP,
+  otomatis dikompres di browser maks. 250 KB) atau tautan valid; teks
+  asal-asalan (filler) tetap ditolak. NIK di daftar/detail hanya
   tampil 4 digit terakhir; Admin melihat NIK lengkap di panel Admin &
-  Komite. Departemen memakai dropdown standar (11 pilihan: Produksi,
-  Quality, Warehouse Material, Warehouse Finished Goods, Delivery,
-  Purchase, Marketing, Engineering, HR/GA, PPIC, Lainnya — bila pilih
-  Lainnya, isi nama departemen di kolom teks). Kategori ada 7 pilihan
-  (termasuk Lainnya). Field Shift sudah dihapus. Saran berstatus Revisi
+  Komite. Field Shift sudah dihapus. Saran berstatus Revisi
   bisa dilengkapi lewat tombol revisi di detail tanpa membuat nomor
   registrasi baru. Nav disembunyikan di halaman ini (seperti Visitor:
   tamu/pengusul hanya melihat alurnya).
+  Pemetaan kategori lama ke tema baru (saran lama tetap tampil):
+  Safety/K3 -> Safety, Kualitas -> Quality, Efisiensi & Biaya -> Cost,
+  Produktivitas -> Productivity, Lingkungan (5R) -> Environment,
+  Tempat Kerja & Lainnya -> Moral, Lainnya -> Lainnya. Filter Tema di
+  Daftar Saran dan dashboard Admin mencakup saran lama lewat pemetaan ini.
 ## Main page vs halaman staf
 
 **Main page (`/`, untuk pengusul/karyawan umum) — yang tampil:**
@@ -232,7 +250,7 @@ ruang kosong berlebihan. Lebar konten maks 1120px di desktop dan
 terpusat (dashboard Admin 1240px); padding kartu dan jarak antar-section
 dirapatkan. Field input: label di atas input, tinggi konsisten 44-48px,
 field pendek berpasangan dalam 2 kolom di desktop dan 1 kolom di HP
-(Nama+NIK, Departemen+Judul, Estimasi Penghematan+Waktu Dihemat),
+(formulir baru 6 field, 1 kolom di HP),
 textarea dengan tinggi yang pas, select sama tinggi dengan input teks,
 tombol submit full-width di HP. Banner dibatasi tingginya di HP supaya
 tidak memakan setengah layar. Tabel memakai scroll horizontal yang rapi

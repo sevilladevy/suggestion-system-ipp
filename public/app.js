@@ -102,16 +102,6 @@ function isValidUrl(v) {
   } catch (_) { return false; }
 }
 function attachmentOk(v) { return isValidImageDataUri(v) || isValidUrl(v); }
-function parseTeamMembers(raw) {
-  return String(raw || '').split(',').map((x) => x.trim()).filter(Boolean);
-}
-function teamError(isTeam, teamMembersRaw) {
-  if (!isTeam) return '';
-  const members = parseTeamMembers(teamMembersRaw);
-  if (members.length < 1) return 'Saran tim wajib mencantumkan 1-2 anggota tambahan (pisahkan dengan koma).';
-  if (members.length > 2) return 'Saran tim maks. 2 anggota tambahan (total maks. 3 orang termasuk pengusul).';
-  return '';
-}
 function participationReward(score) {
   if (score <= 1) return 0;
   if (score === 2) return 5000;
@@ -158,9 +148,12 @@ function statusBadge(status) {
   };
   return `<span class="badge ${map[status] || 'grey'}">${escapeHtml(status)}</span>`;
 }
+const LEGACY_THEME_MAP = { safety: 'safety', kualitas: 'quality', efisiensi: 'cost', produktivitas: 'productivity', lingkungan: 'environment', 'tempat-kerja': 'moral', lainnya: 'lainnya' };
 function categoryName(id) {
-  const c = (scheme?.categories || []).find((x) => x.id === id);
-  return c ? c.name : id;
+  const mapped = LEGACY_THEME_MAP[String(id || '')] || String(id || '');
+  const c = (scheme?.categories || []).find((x) => x.id === mapped);
+  if (c) return c.name;
+  return mapped === 'lainnya' ? 'Lainnya' : (mapped || '-');
 }
 
 // --- Sticky header/sidebar: ukur tinggi header + nav staf yang sedang
@@ -240,10 +233,10 @@ $$('[data-goto]').forEach((b) => b.addEventListener('click', () => showTab(b.dat
 async function loadScheme() {
   scheme = await api('/api/scheme');
   const sel = $('#category-select');
-  sel.innerHTML = '<option value="">— Pilih kategori —</option>' + scheme.categories
+  sel.innerHTML = '<option value="">— Pilih tema —</option>' + scheme.categories
     .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
   const fcat = $('#filter-category');
-  fcat.innerHTML = '<option value="">Semua kategori</option>' + scheme.categories
+  fcat.innerHTML = '<option value="">Semua tema</option>' + scheme.categories
     .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
   const departments = scheme.departments || DEPARTMENTS_FALLBACK;
   const dsel = $('#department-select');
@@ -276,7 +269,7 @@ async function loadScheme() {
   if (dstat) dstat.innerHTML = '<option value="">Semua status</option>' + scheme.statuses
     .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
   const dcat = $('#dash-category');
-  if (dcat) dcat.innerHTML = '<option value="">Semua kategori</option>' + scheme.categories
+  if (dcat) dcat.innerHTML = '<option value="">Semua tema</option>' + scheme.categories
     .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
   const ddept = $('#dash-department');
   if (ddept) ddept.innerHTML = '<option value="">Semua departemen</option>' + departments
@@ -318,8 +311,7 @@ function renderScheme() {
     <tr><td>Diterima — Sangat Baik (skor 80-100)</td><td>${fmtRp(rw.diterima_sangat_baik.reward)} + sertifikat</td><td>${escapeHtml(rw.diterima_sangat_baik.note)}</td></tr>
     ${rw.terbukti.map((t) => `<tr><td>Terbukti berdampak — ${escapeHtml(t.condition)}</td><td>${typeof t.reward === 'number' ? fmtRp(t.reward) : escapeHtml(t.reward)}</td><td>${escapeHtml(t.note || 'Tambahan di atas reward Diterima, setelah verifikasi efektivitas lolos.')}</td></tr>`).join('')}
     <tr><td>Terbaik Bulanan</td><td>Juara 1: ${fmtRp(rw.terbaik_bulanan[0].reward)} • Juara 2: ${fmtRp(rw.terbaik_bulanan[1].reward)} • Juara 3: ${fmtRp(rw.terbaik_bulanan[2].reward)} + sertifikat</td><td>3 pengusul terbaik per bulan, diumumkan resmi.</td></tr>
-    <tr><td>Terbaik Tahunan</td><td>Juara 1: ${fmtRp(rw.terbaik_tahunan[0].reward)} • Juara 2: ${fmtRp(rw.terbaik_tahunan[1].reward)} • Juara 3: ${fmtRp(rw.terbaik_tahunan[2].reward)} + piagam</td><td>3 pengusul terbaik per tahun, piagam dari manajemen.</td></tr>
-    <tr><td>Saran tim</td><td>Dibagi rata</td><td>${escapeHtml(rw.team_note)}</td></tr>`;
+    <tr><td>Terbaik Tahunan</td><td>Juara 1: ${fmtRp(rw.terbaik_tahunan[0].reward)} • Juara 2: ${fmtRp(rw.terbaik_tahunan[1].reward)} • Juara 3: ${fmtRp(rw.terbaik_tahunan[2].reward)} + piagam</td><td>3 pengusul terbaik per tahun, piagam dari manajemen.</td></tr>`;
   const c = scheme.cutoff;
   $('#scheme-cutoff').innerHTML = `
     <tr><td><b>Cutoff pengajuan</b></td><td>${escapeHtml(c.pengajuan)}</td></tr>
@@ -335,10 +327,10 @@ function renderScheme() {
 function formData() {
   const f = new FormData($('#suggest-form'));
   return {
-    title: f.get('title') || '', current_condition: f.get('current_condition') || '',
+    name: f.get('name') || '', department: f.get('department') || '',
+    category: f.get('category') || '', current_condition: f.get('current_condition') || '',
     proposal: f.get('proposal') || '', benefit: f.get('benefit') || '',
     attachment: attachmentFile.data || (f.get('attachment') || ''),
-    implementation: f.get('implementation') || '',
   };
 }
 function renderAttachmentPreview() {
@@ -453,7 +445,6 @@ function resetForm() {
 function prefillFormForRevision(s) {
   const f = $('#suggest-form');
   f.name.value = s.name || '';
-  f.nik.value = s.nik || '';
   const depts = scheme.departments || DEPARTMENTS_FALLBACK;
   const stdDepts = depts.filter((d) => d !== 'Lainnya');
   // Departemen lama (di luar daftar baru) dianggap sebagai "Lainnya".
@@ -468,12 +459,10 @@ function prefillFormForRevision(s) {
     f.department_other.value = '';
   }
   toggleDepartmentOther();
-  f.title.value = s.title || '';
   f.category.value = s.category || '';
   f.current_condition.value = s.current_condition || '';
   f.proposal.value = s.proposal || '';
   f.benefit.value = s.benefit || '';
-  f.implementation.value = s.implementation || '';
   if (s.attachment && String(s.attachment).startsWith('data:image/')) {
     attachmentFile = { data: s.attachment, name: s.attachment_name || 'bukti.png', type: s.attachment_type || 'image/png', originalKB: Math.round(s.attachment.length * 3 / 4 / 1024), compressedKB: Math.round(s.attachment.length * 3 / 4 / 1024), compressionInfo: '' };
     f.attachment.value = '';
@@ -483,10 +472,6 @@ function prefillFormForRevision(s) {
   }
   $('#attachment-file').value = '';
   renderAttachmentPreview();
-  f.is_team.checked = !!s.is_team;
-  f.team_members.value = s.team_members || '';
-  f.estimated_savings.value = s.estimated_savings != null ? s.estimated_savings : '';
-  f.estimated_time_saved.value = s.estimated_time_saved != null ? s.estimated_time_saved : '';
   editingId = s.id;
   $('#submit-btn').textContent = 'Simpan Revisi';
   $('#form-title').textContent = `Revisi Saran — ${s.code}`;
@@ -500,29 +485,20 @@ $('#suggest-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('#form-error').textContent = '';
   const f = new FormData(e.target);
-  const isTeam = f.get('is_team') === 'on';
-  const teamMembers = f.get('team_members') || '';
-  const tErr = teamError(isTeam, teamMembers);
-  if (tErr) { $('#form-error').textContent = tErr; return; }
-  const nik = String(f.get('nik') || '').trim();
-  if (nik && !/^[A-Za-z0-9]{4,20}$/.test(nik)) { $('#form-error').textContent = 'NIK hanya boleh huruf/angka, 4-20 karakter.'; return; }
   if (f.get('department') === 'Lainnya' && !String(f.get('department_other') || '').trim()) { $('#form-error').textContent = 'Departemen Lainnya wajib diisi.'; return; }
   const body = {
-    name: f.get('name'), nik, department: f.get('department'), department_other: f.get('department_other') || '',
-    title: f.get('title'), category: f.get('category'),
+    name: f.get('name'), department: f.get('department'), department_other: f.get('department_other') || '',
+    category: f.get('category'),
     current_condition: f.get('current_condition'), proposal: f.get('proposal'),
-    benefit: f.get('benefit'), implementation: f.get('implementation') || '',
+    benefit: f.get('benefit'),
     attachment: attachmentFile.data || (f.get('attachment') || ''),
     attachment_name: attachmentFile.name || '', attachment_type: attachmentFile.type || '',
-    estimated_savings: f.get('estimated_savings') === '' || f.get('estimated_savings') === null ? null : Number(f.get('estimated_savings')),
-    estimated_time_saved: f.get('estimated_time_saved') === '' || f.get('estimated_time_saved') === null ? null : Number(f.get('estimated_time_saved')),
-    is_team: isTeam, team_members: isTeam ? teamMembers : '',
   };
   try {
     let s;
     if (editingId) {
-      const revisable = (({ title, category, department, department_other, current_condition, proposal, benefit, implementation, attachment, attachment_name, attachment_type, estimated_savings, estimated_time_saved, is_team, team_members }) =>
-        ({ title, category, department, department_other, current_condition, proposal, benefit, implementation, attachment, attachment_name, attachment_type, estimated_savings, estimated_time_saved, is_team, team_members }))(body);
+      const revisable = (({ name, category, department, department_other, current_condition, proposal, benefit, attachment, attachment_name, attachment_type }) =>
+        ({ name, category, department, department_other, current_condition, proposal, benefit, attachment, attachment_name, attachment_type }))(body);
       s = await api(`/api/suggestions/${editingId}`, { method: 'PUT', body: JSON.stringify(revisable) });
       editingId = null;
       $('#submit-btn').textContent = 'Kirim Saran';
@@ -572,6 +548,17 @@ function updateAuthUI() {
   }
   const mineWrap = $('#filter-mine-wrap');
   if (mineWrap) mineWrap.classList.toggle('hidden', !currentUser);
+  // Pengusul yang login: isi Nama otomatis dari akunnya (bila form masih kosong).
+  if (currentUser && currentUser.name) {
+    const nameInput = document.querySelector('#suggest-form [name="name"]');
+    if (nameInput && !nameInput.value.trim()) nameInput.value = currentUser.name;
+    const deptSel = $('#department-select');
+    if (deptSel && !deptSel.value && currentUser.department) {
+      const depts = scheme?.departments || DEPARTMENTS_FALLBACK;
+      if (depts.includes(currentUser.department)) deptSel.value = currentUser.department;
+      toggleDepartmentOther();
+    }
+  }
   applyRoleVisibility();
 }
 function applyRoleVisibility() {
@@ -694,7 +681,6 @@ async function trackByCode() {
     $('#track-title').textContent = s.title;
     $('#track-meta').textContent = `${s.code} \u2022 ${s.name} \u2022 ${s.department} \u2022 Periode ${s.period_label} \u2022 Diajukan ${fmtDate(s.created_at)}`;
     $('#track-badges').innerHTML = statusBadge(s.status) + ` <span class="badge teal">${escapeHtml(categoryName(s.category))}</span>` +
-      (s.is_team ? ' <span class="badge">Saran Tim</span>' : '') +
       (s.high_risk_safety ? ' <span class="badge red">Safety Risiko Tinggi</span>' : '');
     $('#track-timeline').innerHTML = renderTimeline(s);
     const r = computeRewards(s);
@@ -772,7 +758,6 @@ function openDetail(id) {
   $('#detail-title').textContent = s.title;
   $('#detail-meta').textContent = `${s.code} • ${s.name} • ${s.department} • Periode ${s.period_label} • Diajukan ${fmtDate(s.created_at)}`;
   $('#detail-badges').innerHTML = statusBadge(s.status) + ` <span class="badge teal">${escapeHtml(categoryName(s.category))}</span>` +
-    (s.is_team ? ' <span class="badge">Saran Tim</span>' : '') +
     (s.high_risk_safety ? ' <span class="badge red">Safety Risiko Tinggi</span>' : '');
   $('#detail-timeline').innerHTML = renderTimeline(s);
   const r = computeRewards(s);
@@ -783,11 +768,10 @@ function openDetail(id) {
     return escapeHtml(a || '-');
   })();
   $('#detail-kv').innerHTML = [
-    ['NIK', maskNik(s.nik)], ['Kondisi Saat Ini', s.current_condition], ['Usulan Perbaikan', s.proposal],
-    ['Manfaat yang Diharapkan', s.benefit], ['Cara Pelaksanaan', s.implementation || '-'],
-    ['Foto / Bukti', attachmentHtml, true], ['Anggota Tim', s.team_members || '-'],
-    ['Estimasi Penghematan (pengusul)', s.estimated_savings != null ? fmtRp(s.estimated_savings) + ' /tahun' : '-'],
-    ['Estimasi Waktu Dihemat (pengusul)', s.estimated_time_saved != null ? `${s.estimated_time_saved} menit/bulan` : '-'],
+    ['NIK', maskNik(s.nik)], ['Tema Improvement', categoryName(s.category)],
+    ['Kondisi Saat Ini', s.current_condition], ['Ide Perbaikan', s.proposal],
+    ['Keuntungan / Benefit', s.benefit],
+    ['Foto / Bukti', attachmentHtml, true],
     ['Komentar Atasan', s.supervisor_comment || '-'], ['Dukungan Atasan', s.supervisor_support === true ? 'Mendukung' : (s.supervisor_support === false ? 'Tidak mendukung' : '-')],
     ['Keputusan Komite', s.committee_decision || '-'], ['Alasan Keputusan', s.committee_reason || '-'],
     ['PIC Pelaksana', s.pic || '-'], ['Jadwal', s.schedule || '-'],
@@ -868,8 +852,7 @@ function loadAdmin(s) {
   $('#admin-empty').classList.add('hidden');
   $('#admin-panel').classList.remove('hidden');
   $('#admin-title').textContent = `${s.code} — ${s.title}`;
-  $('#admin-meta').textContent = `${s.name} • NIK ${s.nik || '-'} • ${s.department} • Periode ${s.period_label} • Skor kelengkapan ${s.completeness_score}/6` +
-    ((s.estimated_savings != null || s.estimated_time_saved != null) ? ` • Estimasi pengusul: ${s.estimated_savings != null ? fmtRp(s.estimated_savings) + '/tahun' : '-'}${s.estimated_time_saved != null ? `, ${s.estimated_time_saved} menit/bulan` : ''} (belum terverifikasi)` : '');
+  $('#admin-meta').textContent = `${s.name} • NIK ${s.nik || '-'} • ${s.department} • ${categoryName(s.category)} • Periode ${s.period_label} • Skor kelengkapan ${s.completeness_score}/6`;
   $('#admin-status').value = s.status;
   $('#admin-supervisor').value = s.supervisor_comment || '';
   $('#admin-support').checked = s.supervisor_support === true;
@@ -1036,7 +1019,7 @@ $('#report-load').addEventListener('click', async () => {
       <p><b>Periode ${escapeHtml(r.period_label)}</b> — Total saran: <b>${r.total}</b> • Selesai: <b>${r.selesai}</b></p>
       <p><b>Per Status</b><br>${kv(r.by_status)}</p>
       <p><b>Per Departemen</b><br>${kv(r.by_department)}</p>
-      <p><b>Per Kategori</b><br>${kv(r.by_category)}</p>
+      <p><b>Per Tema Improvement</b><br>${Object.entries(r.by_category).map(([k, v]) => `${escapeHtml(categoryName(k))}: <b>${v}</b>`).join('<br>') || '-'}</p>
       <p>Total penghematan terverifikasi: <b>${fmtRp(r.total_verified_savings)}</b><br>Total reward terhitung: <b>${fmtRp(r.total_reward)}</b></p>`;
   } catch (e) { $('#report-output').innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`; }
 });

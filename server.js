@@ -16,7 +16,7 @@
 //                                          package pg murni JavaScript, tanpa native build)
 //
 // Skema yang dipakai (sesuai dokumen skema final yang disetujui):
-//   - 7 kategori, workflow 8 tahap, penilaian komite skor 100.
+//   - 7 Tema Improvement, workflow 8 tahap, penilaian komite skor 100.
 //   - Cutoff bulanan tanggal 25 pukul 17.00; rapat komite maks tanggal 7,
 //     pengumuman tanggal 10, pelaksanaan maks 30 hari kerja, pembayaran
 //     reward Terbukti paling lambat tanggal 25 bulan berikutnya.
@@ -47,15 +47,41 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 // ---------------------------------------------------------------------------
 // Skema (satu sumber kebenaran — dipakai server dan dikirim ke frontend)
 // ---------------------------------------------------------------------------
+// Tema Improvement (formulir baru, 7 pilihan — menggantikan kategori lama).
+// Saran baru hanya menyimpan 7 tema ini. Saran lama yang masih menyimpan
+// kategori lama dipetakan saat dibaca (LEGACY_CATEGORY_MAP) supaya tetap
+// tampil dan tetap bisa difilter dengan tema barunya.
 const CATEGORIES = [
-  { id: 'safety', name: 'Safety / K3', example: 'Penambahan pelindung mesin, perbaikan jalur evakuasi, APD yang lebih sesuai.' },
-  { id: 'kualitas', name: 'Kualitas', example: 'Cara mengurangi cacat molding, pengecekan yang lebih efektif, pencegahan kontaminasi.' },
-  { id: 'efisiensi', name: 'Efisiensi & Biaya', example: 'Penghematan material, listrik, dan waktu ganti mold (changeover).' },
-  { id: 'produktivitas', name: 'Produktivitas', example: 'Perbaikan layout kerja, jig atau alat bantu, penyederhanaan langkah proses.' },
-  { id: 'lingkungan', name: 'Lingkungan (5R)', example: 'Pengelolaan scrap dan limbah, kerapian area kerja, pengurangan sampah plastik.' },
-  { id: 'tempat-kerja', name: 'Tempat Kerja & Lainnya', example: 'Kenyamanan area kerja, komunikasi antarshift, ide di luar kategori di atas.' },
-  { id: 'lainnya', name: 'Lainnya', example: 'Ide perbaikan lain yang tidak masuk ke enam kategori di atas.' },
+  { id: 'safety', name: 'Safety', example: 'Membuat kerja lebih aman: APD, pelindung mesin, jalur evakuasi, mencegah kecelakaan.' },
+  { id: 'quality', name: 'Quality', example: 'Mengurangi cacat produk dan membuat hasil kerja lebih bagus dan konsisten.' },
+  { id: 'cost', name: 'Cost', example: 'Menghemat biaya: material, listrik, dan waktu ganti mold (changeover).' },
+  { id: 'delivery', name: 'Delivery', example: 'Pengiriman dan aliran barang lebih cepat dan tepat waktu.' },
+  { id: 'productivity', name: 'Productivity', example: 'Kerja lebih cepat dan mudah: layout, jig/alat bantu, langkah proses lebih sedikit.' },
+  { id: 'moral', name: 'Moral', example: 'Semangat dan kenyamanan kerja: suasana kerja, komunikasi, kerja sama tim.' },
+  { id: 'environment', name: 'Environment', example: 'Lingkungan kerja lebih bersih dan rapi: scrap, limbah, 5R, hemat energi.' },
 ];
+// Kategori lama -> tema baru. 'safety' sudah sama; 'lainnya' tetap 'lainnya'.
+const LEGACY_CATEGORY_MAP = {
+  safety: 'safety', kualitas: 'quality', efisiensi: 'cost', produktivitas: 'productivity',
+  lingkungan: 'environment', 'tempat-kerja': 'moral', lainnya: 'lainnya',
+};
+function themeName(id) {
+  const mapped = LEGACY_CATEGORY_MAP[String(id || '')] || String(id || '');
+  const c = CATEGORIES.find((x) => x.id === mapped);
+  if (c) return c.name;
+  return mapped === 'lainnya' ? 'Lainnya' : (mapped || '-');
+}
+// Semua id (baru + lama) yang berarti satu tema — dipakai filter daftar.
+function categoryIdsForFilter(themeId) {
+  const ids = [themeId];
+  for (const [oldId, newId] of Object.entries(LEGACY_CATEGORY_MAP)) {
+    if (newId === themeId && !ids.includes(oldId)) ids.push(oldId);
+  }
+  return ids;
+}
+function isValidTheme(id) {
+  return CATEGORIES.some((c) => c.id === id) || id === 'lainnya';
+}
 
 const WORKFLOW = [
   { n: 1, name: 'Pengajuan', actor: 'Pengusul', sla: 'Kapan saja' },
@@ -139,15 +165,43 @@ function isValidUrl(v) {
   } catch (_) { return false; }
 }
 function attachmentOk(v) { return isValidImageDataUri(v) || isValidUrl(v); }
+// Skor kelengkapan Partisipasi (0-6) dari 6 field formulir baru — 1 poin
+// per field: Nama terisi, Departemen terisi, Tema terpilih, Kondisi memadai
+// (min. 5 kata / 20 karakter, bukan filler), Ide memadai (min. 5 kata /
+// 20 karakter, bukan filler), Keuntungan memadai (min. 3 kata / 10 karakter,
+// bukan filler). Foto TIDAK lagi dihitung (opsional). Rumus ini IDENTIK
+// dengan yang di public/app.js.
 function completenessScore(d) {
   let s = 0;
-  if (textOk(d.title, 3, 10)) s++;                       // 1. Judul jelas dan spesifik
-  if (textOk(d.current_condition, 5, 20)) s++;           // 2. Kondisi saat ini terisi, lokasi jelas
-  if (textOk(d.proposal, 5, 20)) s++;                    // 3. Usulan konkret, bukan keluhan tanpa solusi
-  if (textOk(d.benefit, 3, 10)) s++;                     // 4. Manfaat disebutkan, terukur bila bisa
-  if (attachmentOk(d.attachment)) s++;                   // 5. Foto / bukti pendukung terlampir
-  if (textOk(d.implementation, 3, 10)) s++;              // 6. Cara pelaksanaan diusulkan
+  if (String(d.name || '').trim().length >= 2) s++;      // 1. Nama terisi
+  if (String(d.department || '').trim()) s++;            // 2. Departemen terisi
+  if (d.category && isValidTheme(d.category)) s++;       // 3. Tema Improvement terpilih
+  if (textOk(d.current_condition, 5, 20)) s++;           // 4. Kondisi saat ini memadai
+  if (textOk(d.proposal, 5, 20)) s++;                    // 5. Ide perbaikan memadai
+  if (textOk(d.benefit, 3, 10)) s++;                     // 6. Keuntungan/benefit memadai
   return s;
+}
+// Judul saran dibuat otomatis dari awal Ide Perbaikan (maks. 60 karakter,
+// dipotong di batas kata) supaya daftar, detail, PDF, dan CSV tetap punya
+// judul tanpa pengusul harus mengisinya.
+function autoTitle(proposal) {
+  const clean = String(proposal || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '-';
+  if (clean.length <= 60) return clean;
+  const cut = clean.slice(0, 60);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim() + '...';
+}
+// Validasi satu textarea wajib: HANYA teks asal-asalan (filler) yang ditolak.
+// Teks pendek tapi sah tetap diterima — ia hanya mendapat 0 poin pada item
+// itu di skor kelengkapan (bukan ditolak), supaya skor 0-6 dan tier reward
+// partisipasi tetap bermakna. Teks panjang yang sah tidak ditandai filler
+// (isFillerText hanya menilai pengulangan kata pada teks panjang).
+function validateTextField(value, label) {
+  const v = String(value || '').trim();
+  if (!v) return `${label} wajib diisi`;
+  if (isFillerText(v)) return `${label} tidak boleh diisi asal-asalan, tulis dengan jelas`;
+  return null;
 }
 function maskNik(nik) {
   const v = String(nik || '');
@@ -380,7 +434,7 @@ function generateSuggestionPdf(s, viewer) {
   if (!PDFDocument) throw new Error('Library PDF (pdfkit) belum ter-install. Jalankan: npm install');
   const isAdmin = viewer && viewer.role === 'admin';
   const nikShown = isAdmin ? (s.nik || '-') : maskNik(s.nik);
-  const catName = (CATEGORIES.find((c) => c.id === s.category) || {}).name || s.category;
+  const catName = themeName(s.category);
   const r = computeRewards(s);
   const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   const created = s.created_at ? new Date(s.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
@@ -438,17 +492,11 @@ function generateSuggestionPdf(s, viewer) {
       const endY = drawLines(lines, M + 112, y, 8.5, '#1c2733', false, 11);
       y = Math.max(endY, y + 11) + 4;
     };
-    kv('Judul Saran', s.title, 2);
-    kv('Kategori', catName, 1);
+    kv('Judul Saran (otomatis)', s.title, 2);
+    kv('Tema Improvement', catName, 1);
     kv('Kondisi Saat Ini', s.current_condition, 4);
-    kv('Usulan Perbaikan', s.proposal, 4);
-    kv('Manfaat yang Diharapkan', s.benefit, 3);
-    kv('Cara Pelaksanaan', s.implementation || '-', 2);
-    const est = [];
-    if (s.estimated_savings != null) est.push('Hemat ' + fmtRpShort(s.estimated_savings) + '/thn');
-    if (s.estimated_time_saved != null) est.push(s.estimated_time_saved + ' mnt/bln');
-    kv('Estimasi (pengusul)', est.length ? est.join('  |  ') : '-', 1);
-    kv('Anggota Tim', s.is_team ? (s.team_members || '-') : 'Perorangan', 1);
+    kv('Ide Perbaikan', s.proposal, 4);
+    kv('Keuntungan / Benefit', s.benefit, 3);
     y += 2;
     // --- Bukti: teks kiri, thumbnail kecil kanan (140x100) ---
     section('Foto / Bukti Pendukung');
@@ -536,9 +584,6 @@ function generateSuggestionPdf(s, viewer) {
 // Field Shift sudah dihapus atas permintaan Riza (2026-12-09) — kolom
 // `shift` di database lama tetap ada, tapi tidak lagi dipakai/ditampilkan.
 const DEPARTMENTS = ['Produksi', 'Quality', 'Warehouse Material', 'Warehouse Finished Goods', 'Delivery', 'Purchase', 'Marketing', 'Engineering', 'HR/GA', 'PPIC', 'Lainnya'];
-function parseTeamMembers(raw) {
-  return String(raw || '').split(',').map((x) => x.trim()).filter(Boolean);
-}
 function resolveDepartment(department, other) {
   const d = String(department || '').trim();
   if (!DEPARTMENTS.includes(d)) return { error: 'Departemen tidak dikenal' };
@@ -549,14 +594,6 @@ function resolveDepartment(department, other) {
     return { value: o };
   }
   return { value: d };
-}
-function validateTeam(isTeam, teamMembersRaw) {
-  const members = parseTeamMembers(teamMembersRaw);
-  if (isTeam) {
-    if (members.length < 1) return { error: 'Saran tim wajib mencantumkan 1-2 anggota tambahan (pisahkan dengan koma)' };
-    if (members.length > 2) return { error: 'Saran tim maks. 2 anggota tambahan (total maks. 3 orang termasuk pengusul)' };
-  }
-  return { members: isTeam ? members : [] };
 }
 function validateAttachmentUpload(attachment) {
   const v = String(attachment || '');
@@ -635,12 +672,12 @@ const SCHEME = {
   ],
   departments: DEPARTMENTS,
   completeness_items: [
-    'Judul saran jelas dan spesifik (min. 3 kata)',
-    'Kondisi saat ini terisi, lokasi jelas (min. 5 kata)',
-    'Usulan konkret, bukan keluhan tanpa solusi (min. 5 kata)',
-    'Manfaat disebutkan, terukur bila bisa (min. 3 kata)',
-    'Foto / bukti pendukung terlampir (file gambar valid atau tautan valid)',
-    'Cara pelaksanaan diusulkan (min. 3 kata)',
+    'Nama terisi',
+    'Departemen terisi',
+    'Tema Improvement terpilih',
+    'Kondisi saat ini memadai (min. 5 kata)',
+    'Ide perbaikan memadai (min. 5 kata)',
+    'Keuntungan / benefit memadai (min. 3 kata)',
   ],
   participation_table: [
     { score: '0-1', reward: 0, note: 'Dikembalikan untuk dilengkapi (maks. 7 hari kerja)' },
@@ -712,6 +749,7 @@ function num(v, dflt) {
 function normalizeSuggestion(row) {
   const s = { ...defaultSuggestion(), ...row };
   delete s.shift; // Field Shift dihapus dari tampilan/API (kolom DB lama tetap ada).
+  if (s.category) s.category = LEGACY_CATEGORY_MAP[s.category] || s.category; // kategori lama -> tema baru
   s.id = Number(row.id);
   s.owner_user_id = row.owner_user_id === null || row.owner_user_id === undefined ? null : Number(row.owner_user_id);
   s.owner_nik = row.owner_nik || '';
@@ -769,7 +807,7 @@ function createJsonStore() {
       let rows = [...db.suggestions];
       if (f.owner_user_id) rows = rows.filter((x) => Number(x.owner_user_id) === Number(f.owner_user_id) || (f.owner_nik && x.owner_nik && String(x.owner_nik).toLowerCase() === String(f.owner_nik).toLowerCase()) || (f.owner_nik && x.nik && String(x.nik).toLowerCase() === String(f.owner_nik).toLowerCase()));
       if (f.status) rows = rows.filter((x) => x.status === f.status);
-      if (f.category) rows = rows.filter((x) => x.category === f.category);
+      if (f.category) { const ids = categoryIdsForFilter(f.category); rows = rows.filter((x) => ids.includes(LEGACY_CATEGORY_MAP[x.category] || x.category)); }
       if (f.period) rows = rows.filter((x) => x.period === f.period);
       if (f.q) {
         const q = f.q.toLowerCase();
@@ -981,7 +1019,7 @@ function createPgStore() {
       const params = [];
       if (f.owner_user_id) { params.push(Number(f.owner_user_id)); params.push(String(f.owner_nik || '')); where.push(`(owner_user_id = $${params.length - 1} OR (owner_nik <> '' AND lower(owner_nik) = lower($${params.length})) OR (nik <> '' AND lower(nik) = lower($${params.length})))`); }
       if (f.status) { params.push(f.status); where.push(`status = $${params.length}`); }
-      if (f.category) { params.push(f.category); where.push(`category = $${params.length}`); }
+      if (f.category) { params.push(categoryIdsForFilter(f.category)); where.push(`category = ANY($${params.length})`); }
       if (f.period) { params.push(f.period); where.push(`period = $${params.length}`); }
       if (f.q) { params.push(`%${f.q}%`); where.push(`(code ILIKE $${params.length} OR title ILIKE $${params.length} OR name ILIKE $${params.length} OR department ILIKE $${params.length})`); }
       const sql = `SELECT * FROM suggestions${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC`;
@@ -1130,9 +1168,8 @@ const PATCHABLE = ['status', 'supervisor_comment', 'supervisor_support',
   'attachment_name', 'attachment_type', 'estimated_savings', 'estimated_time_saved'];
 // Field yang boleh diubah pengusul lewat revisi (PUT) — bukan data identitas
 // maupun penilaian komite; revisi mengembalikan status ke Verifikasi.
-const REVISABLE = ['title', 'category', 'department', 'current_condition', 'proposal', 'benefit',
-  'implementation', 'attachment', 'attachment_name', 'attachment_type',
-  'is_team', 'team_members', 'estimated_savings', 'estimated_time_saved'];
+const REVISABLE = ['name', 'category', 'department', 'current_condition', 'proposal', 'benefit',
+  'attachment', 'attachment_name', 'attachment_type'];
 const REVISABLE_STATUSES = ['Diajukan', 'Verifikasi', 'Revisi'];
 // Validasi bersama untuk pengajuan baru (POST) dan revisi (PUT).
 function validateFormInput(b, isRevision) {
@@ -1140,25 +1177,16 @@ function validateFormInput(b, isRevision) {
     if (k in b && b[k] !== undefined && b[k] !== null && String(b[k]).length > max) return `Field ${k} maks. ${max} karakter`;
     return null;
   };
-  for (const [k, max] of [['name', 100], ['title', 120], ['current_condition', 2000], ['proposal', 2000], ['benefit', 1000], ['implementation', 1000]]) {
+  for (const [k, max] of [['name', 100], ['current_condition', 2000], ['proposal', 2000], ['benefit', 1000]]) {
     const e = textLen(k, max); if (e) return { error: e };
-  }
-  if ('nik' in b && b.nik) {
-    if (!/^[A-Za-z0-9]{4,20}$/.test(String(b.nik).trim())) return { error: 'NIK hanya boleh huruf/angka, 4-20 karakter' };
   }
   if ('department' in b) {
     const r = resolveDepartment(b.department, b.department_other);
     if (r.error) return { error: r.error };
   }
-  if ('category' in b && b.category && !CATEGORIES.some((c) => c.id === b.category)) return { error: 'Kategori tidak dikenal' };
+  if ('category' in b && b.category && !isValidTheme(b.category)) return { error: 'Tema Improvement tidak dikenal' };
   const attErr = validateAttachmentUpload(b.attachment);
   if (attErr) return { error: attErr };
-  for (const k of ['estimated_savings', 'estimated_time_saved']) {
-    if (k in b && b[k] !== null && b[k] !== undefined && b[k] !== '') {
-      const n = Number(b[k]);
-      if (!Number.isFinite(n) || n < 0) return { error: `Field ${k} harus angka >= 0` };
-    }
-  }
   return {};
 }
 
@@ -1190,34 +1218,40 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/suggestions' && req.method === 'POST') {
       const viewer = await getAuthUser(req); // pengajuan anonim tetap boleh (QR pabrik)
       const b = await readBody(req);
-      const required = ['name', 'department', 'title', 'category', 'current_condition', 'proposal', 'benefit'];
+      // Nama: dari form, atau dari akun bila pengusul login (tanpa ditanya lagi).
+      const name = String(b.name || '').trim() || (viewer ? String(viewer.name || '').trim() : '');
+      const required = ['department', 'category', 'current_condition', 'proposal', 'benefit'];
+      if (!name) return sendJson(res, 400, { error: 'Nama wajib diisi' });
       for (const k of required) {
         if (!b[k] || !String(b[k]).trim()) return sendJson(res, 400, { error: `Field ${k} wajib diisi` });
+      }
+      for (const [k, label] of [['current_condition', 'Kondisi Saat Ini'], ['proposal', 'Ide Perbaikan'], ['benefit', 'Keuntungan / Benefit']]) {
+        const e = validateTextField(b[k], label);
+        if (e) return sendJson(res, 400, { error: e });
       }
       const verr = validateFormInput(b, false);
       if (verr.error) return sendJson(res, 400, { error: verr.error });
       const dept = resolveDepartment(b.department, b.department_other);
-      const team = validateTeam(b.is_team === true, b.team_members);
-      if (team.error) return sendJson(res, 400, { error: team.error });
+      const proposal = String(b.proposal).trim().slice(0, 2000);
       const s = await store.createSuggestion({
-        name: String(b.name).trim().slice(0, 100), nik: String(b.nik || '').trim(),
+        name: name.slice(0, 100), nik: viewer ? (viewer.nik || viewer.username || '') : '',
         department: dept.value,
-        title: String(b.title).trim().slice(0, 120), category: b.category,
+        title: autoTitle(proposal), category: b.category,
         current_condition: String(b.current_condition).trim().slice(0, 2000),
-        proposal: String(b.proposal).trim().slice(0, 2000),
+        proposal,
         benefit: String(b.benefit).trim().slice(0, 1000),
-        implementation: String(b.implementation || '').trim().slice(0, 1000),
+        implementation: '',
         attachment: String(b.attachment || '').trim(),
         attachment_name: String(b.attachment_name || '').trim().slice(0, 200),
         attachment_type: String(b.attachment_type || '').trim().slice(0, 100),
-        estimated_savings: b.estimated_savings === '' || b.estimated_savings === undefined || b.estimated_savings === null ? null : Number(b.estimated_savings),
-        estimated_time_saved: b.estimated_time_saved === '' || b.estimated_time_saved === undefined || b.estimated_time_saved === null ? null : Number(b.estimated_time_saved),
-        is_team: b.is_team === true, team_members: team.members.join(', '),
+        estimated_savings: null,
+        estimated_time_saved: null,
+        is_team: false, team_members: '',
         owner_user_id: viewer ? viewer.id : null,
-        owner_nik: viewer ? (viewer.nik || viewer.username) : String(b.nik || '').trim(),
+        owner_nik: viewer ? (viewer.nik || viewer.username) : '',
       });
       const out = viewSuggestion(s, viewer);
-      out.pdf_token = signPdfToken(s.id); // unduh PDF 1 jam setelah submit, juga untuk anonim
+      out.pdf_token = signPdfToken(s.id);
       return sendJson(res, 201, out);
     }
     const oneMatch = p.match(/^\/api\/suggestions\/(\d+)$/);
@@ -1231,6 +1265,7 @@ const server = http.createServer(async (req, res) => {
       // Revisi pengusul: WAJIB login dan harus pemilik saran (atau Admin).
       // Hanya bila status masih Diajukan/Verifikasi/Revisi. Kode registrasi
       // tetap, skor kelengkapan dihitung ulang, status kembali ke Verifikasi.
+      // Revisi memakai 6 field formulir baru (tanpa judul/NIK/tim/estimasi).
       const viewer = await requireAuth(req, res);
       if (!viewer) return;
       const cur = await store.getSuggestion(Number(oneMatch[1]));
@@ -1240,31 +1275,29 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: `Saran berstatus ${cur.status} sudah tidak bisa direvisi` });
       }
       const b = await readBody(req);
-      for (const k of ['title', 'current_condition', 'proposal', 'benefit', 'implementation']) {
+      for (const k of ['name', 'current_condition', 'proposal', 'benefit']) {
         if (k in b && (!b[k] || !String(b[k]).trim())) return sendJson(res, 400, { error: `Field ${k} wajib diisi` });
+      }
+      for (const [k, label] of [['current_condition', 'Kondisi Saat Ini'], ['proposal', 'Ide Perbaikan'], ['benefit', 'Keuntungan / Benefit']]) {
+        if (k in b) {
+          const e = validateTextField(b[k], label);
+          if (e) return sendJson(res, 400, { error: e });
+        }
       }
       const verr = validateFormInput(b, true);
       if (verr.error) return sendJson(res, 400, { error: verr.error });
       const patch = {};
       for (const k of REVISABLE) if (k in b) patch[k] = b[k];
-      if ('title' in patch) patch.title = String(patch.title).trim().slice(0, 120);
+      if ('name' in patch) patch.name = String(patch.name).trim().slice(0, 100);
       if ('current_condition' in patch) patch.current_condition = String(patch.current_condition).trim().slice(0, 2000);
-      if ('proposal' in patch) patch.proposal = String(patch.proposal).trim().slice(0, 2000);
+      if ('proposal' in patch) {
+        patch.proposal = String(patch.proposal).trim().slice(0, 2000);
+        patch.title = autoTitle(patch.proposal); // judul otomatis mengikuti ide
+      }
       if ('benefit' in patch) patch.benefit = String(patch.benefit).trim().slice(0, 1000);
-      if ('implementation' in patch) patch.implementation = String(patch.implementation || '').trim().slice(0, 1000);
       if ('attachment' in patch) patch.attachment = String(patch.attachment || '').trim();
       if ('attachment_name' in patch) patch.attachment_name = String(patch.attachment_name || '').trim().slice(0, 200);
       if ('attachment_type' in patch) patch.attachment_type = String(patch.attachment_type || '').trim().slice(0, 100);
-      for (const k of ['estimated_savings', 'estimated_time_saved']) {
-        if (k in patch) patch[k] = patch[k] === '' || patch[k] === null || patch[k] === undefined ? null : Number(patch[k]);
-      }
-      if ('is_team' in patch || 'team_members' in patch) {
-        const team = validateTeam(patch.is_team === true ? true : (('is_team' in patch) ? patch.is_team : cur.is_team),
-          ('team_members' in patch) ? patch.team_members : cur.team_members);
-        if (team.error) return sendJson(res, 400, { error: team.error });
-        patch.is_team = ('is_team' in patch) ? patch.is_team === true : cur.is_team;
-        patch.team_members = team.members.join(', ');
-      }
       if ('department' in patch) {
         const r = resolveDepartment(patch.department, b.department_other);
         if (r.error) return sendJson(res, 400, { error: r.error });
@@ -1326,8 +1359,8 @@ const server = http.createServer(async (req, res) => {
         q: '',
       });
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = [['Kode', 'Periode', 'Nama', 'NIK', 'Departemen', 'Judul', 'Kategori', 'Status', 'Skor Kelengkapan', 'Skor Komite', 'PIC', 'Penghematan Terverifikasi', 'Efektivitas', 'Reward Total', 'Estimasi Penghematan', 'Estimasi Waktu Dihemat'].join(',')];
-      rows.forEach((r) => lines.push([r.code, r.period, r.name, maskNik(r.nik), r.department, r.title, r.category, r.status, r.completeness_score, r.committee_total, r.pic, r.verified_savings || '', r.effectiveness, r.total_reward, r.estimated_savings || '', r.estimated_time_saved || ''].map(esc).join(',')));
+      const lines = [['Kode', 'Periode', 'Nama', 'NIK', 'Departemen', 'Judul', 'Tema Improvement', 'Status', 'Skor Kelengkapan', 'Skor Komite', 'PIC', 'Penghematan Terverifikasi', 'Efektivitas', 'Reward Total'].join(',')];
+      rows.forEach((r) => lines.push([r.code, r.period, r.name, maskNik(r.nik), r.department, r.title, themeName(r.category), r.status, r.completeness_score, r.committee_total, r.pic, r.verified_savings || '', r.effectiveness, r.total_reward].map(esc).join(',')));
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="saran-ipp.csv"' });
       return res.end('\ufeff' + lines.join('\n'));
     }
