@@ -59,20 +59,20 @@
         <button class="secondary" id="auth-tab-register" type="button">Daftar Akun Pengusul</button>
       </div>
       <form id="login-form">
-        <label>Username (NIK)<input name="username" required maxlength="30" placeholder="NIK atau username"></label>
-        <label>Password<input name="password" type="password" required minlength="8" placeholder="Password"></label>
-        <p class="error" id="login-error"></p>
-        <button type="submit" class="primary full">Masuk</button>
+        <label class="field-half">Username (NIK)<input name="username" required maxlength="30" placeholder="NIK atau username"></label>
+        <label class="field-half">Password<input name="password" type="password" required minlength="8" placeholder="Password"></label>
+        <p class="error field-full" id="login-error"></p>
+        <button type="submit" class="primary full field-full">Masuk</button>
       </form>
       <form id="register-form" class="hidden">
-        <label>Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama pengusul"></label>
-        <label>NIK (akan jadi username) *<input name="nik" required maxlength="20" pattern="[A-Za-z0-9]{4,20}" placeholder="NIK karyawan"></label>
-        <label>Departemen *<select name="department" id="register-department" required></select></label>
-        <label id="register-department-other-wrap" class="hidden">Departemen Lainnya *<input name="department_other" id="register-department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
-        <label>Password (min. 8 karakter) *<input name="password" type="password" required minlength="8" placeholder="Password"></label>
-        <label>Ulangi Password *<input name="password2" type="password" required minlength="8" placeholder="Ulangi password"></label>
-        <p class="error" id="register-error"></p>
-        <button type="submit" class="primary full">Daftar</button>
+        <label class="field-half">Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama pengusul"></label>
+        <label class="field-half">NIK (akan jadi username) *<input name="nik" required maxlength="20" pattern="[A-Za-z0-9]{4,20}" placeholder="NIK karyawan"></label>
+        <label class="field-half">Departemen *<select name="department" id="register-department" required></select></label>
+        <label id="register-department-other-wrap" class="hidden field-half">Departemen Lainnya *<input name="department_other" id="register-department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
+        <label class="field-half">Password (min. 8 karakter) *<input name="password" type="password" required minlength="8" placeholder="Password"></label>
+        <label class="field-half">Ulangi Password *<input name="password2" type="password" required minlength="8" placeholder="Ulangi password"></label>
+        <p class="error field-full" id="register-error"></p>
+        <button type="submit" class="primary full field-full">Daftar</button>
       </form>
     </div>
 
@@ -80,27 +80,27 @@
       <h2 id="form-title">Formulir Saran Perbaikan</h2>
       <p class="muted">Satu saran, satu topik. Tulis perbaikan yang Anda usulkan — bukan keluhan tanpa solusi dan bukan laporan kerusakan biasa (itu jalur maintenance / laporan K3).</p>
       <form id="suggest-form">
-        <label>Nama *<input name="name" required maxlength="100" placeholder="Contoh: Budi Santoso"></label>
-        <label>Bagian / Departemen *<select name="department" id="department-select" required></select></label>
-        <label id="department-other-wrap" class="hidden">Departemen Lainnya *<input name="department_other" id="department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
-        <label>Tema Improvement *<select name="category" id="category-select" required></select></label>
-        <label>Kondisi Saat Ini Yang Perlu Diperbaiki *<textarea name="current_condition" rows="3" required maxlength="2000" placeholder="Contoh: Di area molding, scrap menumpuk di lantai dan sering membuat orang tersandung."></textarea></label>
-        <label>Foto Kondisi Saat Ini (opsional) — unggah gambar (JPG/PNG/WebP, otomatis dikompres maks. 250 KB)
+        <label class="field-half">Nama *<input name="name" required maxlength="100" placeholder="Contoh: Budi Santoso"></label>
+        <label class="field-half">Bagian / Departemen *<select name="department" id="department-select" required></select></label>
+        <label id="department-other-wrap" class="hidden field-half">Departemen Lainnya *<input name="department_other" id="department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
+        <label class="field-half">Tema Improvement *<select name="category" id="category-select" required></select></label>
+        <label class="field-full">Kondisi Saat Ini Yang Perlu Diperbaiki *<textarea name="current_condition" rows="3" required maxlength="2000" placeholder="Contoh: Di area molding, scrap menumpuk di lantai dan sering membuat orang tersandung."></textarea></label>
+        <label class="field-full">Foto Kondisi Saat Ini (opsional) — unggah gambar (JPG/PNG/WebP, otomatis dikompres maks. 250 KB)
           <input type="file" id="attachment-file" accept="image/jpeg,image/png,image/webp">
         </label>
         <input type="hidden" name="attachment" value="">
-        <div id="attachment-preview" class="hidden" style="margin-bottom:14px">
+        <div id="attachment-preview" class="hidden field-full" style="margin-bottom:14px">
           <img id="attachment-preview-img" alt="Preview bukti pendukung" class="attachment-preview">
           <div class="muted" id="attachment-preview-name" style="font-size:13px"></div>
           <div class="muted" id="attachment-info" style="font-size:13px"></div>
           <button type="button" class="secondary" id="attachment-remove" style="min-height:40px;margin-top:6px">Hapus Foto</button>
         </div>
-        <label>Ide Perbaikan *<textarea name="proposal" rows="3" required maxlength="2000" placeholder="Contoh: Pasang tempat scrap di setiap mesin dan jadwalkan pengangkutan scrap tiap 2 jam."></textarea></label>
-        <label>Keuntungan / Benefit Setelah Perbaikan *<textarea name="benefit" rows="2" required maxlength="1000" placeholder="Contoh: Area kerja lebih aman dan rapi, waktu bersih-bersih berkurang."></textarea></label>
+        <label class="field-full">Ide Perbaikan *<textarea name="proposal" rows="3" required maxlength="2000" placeholder="Contoh: Pasang tempat scrap di setiap mesin dan jadwalkan pengangkutan scrap tiap 2 jam."></textarea></label>
+        <label class="field-full">Keuntungan / Benefit Setelah Perbaikan *<textarea name="benefit" rows="2" required maxlength="1000" placeholder="Contoh: Area kerja lebih aman dan rapi, waktu bersih-bersih berkurang."></textarea></label>
 
-        <p class="error" id="form-error"></p>
-        <button type="submit" class="primary full" id="submit-btn">Kirim Saran</button>
-        <button type="button" class="secondary full hidden" id="cancel-revise" style="margin-top:8px">Batalkan Revisi</button>
+        <p class="error field-full" id="form-error"></p>
+        <button type="submit" class="primary full field-full" id="submit-btn">Kirim Saran</button>
+        <button type="button" class="secondary full hidden field-full" id="cancel-revise" style="margin-top:8px">Batalkan Revisi</button>
       </form>
     </div>
 

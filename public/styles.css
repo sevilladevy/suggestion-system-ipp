@@ -75,8 +75,10 @@ img { max-width: 100%; height: auto; }
 .mainnav[hidden] { display: none !important; } /* nav default hidden di HTML — tanpa ini, display:flex di atas mengalahkan atribut hidden dan nav berkedip saat load */
 .mainnav button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 
-main { max-width: 1120px; margin: 0 auto; padding: 14px 12px 28px; width: 100%; }
-body.dash-mode main { max-width: 1240px; }
+/* FULL WIDTH: konten mengisi lebar layar penuh dengan padding samping,
+   bukan lagi kolom sempit terpusat (dulu max-width 1120px / 1240px). */
+main { width: 100%; max-width: none; margin: 0; padding: 14px 16px 28px; }
+body.dash-mode main { max-width: none; }
 body.dash-mode .banner { display: none; }
 .card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
@@ -189,7 +191,7 @@ footer a { color: inherit; font-weight: 700; }
 
 /* Tablet */
 @media (min-width: 641px) {
-  main { padding: 20px 20px 40px; }
+  main { padding: 20px 24px 40px; }
   .card, .hero { padding: 22px; }
   .full { width: auto; }
   .row .secondary, .row .primary { flex: none; }
@@ -200,8 +202,11 @@ footer a { color: inherit; font-weight: 700; }
 
 /* Desktop */
 @media (min-width: 1024px) {
-  .topbar { padding: 16px 28px; }
-  .mainnav { padding: 10px 28px; }
+  main { padding: 24px 32px 48px; }
+  .topbar { padding: 16px 32px; }
+  .mainnav { padding: 10px 32px; justify-content: stretch; }
+  .mainnav button { flex: 1; min-width: 0; }
+  footer { padding-left: 32px; padding-right: 32px; }
   .hero { padding: 26px; }
 }
 
@@ -373,3 +378,40 @@ button.small { min-height: 36px; padding: 6px 12px; font-size: 13px; }
 .dash.collapsed .dash-menu button { justify-content: center; padding: 10px 4px; }
 .dash.collapsed .dash-side-foot button { padding: 10px 4px; }
 .dash.collapsed .dash-menu button:hover { background: rgba(255, 255, 255, 0.10); }
+
+/* ============================================================
+   FULL WIDTH — grid responsif di semua mode device.
+   HP (360px): 1 kolom, tombol full-width, tanpa horizontal scroll.
+   Tablet (768px): field pendek 2 kolom, textarea/foto/tombol penuh.
+   Desktop lebar (1280px+): field pendek 3 kolom, daftar saran 2 kolom.
+   Monitor sangat lebar (1600px+): padding samping 40px, daftar 3 kolom.
+   ============================================================ */
+#suggest-form, #login-form, #register-form { display: grid; grid-template-columns: 1fr; }
+#suggest-form .field-half, #login-form .field-half, #register-form .field-half { min-width: 0; }
+#suggest-form button.full, #login-form button.full, #register-form button.full { width: 100%; }
+#scheme-categories p {
+  background: #f6f8fa; border: 1px solid var(--border); border-radius: 12px;
+  padding: 12px; margin: 0 0 10px;
+}
+@media (min-width: 768px) {
+  #suggest-form, #login-form, #register-form { grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  #suggest-form .field-full, #login-form .field-full, #register-form .field-full { grid-column: 1 / -1; }
+  #scheme-categories { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #scheme-categories p { margin: 0; }
+}
+@media (min-width: 1024px) {
+  #suggestion-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #suggestion-list .suggestion { margin-bottom: 0; }
+}
+@media (min-width: 1280px) {
+  #suggest-form, #login-form, #register-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #scheme-categories { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kv { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1600px) {
+  main { padding: 28px 40px 56px; }
+  .topbar { padding: 16px 40px; }
+  .mainnav { padding: 10px 40px; }
+  footer { padding-left: 40px; padding-right: 40px; }
+  #suggestion-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

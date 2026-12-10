@@ -218,7 +218,8 @@ Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
   role `ADMINISTRATOR` emas atau `KOMITE`, nama + username yang login,
   menu Dashboard / Antrian Penilaian / Semua Saran / Kelola Pengguna /
   Terbaik & Reward / Laporan, tombol Lihat Main Page dan Keluar), konten
-  utama berlatar abu-abu muda, lebar maks 1240px. Isinya: header
+  utama berlatar abu-abu muda, **full width** (mengisi sisa lebar layar
+  di samping sidebar). Isinya: header
   "Dashboard Administrator" + tanggal dan periode berjalan (cutoff
   tanggal 25 pukul 17.00), 8 kartu statistik yang dihitung otomatis
   (Total Saran, Menunggu Verifikasi, Menunggu Penilaian Komite, Dalam
@@ -246,17 +247,23 @@ Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
 Satu bahasa desain modern yang sama di semua halaman: palet navy/teal
 IPP, header compact, kartu radius 16px dengan shadow halus, tombol
 primary teal yang jelas, badge status kontras, tipografi rapi tanpa
-ruang kosong berlebihan. Lebar konten maks 1120px di desktop dan
-terpusat (dashboard Admin 1240px); padding kartu dan jarak antar-section
-dirapatkan. Field input: label di atas input, tinggi konsisten 44-48px,
-field pendek berpasangan dalam 2 kolom di desktop dan 1 kolom di HP
-(formulir baru 6 field, 1 kolom di HP),
-textarea dengan tinggi yang pas, select sama tinggi dengan input teks,
-tombol submit full-width di HP. Banner dibatasi tingginya di HP supaya
-tidak memakan setengah layar. Tabel memakai scroll horizontal yang rapi
-di HP; sidebar Admin menjadi topbar/menu lipat horizontal di bawah
-lebar 860px. **Header (topbar) sticky di semua halaman** (menempel di atas saat scroll, dengan efek glass/blur halus) dan **sidebar dashboard juga sticky** di bawah header + nav staf, sehingga menu tetap terlihat saat konten utama di-scroll; tinggi offset-nya dihitung JS dari tinggi header/nav sebenarnya supaya tidak ada konten yang tertutup. Sentuhan futuristik (tetap identitas IPP navy/teal + emas): tombol primary gradient teal dengan hover lift, kartu statistik dengan aksen gradient tipis di atas dan hover lift, badge role dengan glow halus, item menu aktif ber-gradient emas, transisi halus 150-200ms, focus ring jelas. Diuji di lebar 360px (HP), 768px (tablet), dan 1280px
+ruang kosong berlebihan. **Layout full width:** konten mengisi lebar
+layar penuh dengan padding samping 16px di HP, 24px di tablet, 32px di
+desktop, dan 40px di monitor sangat lebar (≥1600px) — tidak ada lagi
+kolom sempit terpusat (dulu maks 1120px, dashboard 1240px). Padding
+kartu dan jarak antar-section dirapatkan. Field input: label di atas
+input, tinggi konsisten 44-48px, field pendek berpasangan dalam 2 kolom
+di tablet dan 3 kolom di desktop lebar (formulir baru 6 field, 1 kolom
+di HP), textarea dengan tinggi yang pas, select sama tinggi dengan input
+teks, tombol submit full-width di HP. Daftar saran tampil 2 kolom di
+desktop (3 kolom di monitor sangat lebar) dan 1 kolom di HP/tablet;
+kategori Skema tampil 2-3 kolom di layar lebar. Banner dibatasi
+tingginya di HP supaya tidak memakan setengah layar. Tabel memakai
+scroll horizontal yang rapi di HP; sidebar Admin menjadi topbar/menu
+lipat horizontal di bawah lebar 860px. **Header (topbar) sticky di semua halaman** (menempel di atas saat scroll, dengan efek glass/blur halus) dan **sidebar dashboard juga sticky** di bawah header + nav staf, sehingga menu tetap terlihat saat konten utama di-scroll; tinggi offset-nya dihitung JS dari tinggi header/nav sebenarnya supaya tidak ada konten yang tertutup. Sentuhan futuristik (tetap identitas IPP navy/teal + emas): tombol primary gradient teal dengan hover lift, kartu statistik dengan aksen gradient tipis di atas dan hover lift, badge role dengan glow halus, item menu aktif ber-gradient emas, transisi halus 150-200ms, focus ring jelas. Diuji di lebar 360px (HP), 768px (tablet), dan 1280px
 (desktop): tidak ada horizontal scroll dan tidak ada teks terpotong.
+Setelah perubahan full width, diuji lagi di 360px, 768px, 1280px, dan
+1920px: konten mengisi lebar layar di semua mode tanpa horizontal scroll.
 
 Logo IPP dan banner campaign tertanam sebagai data URI (base64) di dalam
 `public/index.html` dan `public/assets/banner.svg`, supaya tampil live
