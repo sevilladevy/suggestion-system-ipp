@@ -1480,36 +1480,29 @@ $('#award-refresh')?.addEventListener('click', loadAwards);
 $('#award-filter-type')?.addEventListener('change', loadAwards);
 $('#award-filter-period')?.addEventListener('input', loadAwards);
 
-/* ---------- Toggle tema: Otomatis (sistem) -> Gelap -> Terang, tersimpan ---------- */
-const THEME_MODES = ['auto', 'dark', 'light'];
+/* ---------- Toggle tema: 2 pilihan saja (Gelap <-> Terang), tersimpan ---------- */
+const THEME_MODES = ['dark', 'light'];
 function resolvedTheme(mode) {
   if (mode === 'dark' || mode === 'light') return mode;
   return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 function applyThemeMode(mode, persist) {
-  const m = THEME_MODES.includes(mode) ? mode : 'auto';
+  const m = resolvedTheme(mode);
   document.documentElement.dataset.themeMode = m;
-  document.documentElement.dataset.theme = resolvedTheme(m);
+  document.documentElement.dataset.theme = m;
   if (persist) { try { localStorage.setItem('ippTheme', m); } catch (_) {} }
   const icon = $('#theme-toggle-icon'), btn = $('#theme-toggle');
-  const modeName = m === 'dark' ? 'Gelap' : m === 'light' ? 'Terang' : 'Otomatis';
-  if (icon) icon.textContent = m === 'dark' ? '☾' : m === 'light' ? '☀' : '◐';
-  if (btn) btn.title = `Tema: ${modeName} — klik untuk berganti (Otomatis mengikuti sistem).`;
+  if (icon) icon.textContent = m === 'dark' ? '☾' : '☀';
+  if (btn) btn.title = m === 'dark' ? 'Tema gelap — klik untuk terang.' : 'Tema terang — klik untuk gelap.';
 }
 function initTheme() {
-  let saved = 'auto';
-  try { saved = localStorage.getItem('ippTheme') || 'auto'; } catch (_) {}
-  applyThemeMode(THEME_MODES.includes(saved) ? saved : 'auto', false);
+  let saved = null;
+  try { saved = localStorage.getItem('ippTheme'); } catch (_) {}
+  applyThemeMode(resolvedTheme(saved), false);
   $('#theme-toggle')?.addEventListener('click', () => {
-    const cur = document.documentElement.dataset.themeMode || 'auto';
-    const next = THEME_MODES[(THEME_MODES.indexOf(cur) + 1) % THEME_MODES.length];
-    applyThemeMode(next, true);
+    const cur = document.documentElement.dataset.theme || 'light';
+    applyThemeMode(cur === 'dark' ? 'light' : 'dark', true);
   });
-  if (window.matchMedia) {
-    matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
-      if (document.documentElement.dataset.themeMode === 'auto') applyThemeMode('auto', false);
-    });
-  }
 }
 
 /* ---------- Init ---------- */

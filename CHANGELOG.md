@@ -2,6 +2,29 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Snapshot semua halaman: toggle 2 tema, kontras 0 temuan, layout compact (`fresh6`)
+
+- **Snapshot Playwright lengkap**: 4 rute publik + admin, desktop
+  1440px & mobile 390px, tema terang & gelap (20 screenshot di
+  folder temp sesi uji). Overflow horizontal **0px** di semua
+  konteks.
+- **Toggle tema kini 2 pilihan saja**: siklus **Gelap ↔ Terang**
+  (ikon ☾/☀, tooltip nama mode). Boot inline menyelesaikan
+  pilihan tersimpan, atau preferensi sistem bila belum pernah
+  memilih — mode "Otomatis" dihapus dari UI dan logika.
+- **Audit kontras otomatis** (rasio WCAG, latar dikompositkan
+  berlapis): temuan nyata diperbaiki — label rail & nomor legend
+  formuler di mode gelap (teal → terang `#7dd3d8`), warna legend
+  & tombol nav staf yang tadinya navy-di-atas-navy (→ token teks),
+  badge KOMITE digelapkan (`teal-dark`). Hasil akhir: **0 temuan
+  di bawah ambang di 8 konteks (~660 sampel teks)**.
+- **Compact**: kartu Cutoff di Skema kini membentang penuh
+  (tidak menyisakan kotak kosong kanan-bawah); padding auth/gate
+  dan hero dirapatkan; placeholder memakai token muted yang
+  kontras di kedua tema.
+- Script boot tema di `<head>` dan seluruh halaman (header,
+  kartu, tabel, sidebar, modal) patuh pada `data-theme` yang sama.
+
 ## 2026-12-10 — Hapus lacak di header; Card Pelacakan SS lengkap di halaman (`fresh5`)
 
 - Form pencarian kode di header (`#global-search`) **dihapus** —

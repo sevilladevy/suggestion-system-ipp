@@ -440,3 +440,31 @@ input[type=file]::file-selector-button:hover{border-color:var(--teal);color:var(
 /* Card Pelacakan SS di halaman utama (pengganti pencarian header) */
 .fresh-track-card{border-top:5px solid var(--amber)}
 .fresh-track-card h2{font-size:22px}
+
+/* ---------- Audit snapshot: kontras & kepadatan (semua tema patuh pada token) ---------- */
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+.auth-wrap{padding:2px 0 8px}
+.gate-wrap{padding:4px 0 8px}
+.fresh-hero{padding:20px 22px}
+.fresh-hero-copy{gap:10px}
+main{padding-bottom:16px}
+:root[data-theme="dark"] a{color:#7dd3d8}
+:root[data-theme="dark"] .linklike{color:#7dd3d8}
+:root[data-theme="dark"] .dash-stat:nth-child(2) .dash-stat-value{color:#ffb25e}
+:root[data-theme="dark"] .dash-stat:nth-child(3) .dash-stat-value,
+:root[data-theme="dark"] .dash-stat:nth-child(6) .dash-stat-value{color:#5ee0a0}
+:root[data-theme="dark"] .dash-stat:nth-child(4) .dash-stat-value{color:#ff9d94}
+:root[data-theme="dark"] .dash-stat:nth-child(5) .dash-stat-value{color:#7dd3d8}
+:root[data-theme="dark"] .fresh-steps strong{color:var(--text)}
+:root[data-theme="dark"] .schedule-mini b{color:var(--text)}
+:root[data-theme="dark"] tbody td a{color:#7dd3d8}
+
+/* Perbaikan kontras hasil audit snapshot (mode gelap & badge komite) */
+.dash-badge.komite{background:var(--teal-dark);color:#fff}
+:root[data-theme="dark"] .fresh-rail-card h3 span{color:#7dd3d8}
+:root[data-theme="dark"] .fresh-group legend{color:var(--text)}
+:root[data-theme="dark"] .fresh-group legend b{color:#7dd3d8}
+:root[data-theme="dark"] .mainnav button{color:var(--text);background:var(--surface)}
+:root[data-theme="dark"] .mainnav button.active{background:var(--teal);color:#fff}
+:root[data-theme="dark"] .kv b{color:var(--text)}
+@media(min-width:1024px){ #tab-scheme .card:last-of-type{grid-column:1/-1} }
