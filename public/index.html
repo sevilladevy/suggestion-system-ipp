@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
 <link rel="manifest" href="/assets/favicon/site.webmanifest">
-<link rel="stylesheet" href="styles.css?v=20261210-rebuild9">
+<link rel="stylesheet" href="styles.css?v=20261210-fresh1">
 </head>
 <body>
 
@@ -54,92 +54,105 @@
 
   <!-- ===== HALAMAN PENGUSUL: FORMULIR + PANEL INFO ===== -->
   <section class="tab" id="tab-submit">
-    <div class="hero-banner">
-      <picture>
-        <source srcset="/assets/ipp-suggestion-banner.webp" type="image/webp">
-        <img src="/assets/ipp-suggestion-banner.jpg" alt="" aria-hidden="true">
-      </picture>
-      <div class="hero-banner-overlay">
-        <span class="hero-eyebrow">Kaizen • Continuous Improvement</span>
-        <h1>Ide Anda, Perbaikan Kita</h1>
-        <p>Setiap usulan kecil yang dilaksanakan bersama adalah perbaikan nyata. Ajukan satu ide, lacak statusnya dengan kode registrasi Anda — dari pengajuan sampai reward.</p>
-        <div class="hero-actions">
-          <a class="primary hero-cta" href="#suggest-form">✎ Ajukan Saran</a>
-          <button type="button" class="secondary" data-goto="list">⌕ Lihat &amp; Lacak Semua Saran</button>
-          <button type="button" class="secondary" id="hero-track-focus">⌕ Lacak dengan kode registrasi</button>
+    <div class="fresh-hero">
+      <div class="fresh-hero-copy">
+        <span class="fresh-eyebrow">Kaizen • Continuous Improvement</span>
+        <h1>Ide Anda,<br>Perbaikan <em>Kita</em>.</h1>
+        <p>Setiap usulan kecil yang dilaksanakan bersama adalah perbaikan nyata — lebih aman, lebih rapi, lebih efisien. Ajukan satu ide hari ini, lalu lacak statusnya dari pengajuan sampai reward.</p>
+        <div class="fresh-ctas">
+          <a class="fresh-btn fresh-btn-amber" href="#suggest-form">✎ Mulai Ajukan Saran</a>
+          <button type="button" class="fresh-btn fresh-btn-ghost" data-goto="list">⌕ Lihat Semua Saran</button>
+          <button type="button" class="fresh-btn fresh-btn-ghost" id="hero-track-focus">⌕ Lacak Kode Saya</button>
         </div>
-        <div class="hero-kpis" aria-label="Statistik pengajuan">
-          <div class="hero-kpi"><b id="hero-kpi-total">—</b><span>saran masuk</span></div>
-          <div class="hero-kpi"><b id="hero-kpi-impl">—</b><span>sudah diimplementasikan</span></div>
-          <div class="hero-kpi"><b id="hero-kpi-reward">—</b><span>reward dicairkan</span></div>
+        <div class="fresh-kpis" aria-label="Statistik pengajuan">
+          <div><b id="hero-kpi-total">—</b><span>saran masuk</span></div>
+          <div><b id="hero-kpi-impl">—</b><span>sudah diimplementasikan</span></div>
+          <div><b id="hero-kpi-reward">—</b><span>reward dicairkan</span></div>
         </div>
       </div>
+      <figure class="fresh-hero-media">
+        <picture>
+          <source srcset="/assets/ipp-suggestion-banner.webp" type="image/webp">
+          <img src="/assets/ipp-suggestion-banner.jpg" alt="Suggestion System IPP — Your Idea, Our Improvement" fetchpriority="high">
+        </picture>
+        <figcaption>Program Suggestion System PT Injeksi Plastik Pasifik — Together for Continuous Improvement.</figcaption>
+      </figure>
     </div>
 
-    <div class="home-grid">
-      <div class="card" id="form-card">
-        <h2 id="form-title">Formulir Saran Perbaikan</h2>
-        <p class="muted">Satu saran, satu topik. Tulis perbaikan yang Anda usulkan — bukan keluhan tanpa solusi dan bukan laporan kerusakan biasa (itu jalur maintenance / laporan K3).</p>
-        <form id="suggest-form" novalidate>
-          <label class="field-half">Nama *
-            <input name="name" required maxlength="100" placeholder="Contoh: Budi Santoso">
-          </label>
-          <label class="field-half">Bagian / Departemen *
-            <select name="department" id="department-select" required></select>
-          </label>
-          <label id="department-other-wrap" class="hidden field-half">Departemen Lainnya *
-            <input name="department_other" id="department-other" maxlength="100" placeholder="Tulis nama departemen">
-          </label>
-          <label class="field-half">Tema Improvement *
-            <select name="category" id="category-select" required></select>
-          </label>
-          <label class="field-full">Kondisi Saat Ini Yang Perlu Diperbaiki *
-            <textarea name="current_condition" rows="3" required maxlength="2000" placeholder="Contoh: Di area molding, scrap menumpuk di lantai dekat mesin molding lantai satu setiap akhir shift."></textarea>
-          </label>
-          <label class="field-full">Foto Kondisi Saat Ini (opsional) — otomatis dikompres maks. 250 KB
-            <input type="file" id="attachment-file" accept="image/jpeg,image/png,image/webp">
-          </label>
-          <input type="hidden" name="attachment" value="">
-          <div id="attachment-preview" class="hidden field-full" style="margin-bottom:10px">
-            <img id="attachment-preview-img" class="attachment-preview" alt="Preview bukti pendukung">
-            <div class="muted" id="attachment-preview-name" style="font-size:13px"></div>
-            <div class="muted" id="attachment-info" style="font-size:13px"></div>
-            <button type="button" class="secondary small" id="attachment-remove">Hapus Foto</button>
-          </div>
-          <label class="field-full">Ide Perbaikan *
-            <textarea name="proposal" rows="3" required maxlength="2000" placeholder="Contoh: Pasang tempat scrap beroda di setiap mesin dan jadwalkan pengangkutan dua kali per shift."></textarea>
-          </label>
-          <label class="field-full">Keuntungan / Benefit Setelah Perbaikan *
-            <textarea name="benefit" rows="2" required maxlength="1000" placeholder="Contoh: Area kerja lebih aman dan rapi, waktu bersih-bersih berkurang."></textarea>
-          </label>
-          <p class="error field-full" id="form-error"></p>
-          <button type="submit" class="primary full field-full" id="submit-btn">Kirim Saran</button>
-          <button type="button" class="secondary full hidden field-full" id="cancel-revise">Batalkan Revisi</button>
-        </form>
-      </div>
-
-      <div class="home-side">
-        <div class="card">
-          <h3>Cara Kerja — 4 Langkah</h3>
-          <ol class="mini-steps">
-            <li><span><b>Submit</b> — pengusul mengirim saran (6 field)</span></li>
-            <li><span><b>Keputusan Komite</b> — Approve / Reject + komentar</span></li>
-            <li><span><b>Implementasi</b> — sudah / belum dilaksanakan</span></li>
-            <li><span><b>Reward</b> — sudah / belum dicairkan</span></li>
+    <div class="fresh-main">
+      <aside class="fresh-rail">
+        <div class="fresh-rail-card">
+          <h3><span>Cara Kerja</span>4 Langkah</h3>
+          <ol class="fresh-steps">
+            <li><b>01</b><span><strong>Submit</strong><small>Pengusul mengirim 6 field perbaikan</small></span></li>
+            <li><b>02</b><span><strong>Keputusan Komite</strong><small>Approve / Reject + komentar</small></span></li>
+            <li><b>03</b><span><strong>Implementasi</strong><small>Sudah / belum dilaksanakan</small></span></li>
+            <li><b>04</b><span><strong>Reward</strong><small>Sudah / belum dicairkan</small></span></li>
           </ol>
         </div>
-        <div class="card">
-          <h3>Jadwal Periode</h3>
-          <ul class="schedule-mini">
-            <li><span>Cutoff pengajuan</span><b>Tanggal 25 • 17.00</b></li>
+        <div class="fresh-rail-card fresh-rail-schedule">
+          <h3><span>Jadwal Periode</span>Ingat Tanggalnya</h3>
+          <ul>
+            <li><span>Cutoff pengajuan</span><b>25 • 17.00</b></li>
             <li><span>Rapat komite</span><b>Maks. tanggal 7</b></li>
             <li><span>Pengumuman</span><b>Tanggal 10</b></li>
           </ul>
-          <p class="muted" style="font-size:13px;margin-top:8px">Saran sesudah cutoff dinilai pada periode berikutnya. Lacak status saran lewat kolom pencarian kode di header atas.</p>
+          <p>Sesudah cutoff, saran dinilai pada periode berikutnya. Lacak kapan saja lewat kolom pencarian kode di header atas.</p>
         </div>
+      </aside>
+
+      <div class="card fresh-form-card" id="form-card">
+        <span class="fresh-form-tag">Formulir Pengajuan</span>
+        <h2 id="form-title">Formulir Saran Perbaikan</h2>
+        <p class="muted">Satu saran, satu topik. Tulis perbaikan yang Anda usulkan — bukan keluhan tanpa solusi dan bukan laporan kerusakan biasa (itu jalur maintenance / laporan K3).</p>
+        <form id="suggest-form" novalidate>
+          <div class="fresh-field-row">
+            <label>Nama *
+              <input name="name" required maxlength="100" placeholder="Contoh: Budi Santoso">
+            </label>
+            <label>Bagian / Departemen *
+              <select name="department" id="department-select" required></select>
+            </label>
+          </div>
+          <label id="department-other-wrap" class="hidden">Departemen Lainnya *
+            <input name="department_other" id="department-other" maxlength="100" placeholder="Tulis nama departemen">
+          </label>
+          <fieldset class="fresh-group">
+            <legend><b>01</b> Kategori &amp; Kondisi</legend>
+            <label>Tema Improvement *
+              <select name="category" id="category-select" required></select>
+            </label>
+            <label>Kondisi Saat Ini Yang Perlu Diperbaiki *
+              <textarea name="current_condition" rows="3" required maxlength="2000" placeholder="Contoh: Di area molding, scrap menumpuk di lantai dekat mesin lantai satu setiap akhir shift."></textarea>
+            </label>
+            <label>Foto Kondisi Saat Ini <small class="muted">(opsional — otomatis dikompres maks. 250 KB)</small>
+              <input type="file" id="attachment-file" accept="image/jpeg,image/png,image/webp">
+            </label>
+            <input type="hidden" name="attachment" value="">
+            <div id="attachment-preview" class="hidden">
+              <img id="attachment-preview-img" class="attachment-preview" alt="Preview bukti pendukung">
+              <div class="muted" id="attachment-preview-name" style="font-size:13px"></div>
+              <div class="muted" id="attachment-info" style="font-size:13px"></div>
+              <button type="button" class="secondary small" id="attachment-remove">Hapus Foto</button>
+            </div>
+          </fieldset>
+          <fieldset class="fresh-group">
+            <legend><b>02</b> Usulan Anda</legend>
+            <label>Ide Perbaikan *
+              <textarea name="proposal" rows="3" required maxlength="2000" placeholder="Contoh: Pasang tempat scrap beroda di setiap mesin dan jadwalkan pengangkutan dua kali per shift."></textarea>
+            </label>
+            <label>Keuntungan / Benefit Setelah Perbaikan *
+              <textarea name="benefit" rows="2" required maxlength="1000" placeholder="Contoh: Area kerja lebih aman dan rapi, waktu bersih-bersih berkurang."></textarea>
+            </label>
+          </fieldset>
+          <p class="error" id="form-error"></p>
+          <button type="submit" class="fresh-submit" id="submit-btn">Kirim Saran →</button>
+          <button type="button" class="secondary full hidden" id="cancel-revise">Batalkan Revisi</button>
+        </form>
       </div>
 
-      <div class="card hidden" id="success-card">
+      <div class="card hidden fresh-success" id="success-card">
+        <span class="fresh-form-tag">Terkirim</span>
         <h2>Saran Terkirim</h2>
         <p class="muted">Nomor registrasi Anda:</p>
         <div class="pass-code" id="success-code"></div>
@@ -615,6 +628,6 @@
 
 <footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement</footer>
 
-<script src="app.js?v=20261210-rebuild9"></script>
+<script src="app.js?v=20261210-fresh1"></script>
 </body>
 </html>

@@ -2,6 +2,32 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Halaman `/` dibangun ulang dari nol dengan UI fresh (`fresh1`)
+
+- Mengoreksi pendekatan sebelumnya (memulihkan UI lama + hero):
+  markup halaman `/` kini **ditulis ulang dari nol** dengan
+  komposisi editorial baru, bukan memakai kembali struktur lama:
+  - **Hero split**: kolom teks besar ("Ide Anda, Perbaikan
+    *Kita*." dengan aksen emas) + CTA + KPI publik di kiri;
+    banner IPP asli (WebP `<picture>` + fallback JPG) sebagai
+    kartu media di kanan dengan caption — bukan background.
+  - **Formulir bertahap**: grup berfieldset bernomor
+    ("01 Kategori & Kondisi", "02 Usulan Anda"), baris Nama +
+    Departemen di atasnya, tombol Kirim emas full-width.
+  - **Rail kiri lengket** (desktop): *Cara Kerja 4 Langkah*
+    bernomor 01-04 dan *Jadwal Periode* ringkas.
+  - Tabel Log Pengajuan tidak berubah fungsi (baris dinamis,
+    pagination, terbaru dulu, klik → modal detail).
+- ID & nama field formulir dipertahankan persis (kontrak
+  `app.js`), sehingga seluruh perilaku (kompresi foto, revisi,
+  sukses, modal lacak) tidak berubah. Aset naik versi `fresh1`.
+- Satu cacat layout dari screenshot pertama (grid CSS lama
+  `#form-card form` membuat fieldset miring bertumpuk) diperbaiki
+  dengan override ber-ID sebelum rilis.
+- Verifikasi Playwright: **24/24 PASS** desktop + mobile;
+  screenshot desktop/mobile diperiksa manual (hero, form
+  bertahap, rail, dan log terbaca bersih); data uji dibersihkan.
+
 ## 2026-12-10 — Halaman `/` dibangun: hero banner IPP + KPI publik + logo berkas (`rebuild9`)
 
 - Fondasi frontend terakhir (rebuild8 + toggle tema, commit
