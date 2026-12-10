@@ -621,10 +621,8 @@ if (_globalSearch) _globalSearch.addEventListener('submit', (e) => {
   const v = ($('#global-search-input').value || '').trim();
   if (!v) return;
   if (/^SS-IPP-\d{6}-\d{3}$/i.test(v)) {
-    showTab('submit', false);
     $('#track-code').value = v.toUpperCase();
-    const btn = $('#track-btn');
-    if (btn) btn.click();
+    trackByCode();
   } else {
     showTab('list', true);
     const q = $('#filter-q');
@@ -632,6 +630,11 @@ if (_globalSearch) _globalSearch.addEventListener('submit', (e) => {
     listPage = 1;
     loadList();
   }
+});
+const _heroTrackFocus = $('#hero-track-focus');
+if (_heroTrackFocus) _heroTrackFocus.addEventListener('click', () => {
+  const inp = $('#global-search-input');
+  if (inp) { inp.focus(); inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 });
 function applyRoleVisibility() {
   const staff = isStaff();
@@ -774,8 +777,20 @@ $('#register-form').addEventListener('submit', async (e) => {
   } catch (err) { $('#register-error').textContent = err.message; }
 });
 
-// --- Lacak Saran by Kode (main page, tanpa membuka Daftar Saran) ---
+// --- Lacak Saran by Kode: satu pintu masuk (pencarian header), hasil tampil sebagai modal ---
+function openTrackModal() {
+  const card = $('#track-card'), bd = $('#track-backdrop');
+  if (card) card.classList.remove('hidden');
+  if (bd) bd.classList.remove('hidden');
+}
+function closeTrackModal() {
+  const card = $('#track-card'), bd = $('#track-backdrop');
+  if (card) card.classList.add('hidden');
+  if (bd) bd.classList.add('hidden');
+  $('#track-result').classList.add('hidden');
+}
 async function trackByCode() {
+  openTrackModal();
   const code = $('#track-code').value.trim();
   $('#track-error').textContent = '';
   $('#track-result').classList.add('hidden');
@@ -801,12 +816,25 @@ async function trackByCode() {
     $('#track-revise').classList.toggle('hidden', !canRevise);
     $('#track-pdf').classList.toggle('hidden', !(s.can_pdf || (lastCreatedId === s.id && lastPdfToken)));
     $('#track-result').classList.remove('hidden');
-    $('#track-result').scrollIntoView({ behavior: 'smooth' });
   } catch (e) { $('#track-error').textContent = e.message; }
 }
-$('#track-btn').addEventListener('click', trackByCode);
-$('#track-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); trackByCode(); } });
-$('#track-close').addEventListener('click', () => $('#track-result').classList.add('hidden'));
+$('#track-close').addEventListener('click', closeTrackModal);
+const _trackX = $('#track-x');
+if (_trackX) _trackX.addEventListener('click', closeTrackModal);
+const _successTrack = $('#success-track');
+if (_successTrack) _successTrack.addEventListener('click', () => {
+  const inp = $('#global-search-input');
+  if (inp) inp.value = $('#success-code').textContent || '';
+  trackByCode();
+});
+const _trackBd = $('#track-backdrop');
+if (_trackBd) _trackBd.addEventListener('click', closeTrackModal);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const tc = $('#track-card');
+    if (tc && !tc.classList.contains('hidden')) closeTrackModal();
+  }
+});
 $('#track-revise').addEventListener('click', () => { if (currentDetail) prefillFormForRevision(currentDetail); });
 $('#track-pdf').addEventListener('click', () => {
   if (!currentDetail) return;

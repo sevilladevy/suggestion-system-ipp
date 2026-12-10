@@ -2,6 +2,27 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Hapus duplikasi Lacak Saran: satu pintu (header), hasil sebagai modal
+
+- Kartu "#track-card" sebagai blok halaman **dihapus**: kolom kode +
+  tombol Lacak di kartu itu duplikasi pencarian global di header.
+- Hasil lacak (timeline 4 langkah, rincian reward, tombol Revisi/PDF)
+  kini tampil sebagai **modal** (`track-modal` + backdrop, Tutup ×,
+  Esc, klik backdrop) yang dibuka dari pencarian header; input kode
+  di modal menjadi hidden dan hanya diisi dari header.
+- Tombol hero "Lacak dengan kode registrasi" kini memfokuskan kolom
+  pencarian header (bukan lagi anchor ke kartu); kartu sukses kirim
+  mendapat tombol "⌕ Lacak Saran Ini" yang langsung membuka modal
+  berisi saran yang baru terkirim.
+- Referensi JS ke tombol lama (`#track-btn`) dibersihkan; aset versi
+  `?v=20261210-prof2`.
+- Verifikasi lokal: `node --check` lolos, keseimbangan kurung CSS 0,
+  `/healthz` `{"ok":true,"store":"json"}`; halaman tidak lagi memuat
+  `#track-btn`, memuat `track-modal`/`success-track`/
+  `hero-track-focus`; buat saran uji → `SS-IPP-202612-001` → lookup
+  kode yang dipakai modal menemukan saran itu (status Diajukan);
+  data uji lokal dibersihkan.
+
 ## 2026-12-10 — Professional rebuild v4: header terang, hero strip, cache-busting
 
 - Akar keluhan "tidak ada perubahan": aset dimuat tanpa versi sehingga
