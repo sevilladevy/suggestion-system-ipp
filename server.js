@@ -604,10 +604,10 @@ function validateAttachmentUpload(attachment) {
   return null;
 }
 function participationReward(score) {
-  if (score <= 1) return 0;   // dikembalikan untuk dilengkapi (maks. 7 hari kerja)
-  if (score === 2) return 5000;
-  if (score <= 4) return 10000;
-  return 15000;
+  // FLAT Rp5.000 bila saran layak (skor kelengkapan >= 2); skor 0-1 = Rp0,
+  // dikembalikan untuk dilengkapi (maks. 7 hari kerja).
+  if (score <= 1) return 0;
+  return 5000;
 }
 function acceptedReward(total) {
   if (total >= 80) return 200000;   // Sangat Baik (80-100) + sertifikat
@@ -680,10 +680,8 @@ const SCHEME = {
     'Keuntungan / benefit memadai (min. 3 kata)',
   ],
   participation_table: [
-    { score: '0-1', reward: 0, note: 'Dikembalikan untuk dilengkapi (maks. 7 hari kerja)' },
-    { score: '2', reward: 5000, note: 'Voucher / poin' },
-    { score: '3-4', reward: 10000, note: 'Voucher / poin' },
-    { score: '5-6', reward: 15000, note: 'Voucher / poin' },
+    { score: '0-1', reward: 0, note: 'Tidak layak — dikembalikan untuk dilengkapi (maks. 7 hari kerja)' },
+    { score: '2-6', reward: 5000, note: 'Flat Rp5.000 (voucher / poin) bila saran layak' },
   ],
   participation_note: 'Dinilai Admin pada Verifikasi Lapis 1, dicatat dan dapat diaudit. Maks. 2 saran berbayar per orang per bulan; saran ke-3 dan seterusnya tidak mendapat reward Partisipasi.',
   rewards: {
@@ -696,7 +694,7 @@ const SCHEME = {
       { condition: 'Safety: menghilangkan risiko tinggi, tidak terhitung sebagai uang', reward: 500000, note: 'Flat, dinilai HSE' },
     ],
     terbaik_bulanan: [
-      { juara: 1, reward: 150000 }, { juara: 2, reward: 100000 }, { juara: 3, reward: 50000 },
+      { juara: 1, reward: 100000 }, { juara: 2, reward: 75000 }, { juara: 3, reward: 50000 },
     ],
     terbaik_tahunan: [
       { juara: 1, reward: 300000 }, { juara: 2, reward: 200000 }, { juara: 3, reward: 100000 },

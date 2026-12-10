@@ -103,10 +103,9 @@ function isValidUrl(v) {
 }
 function attachmentOk(v) { return isValidImageDataUri(v) || isValidUrl(v); }
 function participationReward(score) {
+  // FLAT Rp5.000 bila saran layak (skor kelengkapan >= 2); skor 0-1 = Rp0.
   if (score <= 1) return 0;
-  if (score === 2) return 5000;
-  if (score <= 4) return 10000;
-  return 15000;
+  return 5000;
 }
 function acceptedReward(total) {
   if (total >= 80) return 200000;

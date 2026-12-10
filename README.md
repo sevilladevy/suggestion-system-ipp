@@ -52,11 +52,11 @@ Finance/GA.
 **Reward:**
 | Tingkat | Nominal |
 |---|---|
-| Partisipasi | Rp5.000 - Rp15.000 voucher/poin, dari skor kelengkapan 0-6 (0-1 = Rp0, dikembalikan maks. 7 hari kerja; 2 = Rp5.000; 3-4 = Rp10.000; 5-6 = Rp15.000). Dinilai Admin di Verifikasi Lapis 1, dapat diaudit. Maks. 2 saran berbayar per orang per bulan. |
+| Partisipasi | Rp5.000 flat (voucher/poin) bila saran layak, dari skor kelengkapan 0-6 (0-1 = Rp0, dikembalikan maks. 7 hari kerja; 2-6 = Rp5.000). Dinilai Admin di Verifikasi Lapis 1, dapat diaudit. Maks. 2 saran berbayar per orang per bulan. |
 | Diterima — Baik (60-79) | Rp100.000 + sertifikat |
 | Diterima — Sangat Baik (80-100) | Rp200.000 + sertifikat |
 | Terbukti berdampak | Tambahan: hemat < Rp5 jt/thn Rp250.000; Rp5-20 jt/thn Rp750.000; > Rp20 jt/thn 5% maks. Rp3.000.000; Safety risiko tinggi Rp500.000 flat (dinilai HSE) |
-| Terbaik Bulanan | Juara 1 Rp150.000, Juara 2 Rp100.000, Juara 3 Rp50.000 + sertifikat |
+| Terbaik Bulanan | Juara 1 Rp100.000, Juara 2 Rp75.000, Juara 3 Rp50.000 + sertifikat |
 | Terbaik Tahunan | Juara 1 Rp300.000, Juara 2 Rp200.000, Juara 3 Rp100.000 + piagam |
 | Saran tim (maks. 3 orang) | Reward dibagi rata |
 
