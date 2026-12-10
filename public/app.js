@@ -172,16 +172,17 @@ function initDashCollapsed() {
 }
 
 // --- Tabs — nav hanya tampil di halaman staf (/monitor, /admin) ---
-const TAB_PATHS = { submit: '/', list: '/monitor', scheme: '/skema', admin: '/admin' };
+const TAB_PATHS = { submit: '/', list: '/monitor', scheme: '/skema', admin: '/admin', login: '/login', register: '/register' };
 function showTab(name, push) {
-  if (!['submit', 'list', 'scheme', 'admin'].includes(name)) name = 'submit';
+  if (!['submit', 'list', 'scheme', 'admin', 'login', 'register'].includes(name)) name = 'submit';
   const nav = $('.mainnav');
-  // Di halaman pengusul (/) nav disembunyikan sepenuhnya — tidak ada
-  // button.active di main page. Nav hanya tampil di halaman staf.
+  // Di halaman pengusul (/) dan halaman auth (/login, /register) nav
+  // disembunyikan sepenuhnya — tidak ada button.active di main page.
+  // Nav hanya tampil di halaman staf (/monitor, /skema, /admin).
   // nav sudah hidden di HTML sejak awal (tanpa menunggu JS) supaya tidak
   // berkedip saat load; di sini hanya diputuskan tampil/tidak per tab.
   if (nav) {
-    if (name === 'submit') {
+    if (name === 'submit' || name === 'login' || name === 'register') {
       nav.setAttribute('hidden', '');
       nav.style.display = 'none';
     } else {
@@ -189,9 +190,11 @@ function showTab(name, push) {
       nav.style.display = 'flex';
     }
   }
-  $$('.mainnav button').forEach((x) => x.classList.toggle('active', name !== 'submit' && x.dataset.tab === name));
+  $$('.mainnav button').forEach((x) => x.classList.toggle('active', !['submit', 'login', 'register'].includes(name) && x.dataset.tab === name));
   $$('.tab').forEach((t) => t.classList.remove('active'));
-  $('#tab-' + name).classList.add('active');
+  const tabId = (name === 'login' || name === 'register') ? 'tab-auth' : 'tab-' + name;
+  $('#' + tabId).classList.add('active');
+  if (name === 'login' || name === 'register') setAuthMode(name);
   if (name === 'list') loadList();
   if (name === 'scheme') renderScheme();
   if (name === 'admin') { applyRoleVisibility(); if (isStaff()) loadDashboard(); if (isAdmin()) { loadUsers(); } }
@@ -202,7 +205,7 @@ function showTab(name, push) {
 $$('.mainnav button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab, true)));
 $$('[data-goto]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.goto, true)));
 (function initTab() {
-  const fromPath = { '/admin': 'admin', '/monitor': 'monitor', '/monitoring': 'monitor', '/daftar': 'list', '/skema': 'scheme', '/ajukan': 'submit' }[location.pathname];
+  const fromPath = { '/admin': 'admin', '/monitor': 'list', '/monitoring': 'list', '/daftar': 'list', '/skema': 'scheme', '/ajukan': 'submit', '/login': 'login', '/register': 'register' }[location.pathname];
   const fromHash = (location.hash || '').replace('#', '');
   showTab(fromPath || fromHash || 'submit', false);
 })();
@@ -252,6 +255,9 @@ async function loadScheme() {
   const ddept = $('#dash-department');
   if (ddept) ddept.innerHTML = '<option value="">Semua departemen</option>' + departments
     .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+  const fdept = $('#filter-department');
+  if (fdept) fdept.innerHTML = '<option value="">Semua departemen</option>' + departments
+    .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
   // Panel penilaian sederhana tidak memakai skor komite lagi.
 }
 function toggleDepartmentOther() {
@@ -267,11 +273,11 @@ function toggleDepartmentOther() {
 function renderScheme() {
   if (!scheme) return;
   $('#scheme-categories').innerHTML = scheme.categories.map((c) =>
-    `<p><b>${escapeHtml(c.name)}</b><br><span class="muted">${escapeHtml(c.example)}</span></p>`).join('');
+    `<div class="theme-card"><span class="theme-ico">${escapeHtml(c.name.charAt(0))}</span><div><b>${escapeHtml(c.name)}</b><span class="muted">${escapeHtml(c.example)}</span></div></div>`).join('');
   $('#scheme-workflow').innerHTML = scheme.workflow.map((w) =>
-    `<li data-n="${w.n}"><b>${w.n}. ${escapeHtml(w.name)}</b> — ${escapeHtml(w.actor)}<br><span class="muted">${escapeHtml(w.sla)}</span></li>`).join('');
+    `<div class="flow-step"><span class="flow-num">${w.n}</span><b>${escapeHtml(w.name)}</b><span class="muted">${escapeHtml(w.actor)}</span><span class="flow-sla">${escapeHtml(w.sla)}</span></div>`).join('');
   $('#scheme-komite').innerHTML = (scheme.peran_komite || []).map((v) =>
-    `<p><b>${escapeHtml(v.name)}</b><br>${escapeHtml(v.detail)}</p>`).join('');
+    `<div class="role-card"><b>${escapeHtml(v.name)}</b><span class="muted">${escapeHtml(v.detail)}</span></div>`).join('');
   $('#scheme-participation').innerHTML = scheme.participation_table.map((r) =>
     `<tr><td>${escapeHtml(r.score)}</td><td>${fmtRp(r.reward)}</td><td>${escapeHtml(r.note)}</td></tr>`).join('') +
     scheme.completeness_items.map((it, i) => `<tr><td colspan="3">${i + 1}. ${escapeHtml(it)} — 1 poin</td></tr>`).join('');
@@ -515,6 +521,11 @@ function updateAuthUI() {
   }
   const mineWrap = $('#filter-mine-wrap');
   if (mineWrap) mineWrap.classList.toggle('hidden', !currentUser);
+  const listBadge = $('#list-role-badge');
+  if (listBadge) {
+    listBadge.textContent = currentUser ? `${roleLabel(currentUser.role)}: ${currentUser.name}` : 'Publik — daftar terbuka untuk semua';
+    listBadge.className = 'role-badge ' + (isAdmin() ? 'gold' : isStaff() ? 'teal' : 'grey');
+  }
   // Pengusul yang login: isi Nama otomatis dari akunnya (bila form masih kosong).
   if (currentUser && currentUser.name) {
     const nameInput = document.querySelector('#suggest-form [name="name"]');
@@ -534,6 +545,14 @@ function applyRoleVisibility() {
   // Panel Admin & Komite hanya untuk Komite/Admin.
   const gate = $('#admin-gate');
   if (gate) gate.classList.toggle('hidden', staff);
+  const gateDesc = $('#admin-gate-desc');
+  const gateLogin = $('#admin-gate-login');
+  if (gateDesc) {
+    gateDesc.textContent = !currentUser
+      ? 'Panel ini hanya untuk Komite dan Admin. Silakan login dulu dengan akun Komite/Admin.'
+      : `Anda login sebagai ${currentUser.name} (${roleLabel(currentUser.role)}). Halaman ini hanya untuk Komite dan Admin — hubungi Admin bila Anda perlu akses Komite.`;
+  }
+  if (gateLogin) gateLogin.classList.toggle('hidden', !!currentUser && !staff);
   const panelWrap = $('#admin-panel');
   if (panelWrap && !staff) panelWrap.classList.add('hidden');
   // Dashboard eksklusif: hanya tampil untuk staf yang login; gate login
@@ -554,6 +573,20 @@ function applyRoleVisibility() {
     if (uid) uid.textContent = `${currentUser.username}${currentUser.department ? ' • ' + currentUser.department : ''}`;
     const title = $('#dash-title');
     if (title) title.textContent = admin ? 'Dashboard Administrator' : 'Dashboard Komite';
+    const roleDesc = $('#dash-role-desc');
+    if (roleDesc) roleDesc.textContent = admin
+      ? 'Akses penuh: verifikasi, pengguna, import, laporan.'
+      : 'Penilaian: komentar, Approve / Reject, implementasi & reward.';
+    const headBadge = $('#dash-header-badge');
+    if (headBadge) {
+      headBadge.textContent = admin ? 'ADMINISTRATOR' : 'KOMITE';
+      headBadge.className = 'role-badge ' + (admin ? 'gold' : 'teal');
+    }
+    const panelBadge = $('#panel-role-badge');
+    if (panelBadge) {
+      panelBadge.textContent = admin ? 'ADMINISTRATOR' : 'KOMITE';
+      panelBadge.className = 'role-badge ' + (admin ? 'gold' : 'teal');
+    }
     const meta = $('#dash-meta');
     if (meta) {
       const now = new Date();
@@ -572,15 +605,20 @@ function applyRoleVisibility() {
   // Bila staf sudah login dan sedang di tab admin, muat data dashboard.
   if (staff && $('#tab-admin') && $('#tab-admin').classList.contains('active')) loadDashboard();
 }
-function showAuth(mode) {
-  $('#auth-card').classList.remove('hidden');
-  $('#auth-title').textContent = mode === 'register' ? 'Daftar Akun Pengusul' : 'Masuk';
+function setAuthMode(mode) {
+  $('#auth-title').textContent = mode === 'register' ? 'Daftar Akun' : 'Masuk';
+  const sub = $('#auth-subtitle');
+  if (sub) sub.textContent = mode === 'register'
+    ? 'Buat akun Pengusul dengan NIK — akun Komite hanya dibuat oleh Admin.'
+    : 'Masuk dengan NIK (pengusul) atau username (komite/admin).';
   $('#login-form').classList.toggle('hidden', mode !== 'login');
   $('#register-form').classList.toggle('hidden', mode !== 'register');
-  $('#form-card').classList.add('hidden');
-  $('#success-card').classList.add('hidden');
-  showTab('submit', false);
-  $('#auth-card').scrollIntoView({ behavior: 'smooth' });
+  const tl = $('#auth-tab-login'), tr = $('#auth-tab-register');
+  if (tl) tl.classList.toggle('active', mode === 'login');
+  if (tr) tr.classList.toggle('active', mode === 'register');
+}
+function showAuth(mode) {
+  showTab(mode === 'register' ? 'register' : 'login', true);
 }
 $('#btn-login').addEventListener('click', () => showAuth('login'));
 const _dashBtn = $('#btn-dashboard');
@@ -610,8 +648,6 @@ $('#login-form').addEventListener('submit', async (e) => {
   const f = new FormData(e.target);
   try {
     currentUser = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username: f.get('username'), password: f.get('password') }) });
-    $('#auth-card').classList.add('hidden');
-    $('#form-card').classList.remove('hidden');
     updateAuthUI(); loadList();
     // Admin/Komite tidak perlu mengetik /admin manual lagi: setelah
     // login berhasil langsung masuk dashboard. Pengusul tetap di main page.
@@ -628,9 +664,8 @@ $('#register-form').addEventListener('submit', async (e) => {
       name: f.get('name'), nik: f.get('nik'), department: f.get('department'),
       department_other: f.get('department_other') || '', password: f.get('password'),
     }) });
-    $('#auth-card').classList.add('hidden');
-    $('#form-card').classList.remove('hidden');
     updateAuthUI(); loadList();
+    showTab('submit', true);
   } catch (err) { $('#register-error').textContent = err.message; }
 });
 
@@ -679,31 +714,48 @@ async function loadList() {
   const q = $('#filter-q').value.trim();
   const status = $('#filter-status').value;
   const category = $('#filter-category').value;
+  const periodEl = $('#filter-period');
+  const period = periodEl ? periodEl.value.trim() : '';
+  const deptEl = $('#filter-department');
+  const dept = deptEl ? deptEl.value : '';
   const params = new URLSearchParams();
   if (q) params.set('q', q);
   if (status) params.set('status', status);
   if (category) params.set('category', category);
+  if (period) params.set('period', period);
   const mineBox = $('#filter-mine');
   if (mineBox && mineBox.checked && currentUser) params.set('mine', '1');
   suggestions = await api('/api/suggestions' + (params.toString() ? '?' + params.toString() : ''));
+  // Filter Departemen di client: API tidak punya parameter department.
+  // Departemen bebas (di luar dropdown) tetap cocok bila sama persis.
+  let rows = suggestions;
+  if (dept) rows = rows.filter((s) => s.department === dept);
   const el = $('#suggestion-list');
-  if (!suggestions.length) {
-    el.innerHTML = '<p class="muted">Belum ada saran. Jadilah yang pertama mengajukan.</p>';
+  const cnt = $('#list-count');
+  if (cnt) cnt.textContent = `${rows.length} saran${suggestions.length !== rows.length ? ` (dari ${suggestions.length})` : ''}`;
+  if (!rows.length) {
+    el.innerHTML = '<p class="muted">Belum ada saran yang cocok dengan filter. Ubah filter atau jadilah yang pertama mengajukan.</p>';
     return;
   }
-  el.innerHTML = suggestions.map((s) => `
-    <div class="suggestion" data-id="${s.id}">
+  el.innerHTML = rows.map((s) => `
+    <article class="suggestion" data-id="${s.id}">
+      <div class="suggestion-top"><span class="code-chip">${escapeHtml(s.code)}</span>${statusBadge(s.status)}<span class="badge teal">${escapeHtml(categoryName(s.category))}</span></div>
       <h3>${escapeHtml(s.title)}</h3>
-      <div>${statusBadge(s.status)} <span class="badge teal">${escapeHtml(categoryName(s.category))}</span> <span class="badge">${escapeHtml(s.code)}</span></div>
-      <div class="meta">${escapeHtml(s.name)} • ${escapeHtml(s.department)} • Periode ${escapeHtml(s.period_label)} • ${fmtDate(s.created_at)}</div>
-      <div class="meta">Implementasi: <b>${implLabel(s.implementation_status)}</b> • Reward: <b>${implLabel(s.reward_status)}</b> • Total: <b>${fmtRp(s.total_reward)}</b></div>
-    </div>`).join('');
+      <p class="meta">${escapeHtml(s.name)} • ${escapeHtml(s.department)} • Periode ${escapeHtml(s.period_label)} • ${fmtDate(s.created_at)}</p>
+      <div class="suggestion-foot">
+        <span class="pill">Implementasi: <b>${implLabel(s.implementation_status)}</b></span>
+        <span class="pill">Reward: <b>${implLabel(s.reward_status)}</b></span>
+        <span class="suggestion-total">${fmtRp(s.total_reward)}</span>
+      </div>
+    </article>`).join('');
   $$('#suggestion-list .suggestion').forEach((card) => card.addEventListener('click', () => openDetail(Number(card.dataset.id))));
 }
 $('#refresh-list').addEventListener('click', loadList);
 $('#filter-q').addEventListener('input', loadList);
 $('#filter-status').addEventListener('change', loadList);
 $('#filter-category').addEventListener('change', loadList);
+$('#filter-department').addEventListener('change', loadList);
+$('#filter-period').addEventListener('change', loadList);
 $('#filter-mine').addEventListener('change', loadList);
 $('#export-csv').addEventListener('click', () => {
   if (!isStaff()) { alert('Unduh CSV hanya untuk Komite dan Admin. Silakan login dulu.'); return; }
@@ -757,6 +809,8 @@ function openDetail(id) {
   $('#detail-card').scrollIntoView({ behavior: 'smooth' });
 }
 $('#detail-close').addEventListener('click', () => $('#detail-card').classList.add('hidden'));
+const _dcTop = $('#detail-close-top');
+if (_dcTop) _dcTop.addEventListener('click', () => $('#detail-card').classList.add('hidden'));
 $('#detail-pdf').addEventListener('click', () => {
   if (!currentDetail) return;
   let url = `/api/suggestions/${currentDetail.id}/pdf`;
@@ -872,14 +926,18 @@ async function loadUsers() {
   try {
     const users = await api('/api/auth/users');
     $('#user-list').innerHTML = users.map((u) => `
-      <div class="suggestion" data-id="${u.id}">
-        <b>${escapeHtml(u.name)}</b> — ${escapeHtml(u.username)} • ${roleLabel(u.role)} • ${escapeHtml(u.department || '-')} • ${u.active ? 'Aktif' : 'Nonaktif'}
-        <div class="row" style="margin-top:8px">
-          <button class="secondary" data-act="toggle">${u.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-          <button class="secondary" data-act="reset">Reset Password</button>
+      <div class="user-row" data-id="${u.id}">
+        <div class="user-info">
+          <b>${escapeHtml(u.name)}</b>
+          <span class="muted">${escapeHtml(u.username)} • ${roleLabel(u.role)} • ${escapeHtml(u.department || '-')}</span>
+        </div>
+        <span class="badge ${u.active ? 'green' : 'grey'}">${u.active ? 'Aktif' : 'Nonaktif'}</span>
+        <div class="row user-actions">
+          <button class="secondary small" data-act="toggle">${u.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+          <button class="secondary small" data-act="reset">Reset Password</button>
         </div>
       </div>`).join('') || '<p class="muted">Belum ada pengguna.</p>';
-    $$('#user-list .suggestion').forEach((card) => {
+    $$('#user-list .user-row').forEach((card) => {
       const id = Number(card.dataset.id);
       card.querySelector('[data-act="toggle"]').addEventListener('click', async () => {
         const u = users.find((x) => x.id === id);
@@ -917,12 +975,17 @@ $('#report-load').addEventListener('click', async () => {
     const r = await api('/api/report' + (period ? `?period=${encodeURIComponent(period)}` : ''));
     const kv = (obj) => Object.entries(obj).map(([k, v]) => `${escapeHtml(k)}: <b>${v}</b>`).join('<br>') || '-';
     $('#report-output').innerHTML = `
-      <p><b>Periode ${escapeHtml(r.period_label)}</b> — Total saran: <b>${r.total}</b> • Selesai: <b>${r.selesai}</b></p>
-      <p><b>Per Status</b><br>${kv(r.by_status)}</p>
+      <div class="kv report-grid">
+        <div><b>Periode</b><br>${escapeHtml(r.period_label)}</div>
+        <div><b>Total Saran</b><br>${r.total}</div>
+        <div><b>Selesai</b><br>${r.selesai}</div>
+        <div><b>Implementasi Sudah</b><br>${r.implemented || 0}</div>
+        <div><b>Reward Sudah</b><br>${r.rewarded || 0}</div>
+        <div><b>Total Reward (partisipasi)</b><br>${fmtRp(r.total_reward)}</div>
+      </div>
+      <p style="margin-top:12px"><b>Per Status</b><br>${kv(r.by_status)}</p>
       <p><b>Per Departemen</b><br>${kv(r.by_department)}</p>
-      <p><b>Per Tema Improvement</b><br>${Object.entries(r.by_category).map(([k, v]) => `${escapeHtml(categoryName(k))}: <b>${v}</b>`).join('<br>') || '-'}</p>
-      <p>Implementasi Sudah: <b>${r.implemented || 0}</b> • Reward Sudah: <b>${r.rewarded || 0}</b></p>
-      <p>Total reward terhitung (partisipasi): <b>${fmtRp(r.total_reward)}</b></p>`;
+      <p><b>Per Tema Improvement</b><br>${Object.entries(r.by_category).map(([k, v]) => `${escapeHtml(categoryName(k))}: <b>${v}</b>`).join('<br>') || '-'}</p>`;
   } catch (e) { $('#report-output').innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`; }
 });
 

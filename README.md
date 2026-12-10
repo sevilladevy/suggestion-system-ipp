@@ -231,12 +231,35 @@ supaya tidak berkedip) dan tidak ada `button.active` di tab pengusul.
 Komite, tabel Skema & Reward lengkap, filter status/kategori, Export CSV,
 Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
 
-- `/monitor` — Daftar Saran (pencarian, filter status/kategori, detail +
-  alur 4 langkah, rincian reward). Dibuka langsung atau dari nav staf.
-- `/skema` — Skema & Reward lengkap (dibuka lewat tautan footer main page
-  atau nav staf).
+- `/login` dan `/register` — halaman Masuk / Daftar Akun sebagai tab
+  sendiri (bukan lagi kartu kecil terselip di main page): kartu terpusat
+  maks. 480px dengan logo IPP, judul "Masuk" / "Daftar Akun", segmented
+  control Masuk | Daftar Akun, field NIK + password (+ Nama/Departemen
+  di register) dengan label di atas input, tombol submit full-width,
+  pesan error dekat field, catatan peran (Pengusul daftar sendiri,
+  Komite dibuat Admin, Administrator akses penuh), dan tautan kembali
+  ke Main Page. Nav staf disembunyikan di kedua halaman ini, sama
+  seperti main page. Setelah login, Admin/Komite langsung masuk
+  dashboard, Pengusul tetap di main page.
+- `/monitor` — Daftar Saran dengan judul halaman + badge role yang
+  aktif (Publik / Pengusul / Komite / Administrator) dan hitungan
+  "N saran". Filter dalam satu bar filter-card: Cari, Status, Tema,
+  Departemen, Periode (YYYY-MM). Kartu saran: chip kode, badge status,
+  badge tema, judul, nama • departemen • periode • tanggal, dan baris
+  bawah berisi pil Implementasi Sudah/Belum, Reward Sudah/Belum, dan
+  total reward. Klik kartu membuka detail dengan alur 4 langkah.
+- `/skema` — Skema & Reward sebagai kartu-kartu visual: alur 4 langkah
+  sebagai stepper horizontal (Submit → Keputusan Komite → Implementasi
+  → Reward), 7 Tema Improvement sebagai kartu dengan contoh, Peran
+  Komite sebagai kartu, tabel Reward Partisipasi flat Rp5.000 (skor
+  2-6, Ditolak Rp0) dengan baris Rp5.000 disorot, tabel Reward, dan
+  Cutoff Periode Bulanan. Tidak ada lagi Terbaik Bulanan/Tahunan, skor
+  komite 100, atau reward Diterima/Terbukti.
 - `/admin` — **Dashboard Admin/Komite eksklusif** (wajib login role
-  Komite/Admin; tanpa login hanya tampil gate login). **Admin/Komite
+  Komite/Admin; tanpa login hanya tampil gate login berupa kartu
+  terpusat dengan logo IPP, deskripsi, dan tombol Masuk; pengusul biasa
+  yang login dan membuka /admin melihat pesan yang menjelaskan bahwa
+  halaman ini hanya untuk Komite dan Admin, bukan gate "login dulu"). **Admin/Komite
   tidak perlu mengetik `/admin` manual:** setelah login berhasil dari
   tombol Masuk di mana pun, otomatis diarahkan ke dashboard; bila sudah
   login lalu membuka `ss.ptipp.app` (root `/`), juga langsung masuk
@@ -246,10 +269,12 @@ Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
   login tidak melihatnya dan main page tetap bersih tanpa nav staf. Tampilannya jelas
   berbeda dari main page: sidebar navy gelap di kiri (logo IPP, badge
   role `ADMINISTRATOR` emas atau `KOMITE`, nama + username yang login,
-  menu Dashboard / Antrian Penilaian / Semua Saran / Kelola Pengguna /
-  Laporan, tombol Lihat Main Page dan Keluar), konten
-  utama berlatar abu-abu muda, **full width** (mengisi sisa lebar layar
-  di samping sidebar). Isinya: header
+  deskripsi peran di bawah nama — Admin: akses penuh, Komite:
+  penilaian — menu Dashboard / Antrian Penilaian / Semua Saran / Kelola
+  Pengguna / Laporan, tombol Lihat Main Page dan Keluar), badge role
+  yang sama juga tampil di header dashboard dan di panel penilaian.
+  Konten utama berlatar abu-abu muda, **full width** (mengisi sisa lebar
+  layar di samping sidebar). Isinya: header
   tanggal dan periode berjalan (cutoff
   tanggal 25 pukul 17.00), 7 kartu statistik yang dihitung otomatis
   (Total Saran, Menunggu Keputusan, Approve, Reject, Implementasi Sudah,

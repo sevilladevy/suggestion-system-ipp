@@ -1750,7 +1750,7 @@ const server = http.createServer(async (req, res) => {
 
     // File statis. Jalur tab (/admin, /monitor) membuka index.html
     // dengan tab yang sesuai — bukan 404.
-    const TAB_PATHS = ['/admin', '/monitor', '/monitoring', '/ajukan', '/daftar', '/skema'];
+    const TAB_PATHS = ['/admin', '/monitor', '/monitoring', '/ajukan', '/daftar', '/skema', '/login', '/register'];
     if (p === '/favicon.ico') {
       const buf = Buffer.from(FAVICON_ICO_BASE64, 'base64');
       res.writeHead(200, { 'Content-Type': 'image/x-icon', 'Content-Length': buf.length });

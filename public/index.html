@@ -51,31 +51,6 @@
       <p class="muted" style="margin-top:10px;font-size:13px">Cutoff pengajuan: tanggal 25 pukul 17.00 — saran yang masuk setelah itu dinilai pada periode berikutnya.</p>
     </div>
 
-    <div class="card hidden" id="auth-card">
-      <h2 id="auth-title">Masuk</h2>
-      <p class="muted">Masuk dengan NIK (pengusul) atau username (komite/admin). Akun Komite hanya dibuat oleh Admin di Kelola Pengguna.</p>
-      <div class="row" style="margin-bottom:12px">
-        <button class="secondary" id="auth-tab-login" type="button">Masuk</button>
-        <button class="secondary" id="auth-tab-register" type="button">Daftar Akun Pengusul</button>
-      </div>
-      <form id="login-form">
-        <label class="field-half">Username (NIK)<input name="username" required maxlength="30" placeholder="NIK atau username"></label>
-        <label class="field-half">Password<input name="password" type="password" required minlength="8" placeholder="Password"></label>
-        <p class="error field-full" id="login-error"></p>
-        <button type="submit" class="primary full field-full">Masuk</button>
-      </form>
-      <form id="register-form" class="hidden">
-        <label class="field-half">Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama pengusul"></label>
-        <label class="field-half">NIK (akan jadi username) *<input name="nik" required maxlength="20" pattern="[A-Za-z0-9]{4,20}" placeholder="NIK karyawan"></label>
-        <label class="field-half">Departemen *<select name="department" id="register-department" required></select></label>
-        <label id="register-department-other-wrap" class="hidden field-half">Departemen Lainnya *<input name="department_other" id="register-department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
-        <label class="field-half">Password (min. 8 karakter) *<input name="password" type="password" required minlength="8" placeholder="Password"></label>
-        <label class="field-half">Ulangi Password *<input name="password2" type="password" required minlength="8" placeholder="Ulangi password"></label>
-        <p class="error field-full" id="register-error"></p>
-        <button type="submit" class="primary full field-full">Daftar</button>
-      </form>
-    </div>
-
     <div class="card" id="form-card">
       <h2 id="form-title">Formulir Saran Perbaikan</h2>
       <p class="muted">Satu saran, satu topik. Tulis perbaikan yang Anda usulkan — bukan keluhan tanpa solusi dan bukan laporan kerusakan biasa (itu jalur maintenance / laporan K3).</p>
@@ -139,25 +114,78 @@
     </div>
   </section>
 
+  <!-- TAB: MASUK / DAFTAR (/login, /register) -->
+  <section class="tab" id="tab-auth">
+    <div class="auth-wrap">
+      <div class="card auth-card" id="auth-card">
+        <div class="auth-diamond"><span>IPP</span></div>
+      <h2 id="auth-title">Masuk</h2>
+        <p class="muted" id="auth-subtitle">Masuk dengan NIK (pengusul) atau username (komite/admin).</p>
+      <p class="muted">Masuk dengan NIK (pengusul) atau username (komite/admin). Akun Komite hanya dibuat oleh Admin di Kelola Pengguna.</p>
+      <div class="segmented" role="tablist" aria-label="Masuk atau daftar">
+        <button class="active" id="auth-tab-login" type="button">Masuk</button>
+        <button id="auth-tab-register" type="button">Daftar Akun</button>
+      </div>
+      <form id="login-form">
+        <label class="field-half">Username (NIK)<input name="username" required maxlength="30" placeholder="NIK atau username"></label>
+        <label class="field-half">Password<input name="password" type="password" required minlength="8" placeholder="Password"></label>
+        <p class="error field-full" id="login-error"></p>
+        <button type="submit" class="primary full field-full">Masuk</button>
+      </form>
+      <form id="register-form" class="hidden">
+        <label class="field-half">Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama pengusul"></label>
+        <label class="field-half">NIK (akan jadi username) *<input name="nik" required maxlength="20" pattern="[A-Za-z0-9]{4,20}" placeholder="NIK karyawan"></label>
+        <label class="field-half">Departemen *<select name="department" id="register-department" required></select></label>
+        <label id="register-department-other-wrap" class="hidden field-half">Departemen Lainnya *<input name="department_other" id="register-department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
+        <label class="field-half">Password (min. 8 karakter) *<input name="password" type="password" required minlength="8" placeholder="Password"></label>
+        <label class="field-half">Ulangi Password *<input name="password2" type="password" required minlength="8" placeholder="Ulangi password"></label>
+        <p class="error field-full" id="register-error"></p>
+        <button type="submit" class="primary full field-full">Daftar</button>
+      </form>
+        <div class="auth-role-note">
+          <b>Siapa bisa masuk?</b>
+          <ul>
+            <li><b>Pengusul</b> — daftar sendiri dengan NIK, lalu ajukan saran.</li>
+            <li><b>Komite</b> — akun dibuat oleh Admin; menilai Approve / Reject.</li>
+            <li><b>Administrator</b> — kelola pengguna, import data, dan laporan.</li>
+          </ul>
+        </div>
+        <button type="button" class="linklike" data-goto="submit">&larr; Kembali ke Main Page</button>
+      </div>
+    </div>
+  </section>
+
   <!-- TAB: DAFTAR SARAN -->
   <section class="tab" id="tab-list">
-    <div class="card">
-      <h2>Daftar Saran</h2>
-      <div class="row">
-        <label style="flex:2">Cari<input id="filter-q" placeholder="Kode, judul, nama, atau departemen"></label>
-        <label style="flex:1">Status<select id="filter-status"><option value="">Semua status</option></select></label>
-        <label style="flex:1">Tema<select id="filter-category"><option value="">Semua tema</option></select></label>
+    <div class="page-head">
+      <div>
+        <h2>Daftar Saran</h2>
+        <p class="muted">Semua saran karyawan — klik kartu untuk melihat detail dan alur 4 langkah.</p>
       </div>
-      <div class="row">
+      <span class="role-badge grey" id="list-role-badge">Publik</span>
+      <span class="count-chip" id="list-count">— saran</span>
+    </div>
+    <div class="card filter-card">
+      <div class="filter-bar">
+        <label>Cari<input id="filter-q" placeholder="Kode, judul, nama, atau departemen"></label>
+        <label>Status<select id="filter-status"><option value="">Semua status</option></select></label>
+        <label>Tema<select id="filter-category"><option value="">Semua tema</option></select></label>
+        <label>Departemen<select id="filter-department"><option value="">Semua departemen</option></select></label>
+        <label>Periode<input id="filter-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
+      </div>
+      <div class="row filter-actions">
         <button class="secondary" id="refresh-list">Muat Ulang</button>
         <button class="secondary" id="export-csv">Unduh CSV</button>
         <label class="inline hidden" id="filter-mine-wrap"><input type="checkbox" id="filter-mine" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Hanya saran saya</label>
       </div>
-      <div id="suggestion-list" style="margin-top:14px"></div>
     </div>
+    <div id="suggestion-list"></div>
 
-    <div class="card hidden" id="detail-card">
-      <h2 id="detail-title"></h2>
+    <div class="card hidden detail-card" id="detail-card">
+      <div class="detail-head">
+        <h2 id="detail-title"></h2>
+        <button class="secondary small" id="detail-close-top" type="button">Tutup &times;</button>
+      </div>
       <p id="detail-meta" class="muted"></p>
       <div id="detail-badges" style="margin-bottom:10px"></div>
       <h3>Alur Sederhana (4 Langkah)</h3>
@@ -177,20 +205,38 @@
 
   <!-- TAB: SKEMA & REWARD -->
   <section class="tab" id="tab-scheme">
+    <div class="page-head">
+      <div>
+        <h2>Skema &amp; Reward</h2>
+        <p class="muted">Cara kerja Suggestion System IPP — dari pengajuan sampai reward Rp5.000.</p>
+      </div>
+      <span class="count-chip">Alur 4 langkah</span>
+    </div>
     <div class="card">
-      <h2>Skema &amp; Reward</h2>
-      <p>Sistem untuk menampung ide perbaikan dari seluruh karyawan, menilainya secara adil dan transparan, melaksanakannya, lalu memberikan penghargaan kepada pengusul.</p>
-      <h3>Tujuh Tema Improvement</h3>
-      <div id="scheme-categories"></div>
       <h3>Alur Sederhana — 4 Langkah</h3>
-      <ol class="timeline" id="scheme-workflow"></ol>
+      <p class="muted">Satu saran, satu alur: diajukan, diputuskan Komite, diimplementasikan, lalu reward diberikan.</p>
+      <div id="scheme-workflow" class="flow-steps"></div>
+    </div>
+    <div class="card">
+      <h3>Tujuh Tema Improvement</h3>
+      <p class="muted">Pilih tema yang paling sesuai dengan saran Anda saat mengisi formulir.</p>
+      <div id="scheme-categories" class="theme-grid"></div>
+    </div>
+    <div class="card">
       <h3>Peran Komite</h3>
-      <div id="scheme-komite"></div>
+      <p class="muted">Komite hanya melakukan 4 hal ini — tidak ada lagi skor, PIC, atau verifikasi efektivitas.</p>
+      <div id="scheme-komite" class="role-grid"></div>
+    </div>
+    <div class="card">
       <h3>Reward Partisipasi — Skor Kelengkapan (0-6)</h3>
-      <div class="table-wrap"><table><thead><tr><th>Skor</th><th>Nominal</th><th>Catatan</th></tr></thead><tbody id="scheme-participation"></tbody></table></div>
+      <div class="table-wrap"><table class="reward-table"><thead><tr><th>Skor</th><th>Nominal</th><th>Catatan</th></tr></thead><tbody id="scheme-participation"></tbody></table></div>
       <p class="muted" id="scheme-participation-note"></p>
+    </div>
+    <div class="card">
       <h3>Reward</h3>
       <div class="table-wrap"><table><thead><tr><th>Tingkat</th><th>Nominal</th><th>Syarat</th></tr></thead><tbody id="scheme-rewards"></tbody></table></div>
+    </div>
+    <div class="card">
       <h3>Cutoff Periode Bulanan</h3>
       <div class="table-wrap"><table><tbody id="scheme-cutoff"></tbody></table></div>
     </div>
@@ -198,10 +244,18 @@
 
   <!-- TAB: ADMIN & KOMITE — DASHBOARD EKSKLUSIF (hanya Komite/Admin yang login) -->
   <section class="tab" id="tab-admin">
-    <div id="admin-gate" class="card">
-      <h2>Admin &amp; Komite</h2>
-      <p><b>Panel ini hanya untuk Komite dan Admin.</b> Silakan login dulu dengan akun Komite/Admin.</p>
-      <button class="primary" id="admin-gate-login" type="button">Masuk sebagai Komite / Admin</button>
+    <div id="admin-gate" class="gate-wrap">
+      <div class="card gate-card">
+        <div class="auth-diamond"><span>IPP</span></div>
+        <h2>Admin &amp; Komite</h2>
+        <p class="muted" id="admin-gate-desc">Panel ini hanya untuk Komite dan Admin. Silakan login dulu dengan akun Komite/Admin.</p>
+        <div class="gate-roles">
+          <span class="role-badge teal">KOMITE — Approve / Reject</span>
+          <span class="role-badge gold">ADMINISTRATOR — Akses penuh</span>
+        </div>
+        <button class="primary full" id="admin-gate-login" type="button">Masuk sebagai Komite / Admin</button>
+        <button type="button" class="linklike" data-goto="submit">&larr; Kembali ke Main Page</button>
+      </div>
     </div>
     <div id="admin-dashboard" class="dash hidden">
       <aside class="dash-sidebar">
@@ -214,6 +268,7 @@
           <span class="dash-badge" id="dash-role-badge">ADMINISTRATOR</span>
           <b id="dash-user-name">—</b>
           <span id="dash-user-id">—</span>
+          <span class="dash-role-desc" id="dash-role-desc">—</span>
         </div>
         <nav class="dash-menu" aria-label="Menu dashboard">
           <button type="button" data-dash-view="dashboard" class="active" title="Dashboard"><span class="dash-ico">◉</span><span class="dash-label">Dashboard</span></button>
@@ -234,6 +289,7 @@
             <h2 id="dash-title">Dashboard Administrator</h2>
             <p class="muted" id="dash-meta">—</p>
           </div>
+          <span class="role-badge gold" id="dash-header-badge">ADMINISTRATOR</span>
           <button class="secondary" id="dash-main-page-top" type="button">Lihat Main Page</button>
         </div>
 
@@ -262,8 +318,8 @@
             <p class="muted" id="dash-filter-note"></p>
             <div class="table-wrap"><table><thead><tr><th>Kode</th><th>Judul</th><th>Pengusul</th><th>Departemen</th><th>Status</th><th>Implementasi</th><th>Reward</th><th>Total</th></tr></thead><tbody id="dash-table"></tbody></table></div>
           </div>
-          <div class="card">
-            <h2>Penilaian &amp; Pemrosesan Saran</h2>
+          <div class="card admin-panel-card">
+            <div class="panel-head"><h2>Penilaian &amp; Pemrosesan Saran</h2><span class="role-badge teal" id="panel-role-badge">KOMITE</span></div>
             <p class="muted">Pilih saran dari tabel di atas, atau masukkan nomor registrasi / ID di bawah ini untuk menilai dan memperbarui statusnya.</p>
       <div class="row">
         <label style="flex:1">ID / Kode Saran<input id="admin-lookup" placeholder="Contoh: SS-IPP-202612-001 atau ID angka"></label>
@@ -277,7 +333,7 @@
         <p class="muted">Komite hanya: beri komentar, pilih Approve / Reject, lalu update Implementasi dan Reward (Sudah / Belum). Tidak ada lagi skor, PIC, penghematan, atau verifikasi efektivitas.</p>
         <label>Komentar Komite<textarea id="admin-reason" rows="3" placeholder="Alasan keputusan, catatan, tindak lanjut"></textarea></label>
         <label>Keputusan Komite</label>
-        <div class="row">
+        <div class="row decision-row">
           <button type="button" class="btn-approve" id="admin-approve">Approve</button>
           <button type="button" class="btn-reject" id="admin-reject">Reject</button>
         </div>
@@ -306,6 +362,7 @@
         </div>
 
         <div class="dash-view hidden" id="dash-view-users">
+    <div class="page-head" data-admin-only><div><h2>Kelola Pengguna</h2><p class="muted">Hanya Admin. Buat akun Komite/Admin, nonaktifkan akun, atau reset password.</p></div><span class="role-badge gold">ADMINISTRATOR</span></div>
     <div class="card hidden" id="users-card" data-admin-only>
       <h2>Kelola Pengguna</h2>
       <p class="muted">Hanya Admin. Buat akun Komite/Admin (akun Pengusul bisa daftar sendiri; akun Komite tidak bisa daftar sendiri), nonaktifkan akun, atau reset password.</p>
@@ -327,6 +384,7 @@
         </div>
 
         <div class="dash-view hidden" id="dash-view-report">
+    <div class="page-head" data-admin-only><div><h2>Laporan Ringkas</h2><p class="muted">Hanya Admin. Ringkasan per periode: jumlah saran, per status, per departemen, dan per tema.</p></div><span class="role-badge gold">ADMINISTRATOR</span></div>
     <div class="card hidden" id="report-card" data-admin-only>
       <h2>Laporan Ringkas</h2>
       <p class="muted">Hanya Admin. Ringkasan per periode: jumlah saran, per status, per departemen, per tema, implementasi/reward Sudah, dan total reward (partisipasi).</p>
@@ -339,6 +397,7 @@
         </div>
 
         <div class="dash-view hidden" id="dash-view-import">
+    <div class="page-head" data-admin-only><div><h2>Import Data Lama</h2><p class="muted">Hanya Admin. Reset database lalu import data Sumbang Saran lama dari file CSV.</p></div><span class="role-badge gold">ADMINISTRATOR</span></div>
     <div class="card hidden" id="import-card" data-admin-only>
       <h2>Import Data Lama — Reset &amp; Import</h2>
       <p class="muted">Hanya Admin. Upload file CSV data Sumbang Saran lama (mis. <b>Sumbang_Saran_Import.csv</b>). File dibaca di browser dan divalidasi dulu; server memvalidasi ulang semua baris sebelum menghapus apa pun.</p>
