@@ -2,6 +2,22 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Semua halaman dikosongkan (blank) — tahap awal build ulang berikutnya
+
+- Atas permintaan eksplisit: `public/index.html` ditulis ulang
+  menjadi halaman kosong minimal (hanya doctype/head/title, body
+  kosong, tanpa referensi aset) dan `public/app.js` +
+  `public/styles.css` dikosongkan (0 byte). **Seluruh halaman UI
+  (`/`, `/monitor`, `/skema`, `/login`, `/register`, `/admin`)
+  kini tampil blank.**
+- Backend (`server.js`), seluruh API, dan **data live tidak diubah**
+  — terverifikasi lokal: `/healthz` tetap `{"ok":true,...}`,
+  `GET /api/scheme` tetap merespons, keenam rute UI mengembalikan
+  halaman kosong yang sama (227 byte).
+- Frontend `rebuild8` tetap utuh di commit sebelumnya
+  (`c216126`) dan dapat dipulihkan kapan saja dari riwayat git
+  (`git checkout <commit> -- public/` atau revert commit ini).
+
 ## 2026-12-10 — Toggle tema di header: Otomatis → Gelap → Terang (`rebuild8`)
 
 - Tombol tema baru di header (`#theme-toggle`, ikon ◐/☾/☀ + label):
