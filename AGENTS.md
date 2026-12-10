@@ -16,9 +16,18 @@ Repo: `sevilladevy/suggestion-system-ipp` (private, branch `main`).
 - `server.js` — seluruh backend: HTTP server, auth role, API, PDF
   (pdfkit), store JSON + Postgres, seed akun demo.
 - `public/index.html` — semua halaman dalam satu file (tab: submit,
-  list/monitor, scheme, admin, login, register).
-- `public/app.js` — seluruh logika frontend.
-- `public/styles.css` — seluruh styling (navy/teal IPP + emas).
+  list/monitor, scheme, admin, login, register). **Dibangun ulang dari
+  nol 2026-12-10** (`rebuild1`): tanpa banner, tanpa kartu Lacak
+  terpisah — pelacakan hanya dari pencarian header, hasilnya modal.
+- `public/app.js` — seluruh logika frontend (dibangun ulang bersama
+  HTML-nya; kontrak ID didokumentasikan di `docs/SKILL-FRONTEND.md`).
+- `public/styles.css` — design system "IPP Professional" satu token
+  di `:root` (navy ink + teal + emas aksen); **jangan menumpuk layer
+  override baru** — ubah token/komponennya langsung.
+- `docs/SKILL-FRONTEND.md` & `docs/SKILL-BACKEND.md` — skill frontend
+  dan backend (kontrak ID/aset berversi, endpoint, model data).
+- **Cache-busting wajib**: setiap perubahan `styles.css`/`app.js`
+  menaikkan query versi di `index.html` (`?v=YYYYMMDD-<tag>`).
 - `render.yaml` — deklarasi service Render (env diisi di dashboard).
 - `README.md` — dokumentasi pengguna + API. `CHANGELOG.md` — riwayat
   perubahan. `docs/SKILL.md` — skill cara membangun/menguji/mendeploy.

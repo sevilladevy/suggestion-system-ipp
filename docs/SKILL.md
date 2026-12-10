@@ -4,6 +4,13 @@ Skill untuk membangun, menguji, dan mendeploy Suggestion System PT
 Injeksi Plastik Pasifik (ss.ptipp.app) — serta memakai fitur-fiturnya
 sebagai Pengusul, Komite, dan Admin.
 
+> **Pecahan skill (build ulang frontend 2026-12-10):**
+> [`SKILL-FRONTEND.md`](SKILL-FRONTEND.md) — arsitektur SPA baru,
+> kontrak ID, cache-busting aset, pola modal, dan checklist uji UI.
+> [`SKILL-BACKEND.md`](SKILL-BACKEND.md) — kontrak API `server.js`,
+> model data, workflow 4 langkah, dan aturan akses.
+> Dokumen ini tetap menjadi indeks alur pengguna + deploy end-to-end.
+
 ## Gambaran aplikasi
 
 - Stack: Node.js zero-dependency (`server.js` + `public/`, kecuali `pg`

@@ -2,6 +2,33 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Build ulang total semua halaman dari nol (frontend `rebuild1`) + skill Frontend/Backend
+
+- `public/index.html`, `public/app.js`, `public/styles.css` **ditulis
+  ulang dari nol** (bukan ditambal): design system "IPP Professional"
+  satu token di `:root` tanpa lapisan override; SPA dengan rute `/`,
+  `/monitor`, `/skema`, `/login`, `/register`, `/admin`; tanpa banner;
+  pelacakan hanya dari pencarian header dengan hasil modal; detail
+  saran & review Komite sebagai modal; form pengusul ringkas dengan
+  panel samping (langkah + jadwal); dashboard staf sidebar gelap yang
+  bisa collapse/drawer dengan KPI, jadwal, breakdown, antrian,
+  tabel Semua Saran, modal review perbandingan sebelum/sesudah,
+  Terbaik, Pengguna, Laporan, Import, Pengaturan Reward, dan form
+  ubah password sendiri.
+- Semua fitur lama dipertahankan di atas API yang sama (`server.js`
+  tidak diubah): submit + kompresi foto, revisi, PDF, ekspor CSV,
+  auth & multi-role, awards dinamis, reward-settings, import CSV.
+- Dokumentasi: `docs/SKILL-FRONTEND.md` dan `docs/SKILL-BACKEND.md`
+  baru; `docs/SKILL.md` jadi indeks yang menunjuk keduanya;
+  `AGENTS.md` diperbarui (struktur baru + aturan cache-busting aset
+  `?v=YYYYMMDD-<tag>` wajib setiap perubahan CSS/JS).
+- Verifikasi: `node --check` lolos; keseimbangan kurung CSS 0;
+  cross-check otomatis ID (setiap ID yang dirujuk `app.js` ada di
+  `index.html`); uji lokal JSON fallback per role via API (healthz,
+  scheme, login komite/admin, submit, lacak by kode, PATCH review,
+  PDF, reward-settings 403 untuk Komite, awards) — angka di entri
+  commit/deploy.
+
 ## 2026-12-10 — Hapus duplikasi Lacak Saran: satu pintu (header), hasil sebagai modal
 
 - Kartu "#track-card" sebagai blok halaman **dihapus**: kolom kode +
