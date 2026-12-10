@@ -415,3 +415,13 @@ button.small { min-height: 36px; padding: 6px 12px; font-size: 13px; }
   footer { padding-left: 40px; padding-right: 40px; }
   #suggestion-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* --- Panel penilaian sederhana: tombol Approve / Reject --- */
+.btn-approve, .btn-reject {
+  flex: 1; min-height: 48px; font-size: 1.05rem; font-weight: 700;
+  border-radius: 12px; border: 2px solid transparent; cursor: pointer;
+}
+.btn-approve { background: #e6f6ee; color: #0b6e3f; border-color: #bfe8d2; }
+.btn-reject { background: #fdecea; color: #a3211c; border-color: #f5c6c0; }
+.btn-approve.selected { background: #0b8a4b; color: #fff; border-color: #0b8a4b; box-shadow: 0 4px 12px rgba(11, 138, 75, 0.35); }
+.btn-reject.selected { background: #c0392b; color: #fff; border-color: #c0392b; box-shadow: 0 4px 12px rgba(192, 57, 43, 0.35); }

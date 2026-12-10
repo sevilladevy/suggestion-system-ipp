@@ -1,6 +1,7 @@
 // Suggestion System — PT Injeksi Plastik Pasifik (IPP)
-// Sistem Saran Perbaikan: karyawan mengajukan ide, komite menilai dengan
-// skor standar, pelaksanaan diverifikasi efektivitasnya, lalu diberi reward.
+// Sistem Saran Perbaikan (alur sederhana 4 langkah): karyawan mengajukan
+// ide, komite memutuskan Approve/Reject, implementasi dicatat Sudah/Belum,
+// reward dicatat Sudah/Belum. Reward = partisipasi flat Rp5.000 bila layak.
 //
 // Penyimpanan data (dipilih otomatis saat server mulai):
 //   - Bila env DATABASE_URL di-set  -> Postgres (Neon Free).
@@ -15,13 +16,14 @@
 // Perintah lain:   npm install           (hanya perlu bila DATABASE_URL dipakai;
 //                                          package pg murni JavaScript, tanpa native build)
 //
-// Skema yang dipakai (sesuai dokumen skema final yang disetujui):
-//   - 7 Tema Improvement, workflow 8 tahap, penilaian komite skor 100.
+// Skema yang dipakai (alur sederhana, disetujui Riza 2026-12-10):
+//   - 7 Tema Improvement, alur 4 langkah: Submit -> Keputusan Komite
+//     (Approve/Reject) -> Implementasi (Sudah/Belum) -> Reward (Sudah/Belum).
 //   - Cutoff bulanan tanggal 25 pukul 17.00; rapat komite maks tanggal 7,
-//     pengumuman tanggal 10, pelaksanaan maks 30 hari kerja, pembayaran
-//     reward Terbukti paling lambat tanggal 25 bulan berikutnya.
-//   - Verifikasi 3 lapis wajib; reward Terbukti hanya dibayar bila
-//     verifikasi efektivitas lolos.
+//     pengumuman tanggal 10, implementasi maks 30 hari kerja.
+//   - Reward: partisipasi flat Rp5.000 bila saran layak (skor >= 2);
+//     saran yang ditolak (Reject) Rp0. Program juara bulanan/tahunan
+//     ditiadakan (dibatalkan 2026-12-10).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -83,33 +85,29 @@ function isValidTheme(id) {
   return CATEGORIES.some((c) => c.id === id) || id === 'lainnya';
 }
 
+// Alur sederhana 4 langkah (menggantikan workflow 8 tahap).
+// Tahap yang ditampilkan ke pengusul (s.stage): 1 = Submit (belum diputuskan),
+// 2 = Keputusan Komite, 3 = Implementasi, 4 = Reward, 5 = selesai semua.
 const WORKFLOW = [
-  { n: 1, name: 'Pengajuan', actor: 'Pengusul', sla: 'Kapan saja' },
-  { n: 2, name: 'Registrasi & Verifikasi Awal', actor: 'Admin Sistem', sla: '2 hari kerja' },
-  { n: 3, name: 'Review Atasan Langsung', actor: 'Atasan Langsung', sla: '3 hari kerja' },
-  { n: 4, name: 'Penilaian Komite', actor: 'Tim Penilai / Komite', sla: 'Rapat 2 minggu sekali' },
-  { n: 5, name: 'Keputusan', actor: 'Komite', sla: 'Diterima / Revisi / Ditunda / Belum Diterima' },
-  { n: 6, name: 'Persetujuan & Pelaksanaan', actor: 'Manajemen + PIC', sla: 'Maks. 30 hari kerja' },
-  { n: 7, name: 'Evaluasi & Verifikasi Efektivitas', actor: 'PIC + Quality / HSE', sla: '30 hari setelah pelaksanaan (90 hari untuk penghematan besar)' },
-  { n: 8, name: 'Reward & Penutupan', actor: 'Admin + HRD/GA', sla: 'Reward Terbukti paling lambat tanggal 25 bulan berikutnya' },
+  { n: 1, name: 'Submit Saran', actor: 'Pengusul', sla: 'Kapan saja' },
+  { n: 2, name: 'Keputusan Komite', actor: 'Komite', sla: 'Approve / Reject' },
+  { n: 3, name: 'Implementasi', actor: 'Komite / Admin', sla: 'Sudah / Belum' },
+  { n: 4, name: 'Reward', actor: 'Komite / Admin', sla: 'Sudah / Belum' },
 ];
 
 const STATUSES = ['Diajukan', 'Verifikasi', 'Review Atasan', 'Penilaian Komite', 'Disetujui', 'Revisi', 'Ditunda', 'Belum Diterima', 'Pelaksanaan', 'Evaluasi', 'Selesai'];
 
-// Urutan tahap workflow (1-8) untuk status yang tampil ke pengusul.
-const STATUS_STAGE = {
-  'Diajukan': 1, 'Verifikasi': 2, 'Review Atasan': 3, 'Penilaian Komite': 4,
-  'Disetujui': 6, 'Revisi': 5, 'Ditunda': 5, 'Belum Diterima': 5,
-  'Pelaksanaan': 6, 'Evaluasi': 7, 'Selesai': 8,
-};
-
-const SCORE_CRITERIA = [
-  { id: 'score_benefit', name: 'Manfaat / dampak perbaikan', max: 30 },
-  { id: 'score_savings', name: 'Penghematan biaya yang dihasilkan', max: 20 },
-  { id: 'score_ease', name: 'Kemudahan dan kecepatan pelaksanaan', max: 20 },
-  { id: 'score_creativity', name: 'Kreativitas dan keaslian ide', max: 15 },
-  { id: 'score_replication', name: 'Dapat diterapkan di area lain', max: 15 },
-];
+// Tahap alur sederhana (1-4, 5 = semua selesai) dari status + status
+// implementasi/reward. Status lama (Verifikasi, Review Atasan, dsb.)
+// tetap dipetakan apa adanya supaya data lama tidak rusak.
+function simpleStage(s) {
+  if (s.reward_status === 'sudah') return 5;
+  if (s.status === 'Belum Diterima') return 2;
+  if (['Diajukan', 'Verifikasi', 'Review Atasan', 'Penilaian Komite', 'Revisi', 'Ditunda'].includes(s.status)) return 2;
+  if (['Pelaksanaan', 'Evaluasi'].includes(s.status)) return 3;
+  // Disetujui / Selesai
+  return s.implementation_status === 'sudah' ? 4 : 3;
+}
 
 // Skor kelengkapan Partisipasi (0-6): 1 poin per item yang terpenuhi, tanpa
 // poin setengah, agar konsisten antar-saran. Dinilai Admin di Verifikasi
@@ -523,12 +521,12 @@ function generateSuggestionPdf(s, viewer) {
       y += 13;
     }
     y += 2;
-    // --- Timeline: grid 2 baris x 4 kolom ---
-    section('Timeline Workflow (8 Tahap)');
-    const SHORT = ['Pengajuan', 'Verifikasi', 'Review Atasan', 'Penilaian', 'Keputusan', 'Pelaksanaan', 'Evaluasi', 'Reward'];
+    // --- Timeline: alur sederhana 4 langkah, 1 baris x 4 kolom ---
+    section('Alur Sederhana (4 Langkah)');
+    const SHORT = ['Submit', 'Keputusan Komite', 'Implementasi', 'Reward'];
     const cellW = W / 4, cellH = 28;
     WORKFLOW.forEach((w, i) => {
-      const col = i % 4, row = Math.floor(i / 4);
+      const col = i % 4, row = 0;
       const x = M + col * cellW, yy = y + row * cellH;
       const done = w.n < stage, cur = w.n === stage;
       doc.rect(x + 1, yy, cellW - 2, cellH - 2).fillColor(cur ? NAVY : (done ? '#dcefee' : LIGHT)).fill();
@@ -536,7 +534,7 @@ function generateSuggestionPdf(s, viewer) {
       doc.font('Helvetica-Bold').fontSize(7.5).fillColor(cur ? '#ffffff' : NAVY)
         .text(pdfTextSafe(w.n + '. ' + SHORT[i] + (cur ? '  *' : '')), x + 5, yy + 8, { width: cellW - 10, lineBreak: false });
     });
-    y += 2 * cellH + 5;
+    y += cellH + 5;
     // --- Penilaian & Reward: tabel ringkas ---
     section('Penilaian & Reward');
     const rewardRow = (c1, c2, c3) => {
@@ -545,17 +543,11 @@ function generateSuggestionPdf(s, viewer) {
       doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(pdfTextSafe(c3), M + 340, y, { width: W - 340, align: 'right', lineBreak: false });
       y += 15; hline(y); y += 4;
     };
-    const band = s.committee_total >= 80 ? 'Sangat Baik' : s.committee_total >= 60 ? 'Baik' : s.committee_total >= 40 ? 'Cukup' : 'Belum Diterima';
     rewardRow('Skor Kelengkapan', (s.completeness_score ?? 0) + ' / 6', 'Partisipasi: ' + fmtRpShort(r.participation_reward));
-    if (s.committee_total > 0 || s.committee_decision) {
-      rewardRow('Skor Komite (' + band + ')', (s.committee_total || 0) + ' / 100', 'Diterima: ' + fmtRpShort(r.accepted_reward));
-      const eff = s.effectiveness === 'efektif' ? 'Efektif' : s.effectiveness === 'efektif_sebagian' ? 'Efektif sebagian' : s.effectiveness === 'tidak_efektif' ? 'Tidak efektif' : 'Belum diverifikasi';
-      rewardRow('Terbukti berdampak (' + eff + ')', s.committee_decision || '-', 'Terbukti: ' + fmtRpShort(r.proven_reward));
-      rewardRow('Total Reward', s.verified_savings != null ? 'Hemat terverifikasi ' + fmtRpShort(s.verified_savings) + '/thn' : '', fmtRpShort(r.total_reward));
-    } else {
-      doc.font('Helvetica').fontSize(8).fillColor(GREY).text('Belum dinilai komite.', M, y, { lineBreak: false });
-      y += 13;
-    }
+    rewardRow('Keputusan Komite', s.committee_decision || (s.status === 'Disetujui' || s.status === 'Selesai' ? 'Approve' : (s.status === 'Belum Diterima' ? 'Reject' : 'Belum diputuskan')), '');
+    rewardRow('Implementasi', (s.implementation_status === 'sudah' ? 'Sudah' : 'Belum'), '');
+    rewardRow('Reward', (s.reward_status === 'sudah' ? 'Sudah' : 'Belum'), '');
+    rewardRow('Total Reward', 'Partisipasi saja', fmtRpShort(r.total_reward));
     y += 2;
     // --- Tanda tangan: 1 baris 4 kolom ---
     section('Tanda Tangan');
@@ -615,37 +607,15 @@ function participationReward(score, status) {
   if (status === 'Belum Diterima') return 0;
   return 5000;
 }
-function acceptedReward(total) {
-  if (total >= 80) return 200000;   // Sangat Baik (80-100) + sertifikat
-  if (total >= 60) return 100000;   // Baik (60-79) + sertifikat
-  return 0;                         // 40-59 Cukup (revisi/tunda), <40 Belum Diterima
-}
-// Tambahan Terbukti berdampak — hanya bila verifikasi efektivitas lolos.
-// Efektif sebagian dibayar proporsional (50%). Tidak efektif: Rp0.
-function provenReward(s) {
-  if (s.effectiveness !== 'efektif' && s.effectiveness !== 'efektif_sebagian') return 0;
-  let amount = 0;
-  if (s.high_risk_safety) {
-    amount = 500000; // Safety: menghilangkan risiko tinggi, dinilai HSE
-  } else {
-    const v = Number(s.verified_savings) || 0;
-    if (v <= 0) amount = 0;
-    else if (v < 5000000) amount = 250000;
-    else if (v <= 20000000) amount = 750000;
-    else amount = Math.min(Math.round(v * 0.05), 3000000);
-  }
-  if (s.effectiveness === 'efektif_sebagian') amount = Math.round(amount / 2);
-  return amount;
-}
 function computeRewards(s) {
   const participation = participationReward(Number(s.completeness_score) || 0, s.status);
-  const accepted = acceptedReward(Number(s.committee_total) || 0);
-  const proven = provenReward(s);
+  // Alur sederhana: tidak ada lagi reward Diterima (skor komite) atau
+  // Terbukti (efektivitas). Total reward = partisipasi saja.
   return {
     participation_reward: participation,
-    accepted_reward: accepted,
-    proven_reward: proven,
-    total_reward: participation + accepted + proven,
+    accepted_reward: 0,
+    proven_reward: 0,
+    total_reward: participation,
   };
 }
 
@@ -669,13 +639,6 @@ const SCHEME = {
   categories: CATEGORIES,
   workflow: WORKFLOW,
   statuses: STATUSES,
-  score_criteria: SCORE_CRITERIA,
-  score_bands: [
-    { min: 80, max: 100, label: 'Sangat Baik' },
-    { min: 60, max: 79, label: 'Baik' },
-    { min: 40, max: 59, label: 'Cukup (revisi / tunda)' },
-    { min: 0, max: 39, label: 'Belum dapat diterima' },
-  ],
   departments: DEPARTMENTS,
   completeness_items: [
     'Nama terisi',
@@ -691,34 +654,19 @@ const SCHEME = {
     { score: 'Ditolak', reward: 0, note: 'Saran berstatus Belum Diterima (ditolak) tidak mendapat reward partisipasi, berapapun skor kelengkapannya' },
   ],
   participation_note: 'Dinilai Admin pada Verifikasi Lapis 1, dicatat dan dapat diaudit. Maks. 2 saran berbayar per orang per bulan; saran ke-3 dan seterusnya tidak mendapat reward Partisipasi. Saran yang ditolak (Belum Diterima) tidak mendapat reward partisipasi.',
-  rewards: {
-    diterima_baik: { score: '60-79', reward: 100000, note: 'Sertifikat. Dibayar setelah komite menerima saran untuk dilaksanakan.' },
-    diterima_sangat_baik: { score: '80-100', reward: 200000, note: 'Sertifikat. Dibayar setelah komite menerima saran untuk dilaksanakan.' },
-    terbukti: [
-      { condition: 'Penghematan di bawah Rp5.000.000 per tahun', reward: 250000 },
-      { condition: 'Penghematan Rp5.000.000 - Rp20.000.000 per tahun', reward: 750000 },
-      { condition: 'Penghematan di atas Rp20.000.000 per tahun', reward: '5% dari penghematan tahunan, maks. Rp3.000.000 per saran' },
-      { condition: 'Safety: menghilangkan risiko tinggi, tidak terhitung sebagai uang', reward: 500000, note: 'Flat, dinilai HSE' },
-    ],
-    terbaik_bulanan: [
-      { juara: 1, reward: 100000 }, { juara: 2, reward: 75000 }, { juara: 3, reward: 50000 },
-    ],
-    terbaik_tahunan: [
-      { juara: 1, reward: 300000 }, { juara: 2, reward: 200000 }, { juara: 3, reward: 100000 },
-    ],
-    team_note: 'Saran tim (maks. 3 orang): reward dibagi rata.',
-  },
+  rewards: {},
   cutoff: {
     pengajuan: 'Tanggal 25 pukul 17.00. Saran masuk tanggal 1-25 dinilai pada periode bulan itu; tanggal 26 sampai akhir bulan otomatis masuk periode bulan berikutnya.',
-    rapat_komite: 'Minggu pertama bulan berikutnya, paling lambat tanggal 7.',
+    rapat_komite: 'Komite memutuskan Approve / Reject, paling lambat tanggal 7 bulan berikutnya.',
     pengumuman: 'Tanggal 10 bulan berikutnya.',
-    pelaksanaan: 'Paling lambat 30 hari kerja setelah disetujui, kecuali saran yang membutuhkan investasi besar.',
-    pembayaran_terbukti: 'Paling lambat tanggal 25 bulan berikutnya setelah verifikasi efektivitas lolos, melalui HRD / payroll.',
+    pelaksanaan: 'Implementasi dilakukan setelah Approve, maks. 30 hari kerja.',
+    pembayaran_reward: 'Reward partisipasi Rp5.000 dibayar setelah saran dinyatakan layak (Approve).',
   },
-  verification: [
-    { lapis: 1, name: 'Verifikasi awal', actor: 'Admin + Atasan, 2-3 hari', detail: 'Memeriksa kelengkapan, ada tidaknya saran duplikat, kebenaran kondisi lapangan, dan memastikan saran adalah usulan perbaikan — bukan keluhan tanpa solusi.' },
-    { lapis: 2, name: 'Verifikasi kelayakan', actor: 'Komite + HSE', detail: 'Menilai apakah saran dapat dilaksanakan, biayanya masuk akal, dan aman menurut HSE.' },
-    { lapis: 3, name: 'Verifikasi efektivitas', actor: 'PIC + Quality/HSE, 30 hari setelah pelaksanaan (90 hari untuk penghematan besar)', detail: 'Membandingkan data sebelum dan sesudah dengan bukti foto/data. Tidak efektif: reward turun ke level Diterima; efektif sebagian: reward Terbukti dibayar proporsional. Penghematan uang wajib diverifikasi Finance/GA.' },
+  peran_komite: [
+    { name: 'Komentar', detail: 'Komite menulis komentar pada saran (alasan, catatan, tindak lanjut).' },
+    { name: 'Keputusan Approve / Reject', detail: 'Komite memutuskan saran diterima (Approve) atau ditolak (Reject). Saran yang ditolak tidak mendapat reward partisipasi.' },
+    { name: 'Status Implementasi', detail: 'Komite memperbarui apakah saran sudah diimplementasikan (Sudah / Belum).' },
+    { name: 'Status Reward', detail: 'Komite memperbarui apakah reward partisipasi sudah diberikan (Sudah / Belum).' },
   ],
 };
 
@@ -741,6 +689,7 @@ function defaultSuggestion() {
     committee_reason: '', pic: '', schedule: '', cost_estimate: null,
     verified_savings: null, high_risk_safety: false,
     effectiveness: 'belum', effectiveness_note: '',
+    implementation_status: 'belum', reward_status: 'belum',
   };
 }
 function toIso(value) {
@@ -760,6 +709,12 @@ function normalizeSuggestion(row) {
   s.owner_nik = row.owner_nik || '';
   s.is_team = row.is_team === true || row.is_team === 1 || row.is_team === 't';
   s.high_risk_safety = row.high_risk_safety === true || row.high_risk_safety === 1 || row.high_risk_safety === 't';
+  // Alur sederhana: status implementasi/reward. Baris lama (termasuk 41
+  // data import) yang belum punya kolom ini: Selesai -> implementasi
+  // 'sudah', yang lain 'belum'; reward selalu 'belum' (nominal Rp5.000 di
+  // Excel bukan bukti sudah dibayar).
+  s.implementation_status = row.implementation_status === 'sudah' ? 'sudah' : (s.status === 'Selesai' ? 'sudah' : 'belum');
+  s.reward_status = row.reward_status === 'sudah' ? 'sudah' : 'belum';
   s.completeness_score = num(row.completeness_score, 0);
   s.committee_total = num(row.committee_total, 0);
   ['score_benefit', 'score_savings', 'score_ease', 'score_creativity', 'score_replication'].forEach((k) => { s[k] = num(row[k], 0); });
@@ -774,7 +729,7 @@ function normalizeSuggestion(row) {
   s.accepted_reward = r.accepted_reward;
   s.proven_reward = r.proven_reward;
   s.total_reward = r.total_reward;
-  s.stage = STATUS_STAGE[s.status] || 1;
+  s.stage = simpleStage(s);
   s.period_label = periodLabel(s.period);
   return s;
 }
@@ -902,7 +857,7 @@ function createJsonStore() {
       save();
       return normalizeUser(u);
     },
-    // --- Penghargaan Terbaik Bulanan/Tahunan ---
+    // --- Penghargaan (tidak dipakai lagi — program juara ditiadakan) ---
     listAwards: async (f) => {
       let rows = [...db.awards];
       if (f.type) rows = rows.filter((x) => x.type === f.type);
@@ -955,7 +910,8 @@ function createPgStore() {
     'supervisor_comment', 'supervisor_support', 'score_benefit', 'score_savings',
     'score_ease', 'score_creativity', 'score_replication', 'committee_total',
     'committee_decision', 'committee_reason', 'pic', 'schedule', 'cost_estimate',
-    'verified_savings', 'high_risk_safety', 'effectiveness', 'effectiveness_note'];
+    'verified_savings', 'high_risk_safety', 'effectiveness', 'effectiveness_note',
+    'implementation_status', 'reward_status'];
   return {
     kind: 'postgres',
     init: async () => {
@@ -1000,6 +956,8 @@ function createPgStore() {
           high_risk_safety BOOLEAN NOT NULL DEFAULT FALSE,
           effectiveness TEXT NOT NULL DEFAULT 'belum',
           effectiveness_note TEXT NOT NULL DEFAULT '',
+          implementation_status TEXT NOT NULL DEFAULT 'belum',
+          reward_status TEXT NOT NULL DEFAULT 'belum',
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
@@ -1038,6 +996,8 @@ function createPgStore() {
       await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS attachment_type TEXT NOT NULL DEFAULT ''`);
       await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS estimated_savings NUMERIC`);
       await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS estimated_time_saved NUMERIC`);
+      await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS implementation_status TEXT NOT NULL DEFAULT 'belum'`);
+      await pool.query(`ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS reward_status TEXT NOT NULL DEFAULT 'belum'`);
       // Production mulai kosong: tidak ada seed data contoh.
     },
     listSuggestions: async (f) => {
@@ -1216,7 +1176,11 @@ function readRawBody(req) {
     req.on('error', reject);
   });
 }
-const IMPORT_CSV_COLUMNS = ['code', 'period', 'name', 'nik', 'department', 'category', 'title', 'current_condition', 'proposal', 'benefit', 'supervisor_comment', 'committee_reason', 'committee_decision', 'status', 'created_at', 'effectiveness', 'committee_total', 'completeness_score'];
+const IMPORT_CSV_COLUMNS = ['code', 'period', 'name', 'nik', 'department', 'category', 'title', 'current_condition', 'proposal', 'benefit', 'supervisor_comment', 'committee_reason', 'committee_decision', 'status', 'created_at', 'effectiveness', 'committee_total', 'completeness_score', 'implementation_status', 'reward_status'];
+// Header lama (18 kolom, tanpa implementation_status/reward_status) tetap
+// bisa dibaca — 2 kolom itu default 'belum' (kecuali status Selesai ->
+// implementasi 'sudah').
+const IMPORT_CSV_COLUMNS_OLD = IMPORT_CSV_COLUMNS.slice(0, 18);
 // Parser CSV (RFC 4180, zero-dependency): field berkutip boleh berisi
 // koma, tanda kutip ganda (""), dan baris baru. Kutip yang tidak
 // seimbang atau header yang tidak cocok -> throw Error dengan pesan
@@ -1248,12 +1212,16 @@ function parseCsv(text) {
   const nonEmpty = rows.filter((r) => r.some((v) => String(v).trim() !== ''));
   if (!nonEmpty.length) throw new Error('File CSV kosong');
   const header = nonEmpty[0].map((h) => String(h).trim());
-  if (header.length !== IMPORT_CSV_COLUMNS.length || !IMPORT_CSV_COLUMNS.every((c, idx) => header[idx] === c)) {
+  const cols = IMPORT_CSV_COLUMNS.every((c, idx) => header[idx] === c) && header.length === IMPORT_CSV_COLUMNS.length
+    ? IMPORT_CSV_COLUMNS
+    : (IMPORT_CSV_COLUMNS_OLD.every((c, idx) => header[idx] === c) && header.length === IMPORT_CSV_COLUMNS_OLD.length
+      ? IMPORT_CSV_COLUMNS_OLD : null);
+  if (!cols) {
     throw new Error('Header CSV tidak sesuai. Header harus: ' + IMPORT_CSV_COLUMNS.join(','));
   }
   return nonEmpty.slice(1).map((r) => {
     const obj = {};
-    IMPORT_CSV_COLUMNS.forEach((c, idx) => { obj[c] = r[idx] === undefined ? '' : r[idx]; });
+    cols.forEach((c, idx) => { obj[c] = r[idx] === undefined ? '' : r[idx]; });
     return obj;
   });
 }
@@ -1265,13 +1233,21 @@ const FAVICON_ICO_BASE64 = 'AAABAAMAEBAAAAEAIABoBAAANgAAACAgAAABACAAKBEAAJ4EAAAw
 
 const store = DATABASE_URL ? createPgStore() : createJsonStore();
 
+// Field yang masih boleh diubah lewat PATCH (alur sederhana). Field lama
+// (skor komite, PIC, jadwal, biaya, penghematan, safety, efektivitas)
+// TIDAK lagi ada di sini — kolom DB-nya dipertahankan, tapi tidak
+// ditampilkan/diedit lagi di mana pun.
 const PATCHABLE = ['status', 'supervisor_comment', 'supervisor_support',
-  'score_benefit', 'score_savings', 'score_ease', 'score_creativity',
-  'score_replication', 'committee_decision', 'committee_reason', 'pic',
-  'schedule', 'cost_estimate', 'verified_savings', 'high_risk_safety',
-  'effectiveness', 'effectiveness_note', 'title', 'category',
+  'committee_decision', 'committee_reason',
+  'implementation_status', 'reward_status',
+  'title', 'category',
   'current_condition', 'proposal', 'benefit', 'implementation', 'attachment',
   'attachment_name', 'attachment_type', 'estimated_savings', 'estimated_time_saved'];
+// Field lama yang sudah tidak dipakai — bila ada yang mencoba mengirimnya,
+// server menolak (403) supaya alur sederhana tidak bisa dilewati lewat API.
+const REMOVED_FIELDS = ['score_benefit', 'score_savings', 'score_ease', 'score_creativity',
+  'score_replication', 'pic', 'schedule', 'cost_estimate', 'verified_savings',
+  'high_risk_safety', 'effectiveness', 'effectiveness_note'];
 // Field yang boleh diubah pengusul lewat revisi (PUT) — bukan data identitas
 // maupun penilaian komite; revisi mengembalikan status ke Verifikasi.
 const REVISABLE = ['name', 'category', 'department', 'current_condition', 'proposal', 'benefit',
@@ -1312,6 +1288,11 @@ function validateImportRow(r, index, seenCodes) {
   if (r.completeness_score !== undefined && r.completeness_score !== null) {
     const sc = Number(r.completeness_score);
     if (!Number.isInteger(sc) || sc < 0 || sc > 6) return `${label}: Skor kelengkapan harus 0-6`;
+  }
+  for (const k of ['implementation_status', 'reward_status']) {
+    if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '' && !['belum', 'sudah'].includes(String(r[k]).trim())) {
+      return `${label}: ${k} harus 'belum' atau 'sudah'`;
+    }
   }
   return null;
 }
@@ -1454,32 +1435,36 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, viewSuggestion(s, viewer));
     }
     if (oneMatch && req.method === 'PATCH') {
+      // Alur sederhana — Komite hanya boleh: komentar (committee_reason),
+      // keputusan (committee_decision), Approve/Reject (status), update
+      // Implementasi Sudah/Belum, dan update Reward Sudah/Belum. Admin
+      // boleh itu semua, plus komentar atasan dan ubah isi saran. Field
+      // lama (skor komite, PIC, penghematan, efektivitas, safety) ditolak
+      // 403 untuk semua role.
       const viewer = await requireAuth(req, res, ['komite', 'admin']);
       if (!viewer) return;
       const b = await readBody(req);
+      const removed = Object.keys(b).filter((k) => REMOVED_FIELDS.includes(k));
+      if (removed.length) return sendJson(res, 403, { error: `Field ${removed.join(', ')} sudah tidak dipakai di alur sederhana.` });
+      const KOMITE_FIELDS = ['status', 'committee_decision', 'committee_reason', 'implementation_status', 'reward_status'];
       if (viewer.role === 'komite') {
-        const KOMITE_FIELDS = ['score_benefit', 'score_savings', 'score_ease', 'score_creativity', 'score_replication', 'committee_decision', 'committee_reason', 'status'];
         const forbidden = Object.keys(b).filter((k) => !KOMITE_FIELDS.includes(k));
-        if (forbidden.length) return sendJson(res, 403, { error: `Komite tidak boleh mengubah: ${forbidden.join(', ')}. PIC, penghematan terverifikasi, dan verifikasi efektivitas hanya Admin.` });
-        if (b.status === 'Selesai') return sendJson(res, 403, { error: 'Komite tidak boleh mengubah status ke Selesai' });
-        if (b.status && !['Penilaian Komite', 'Disetujui', 'Revisi', 'Ditunda', 'Belum Diterima'].includes(b.status)) return sendJson(res, 403, { error: 'Komite hanya boleh mengubah status ke Penilaian Komite / Disetujui / Revisi / Ditunda / Belum Diterima' });
+        if (forbidden.length) return sendJson(res, 403, { error: `Komite tidak boleh mengubah: ${forbidden.join(', ')}.` });
+        if (b.status && !['Disetujui', 'Belum Diterima'].includes(b.status)) return sendJson(res, 403, { error: 'Komite hanya boleh Approve (Disetujui) atau Reject (Belum Diterima)' });
       }
       const patch = {};
       for (const k of PATCHABLE) if (k in b) patch[k] = b[k];
+      if (patch.status && !STATUSES.includes(patch.status)) return sendJson(res, 400, { error: 'Status tidak dikenal' });
+      for (const k of ['implementation_status', 'reward_status']) {
+        if (k in patch && !['belum', 'sudah'].includes(patch[k])) return sendJson(res, 400, { error: `${k} harus 'belum' atau 'sudah'` });
+      }
+      // Keputusan komite mengikuti status bila tidak diisi eksplisit.
+      if (patch.status === 'Disetujui' && !patch.committee_decision) patch.committee_decision = 'Diterima';
+      if (patch.status === 'Belum Diterima' && !patch.committee_decision) patch.committee_decision = 'Ditolak';
       // Bila admin mengubah isi saran, hitung ulang skor kelengkapan juga.
       if (['title', 'current_condition', 'proposal', 'benefit', 'implementation', 'attachment'].some((k) => k in patch)) {
         const cur = await store.getSuggestion(Number(oneMatch[1]));
         if (cur) patch.completeness_score = completenessScore({ ...cur, ...patch });
-      }
-      if (patch.status && !STATUSES.includes(patch.status)) return sendJson(res, 400, { error: 'Status tidak dikenal' });
-      for (const k of ['score_benefit', 'score_savings', 'score_ease', 'score_creativity', 'score_replication']) {
-        if (k in patch) {
-          const max = { score_benefit: 30, score_savings: 20, score_ease: 20, score_creativity: 15, score_replication: 15 }[k];
-          patch[k] = Math.max(0, Math.min(max, Math.round(Number(patch[k]) || 0)));
-        }
-      }
-      if ('effectiveness' in patch && !['belum', 'efektif', 'efektif_sebagian', 'tidak_efektif'].includes(patch.effectiveness)) {
-        return sendJson(res, 400, { error: 'Nilai efektivitas tidak dikenal' });
       }
       const s = await store.updateSuggestion(Number(oneMatch[1]), patch);
       if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
@@ -1502,8 +1487,8 @@ const server = http.createServer(async (req, res) => {
         q: '',
       });
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = [['Kode', 'Periode', 'Nama', 'NIK', 'Departemen', 'Judul', 'Tema Improvement', 'Status', 'Skor Kelengkapan', 'Skor Komite', 'PIC', 'Penghematan Terverifikasi', 'Efektivitas', 'Reward Total'].join(',')];
-      rows.forEach((r) => lines.push([r.code, r.period, r.name, maskNik(r.nik), r.department, r.title, themeName(r.category), r.status, r.completeness_score, r.committee_total, r.pic, r.verified_savings || '', r.effectiveness, r.total_reward].map(esc).join(',')));
+      const lines = [['Kode', 'Periode', 'Nama', 'NIK', 'Departemen', 'Judul', 'Tema Improvement', 'Status', 'Skor Kelengkapan', 'Implementasi', 'Reward', 'Reward Total'].join(',')];
+      rows.forEach((r) => lines.push([r.code, r.period, r.name, maskNik(r.nik), r.department, r.title, themeName(r.category), r.status, r.completeness_score, r.implementation_status === 'sudah' ? 'Sudah' : 'Belum', r.reward_status === 'sudah' ? 'Sudah' : 'Belum', r.total_reward].map(esc).join(',')));
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="saran-ipp.csv"' });
       return res.end('\ufeff' + lines.join('\n'));
     }
@@ -1627,40 +1612,19 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, publicUser(u));
     }
 
-    // --- Penghargaan Terbaik Bulanan/Tahunan (ditetapkan Admin) ---
+    // --- Program juara bulanan/tahunan DITIADAKAN (dibatalkan Riza
+    // 2026-12-10). Endpoint pemilihan juara dinonaktifkan: POST/DELETE
+    // mengembalikan 410, GET mengembalikan daftar kosong. Data awards
+    // yang sudah ada di tabel tidak dihapus paksa, tapi tidak dipakai lagi.
     if (p === '/api/awards' && req.method === 'GET') {
-      const rows = await store.listAwards({ type: url.searchParams.get('type') || '', period: url.searchParams.get('period') || '' });
-      return sendJson(res, 200, rows);
+      return sendJson(res, 200, []);
     }
     if (p === '/api/awards' && req.method === 'POST') {
-      const viewer = await requireAuth(req, res, ['admin']);
-      if (!viewer) return;
-      const b = await readBody(req);
-      if (!['bulanan', 'tahunan'].includes(b.type)) return sendJson(res, 400, { error: 'Tipe harus bulanan atau tahunan' });
-      if (b.type === 'bulanan' && !/^\d{4}-\d{2}$/.test(String(b.period || ''))) return sendJson(res, 400, { error: 'Periode bulanan format YYYY-MM' });
-      if (b.type === 'tahunan' && !/^\d{4}$/.test(String(b.period || ''))) return sendJson(res, 400, { error: 'Periode tahunan format YYYY' });
-      if (![1, 2, 3].includes(Number(b.rank))) return sendJson(res, 400, { error: 'Juara harus 1, 2, atau 3' });
-      const s = await store.getSuggestion(Number(b.suggestion_id));
-      if (!s) return sendJson(res, 404, { error: 'Saran tidak ditemukan' });
-      if (s.status !== 'Selesai') return sendJson(res, 400, { error: 'Terbaik hanya boleh dipilih dari saran berstatus Selesai' });
-      const existing = await store.listAwards({ type: b.type, period: String(b.period) });
-      if (existing.some((x) => x.rank === Number(b.rank))) return sendJson(res, 409, { error: 'Juara ini untuk periode tersebut sudah ada' });
-      if (existing.some((x) => x.suggestion_id === Number(b.suggestion_id))) return sendJson(res, 409, { error: 'Saran ini sudah menjadi juara di periode tersebut' });
-      try {
-        const a = await store.createAward({ type: b.type, period: String(b.period), rank: Number(b.rank), suggestion_id: Number(b.suggestion_id) });
-        return sendJson(res, 201, a);
-      } catch (e) {
-        if (e.code === '23505') return sendJson(res, 409, { error: 'Juara ini untuk periode tersebut sudah ada' });
-        throw e;
-      }
+      return sendJson(res, 410, { error: 'Program juara bulanan/tahunan sudah ditiadakan.' });
     }
     const awardMatch = p.match(/^\/api\/awards\/(\d+)$/);
     if (awardMatch && req.method === 'DELETE') {
-      const viewer = await requireAuth(req, res, ['admin']);
-      if (!viewer) return;
-      const ok = await store.deleteAward(Number(awardMatch[1]));
-      if (!ok) return sendJson(res, 404, { error: 'Penghargaan tidak ditemukan' });
-      return sendJson(res, 200, { ok: true });
+      return sendJson(res, 410, { error: 'Program juara bulanan/tahunan sudah ditiadakan.' });
     }
 
     // --- Laporan ringkas (Admin) ---
@@ -1670,15 +1634,16 @@ const server = http.createServer(async (req, res) => {
       const period = url.searchParams.get('period') || periodFor(new Date());
       const rows = await store.listSuggestions({ status: '', category: '', period, q: '' });
       const byStatus = {}, byDepartment = {}, byCategory = {};
-      let totalVerifiedSavings = 0, totalReward = 0;
+      let totalReward = 0, implemented = 0, rewarded = 0;
       rows.forEach((r) => {
         byStatus[r.status] = (byStatus[r.status] || 0) + 1;
         byDepartment[r.department] = (byDepartment[r.department] || 0) + 1;
         byCategory[r.category] = (byCategory[r.category] || 0) + 1;
-        totalVerifiedSavings += Number(r.verified_savings) || 0;
+        if (r.implementation_status === 'sudah') implemented++;
+        if (r.reward_status === 'sudah') rewarded++;
         totalReward += Number(r.total_reward) || 0;
       });
-      return sendJson(res, 200, { period, period_label: periodLabel(period), total: rows.length, by_status: byStatus, by_department: byDepartment, by_category: byCategory, total_verified_savings: totalVerifiedSavings, total_reward: totalReward, selesai: byStatus['Selesai'] || 0 });
+      return sendJson(res, 200, { period, period_label: periodLabel(period), total: rows.length, by_status: byStatus, by_department: byDepartment, by_category: byCategory, total_reward: totalReward, selesai: byStatus['Selesai'] || 0, implemented, rewarded });
     }
 
     // --- Reset DB + Import data lama (HANYA Admin) ---
@@ -1740,6 +1705,8 @@ const server = http.createServer(async (req, res) => {
             ? completenessScore(base) : Number(r.completeness_score),
           committee_total: Number(r.committee_total) || 0,
           effectiveness: ['belum', 'efektif', 'efektif_sebagian', 'tidak_efektif'].includes(r.effectiveness) ? r.effectiveness : 'belum',
+          implementation_status: String(r.implementation_status || '').trim() === 'sudah' ? 'sudah' : (r.status === 'Selesai' ? 'sudah' : 'belum'),
+          reward_status: String(r.reward_status || '').trim() === 'sudah' ? 'sudah' : 'belum',
           owner_user_id: null,
           owner_nik: '',
         };

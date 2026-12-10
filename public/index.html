@@ -126,7 +126,7 @@
         <h3 id="track-title"></h3>
         <p id="track-meta" class="muted"></p>
         <div id="track-badges" style="margin-bottom:10px"></div>
-        <h3>Status &amp; Timeline (8 Tahap)</h3>
+        <h3>Status &amp; Alur (4 Langkah)</h3>
         <ol class="timeline" id="track-timeline"></ol>
         <h3>Rincian Reward</h3>
         <div class="table-wrap"><table><tbody id="track-reward"></tbody></table></div>
@@ -160,7 +160,7 @@
       <h2 id="detail-title"></h2>
       <p id="detail-meta" class="muted"></p>
       <div id="detail-badges" style="margin-bottom:10px"></div>
-      <h3>Timeline Workflow (8 Tahap)</h3>
+      <h3>Alur Sederhana (4 Langkah)</h3>
       <ol class="timeline" id="detail-timeline"></ol>
       <h3>Detail Saran</h3>
       <div class="kv" id="detail-kv"></div>
@@ -182,20 +182,17 @@
       <p>Sistem untuk menampung ide perbaikan dari seluruh karyawan, menilainya secara adil dan transparan, melaksanakannya, lalu memberikan penghargaan kepada pengusul.</p>
       <h3>Tujuh Tema Improvement</h3>
       <div id="scheme-categories"></div>
-      <h3>Workflow 8 Tahap</h3>
+      <h3>Alur Sederhana — 4 Langkah</h3>
       <ol class="timeline" id="scheme-workflow"></ol>
-      <h3>Penilaian Komite (Skor 100)</h3>
-      <div class="table-wrap"><table><thead><tr><th>Kriteria</th><th>Bobot</th></tr></thead><tbody id="scheme-scores"></tbody></table></div>
-      <p class="muted">Patokan: 80-100 Sangat Baik • 60-79 Baik • 40-59 Cukup (revisi / tunda) • di bawah 40 Belum dapat diterima</p>
+      <h3>Peran Komite</h3>
+      <div id="scheme-komite"></div>
       <h3>Reward Partisipasi — Skor Kelengkapan (0-6)</h3>
       <div class="table-wrap"><table><thead><tr><th>Skor</th><th>Nominal</th><th>Catatan</th></tr></thead><tbody id="scheme-participation"></tbody></table></div>
       <p class="muted" id="scheme-participation-note"></p>
-      <h3>Reward Bertingkat</h3>
+      <h3>Reward</h3>
       <div class="table-wrap"><table><thead><tr><th>Tingkat</th><th>Nominal</th><th>Syarat</th></tr></thead><tbody id="scheme-rewards"></tbody></table></div>
       <h3>Cutoff Periode Bulanan</h3>
       <div class="table-wrap"><table><tbody id="scheme-cutoff"></tbody></table></div>
-      <h3>Verifikasi Wajib — 3 Lapis</h3>
-      <div id="scheme-verification"></div>
     </div>
   </section>
 
@@ -223,7 +220,6 @@
           <button type="button" data-dash-view="queue" title="Antrian Penilaian"><span class="dash-ico">⏳</span><span class="dash-label">Antrian Penilaian</span></button>
           <button type="button" data-dash-view="all" title="Semua Saran"><span class="dash-ico">▦</span><span class="dash-label">Semua Saran</span></button>
           <button type="button" data-dash-view="users" data-admin-only title="Kelola Pengguna"><span class="dash-ico">◍</span><span class="dash-label">Kelola Pengguna</span></button>
-          <button type="button" data-dash-view="awards" data-admin-only title="Terbaik &amp; Reward"><span class="dash-ico">★</span><span class="dash-label">Terbaik &amp; Reward</span></button>
           <button type="button" data-dash-view="report" data-admin-only title="Laporan"><span class="dash-ico">▭</span><span class="dash-label">Laporan</span></button>
           <button type="button" data-dash-view="import" data-admin-only title="Import Data Lama"><span class="dash-ico">⭳</span><span class="dash-label">Import Data Lama</span></button>
         </nav>
@@ -264,7 +260,7 @@
               <button class="secondary" id="dash-refresh" type="button">Muat Ulang</button>
             </div>
             <p class="muted" id="dash-filter-note"></p>
-            <div class="table-wrap"><table><thead><tr><th>Kode</th><th>Judul</th><th>Pengusul</th><th>Departemen</th><th>Status</th><th>Skor</th><th>Reward</th></tr></thead><tbody id="dash-table"></tbody></table></div>
+            <div class="table-wrap"><table><thead><tr><th>Kode</th><th>Judul</th><th>Pengusul</th><th>Departemen</th><th>Status</th><th>Implementasi</th><th>Reward</th><th>Total</th></tr></thead><tbody id="dash-table"></tbody></table></div>
           </div>
           <div class="card">
             <h2>Penilaian &amp; Pemrosesan Saran</h2>
@@ -277,41 +273,28 @@
       <div id="admin-panel" class="hidden">
         <h3 id="admin-title"></h3>
         <p id="admin-meta" class="muted"></p>
-        <label>Status
-          <select id="admin-status"></select>
-        </label>
-        <label data-admin-only>Komentar Atasan Langsung<textarea id="admin-supervisor" rows="2"></textarea></label>
-        <label class="inline" data-admin-only><input type="checkbox" id="admin-support" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Atasan mendukung saran ini</label>
-        <h3>Penilaian Komite (Skor 100)</h3>
-        <div id="admin-scores"></div>
-        <p><b>Total skor komite: <span id="admin-total">0</span></b> <span id="admin-band" class="muted"></span></p>
-        <label>Keputusan Komite
-          <select id="admin-decision">
-            <option value="">— Belum diputuskan —</option>
-            <option value="Diterima">Diterima</option>
-            <option value="Diterima dengan revisi">Diterima dengan revisi</option>
-            <option value="Ditunda">Ditunda</option>
-            <option value="Belum dapat diterima">Belum dapat diterima</option>
-          </select>
-        </label>
-        <label>Alasan Keputusan<textarea id="admin-reason" rows="2"></textarea></label>
-        <div class="row" data-admin-only>
-          <label style="flex:1">PIC Pelaksana<input id="admin-pic" placeholder="Nama PIC / departemen"></label>
-          <label style="flex:1">Jadwal Pelaksanaan<input id="admin-schedule" placeholder="Contoh: 12 Feb – 10 Mar"></label>
+        <h3>Penilaian Komite</h3>
+        <p class="muted">Komite hanya: beri komentar, pilih Approve / Reject, lalu update Implementasi dan Reward (Sudah / Belum). Tidak ada lagi skor, PIC, penghematan, atau verifikasi efektivitas.</p>
+        <label>Komentar Komite<textarea id="admin-reason" rows="3" placeholder="Alasan keputusan, catatan, tindak lanjut"></textarea></label>
+        <label>Keputusan Komite</label>
+        <div class="row">
+          <button type="button" class="btn-approve" id="admin-approve">Approve</button>
+          <button type="button" class="btn-reject" id="admin-reject">Reject</button>
         </div>
-        <label data-admin-only>Perkiraan Biaya (Rp)<input id="admin-cost" type="number" min="0" placeholder="0"></label>
-        <h3>Verifikasi Efektivitas</h3>
-        <label data-admin-only>Penghematan Terverifikasi (Rp/tahun)<input id="admin-savings" type="number" min="0" placeholder="0 — wajib diverifikasi Finance/GA"></label>
-        <label class="inline" data-admin-only><input type="checkbox" id="admin-safety" style="width:20px;height:20px;min-height:0;display:inline-block;vertical-align:middle"> Safety: menghilangkan risiko tinggi (dinilai HSE — reward flat Rp500.000)</label>
-        <label data-admin-only>Hasil Verifikasi Efektivitas
-          <select id="admin-effectiveness">
-            <option value="belum">Belum diverifikasi</option>
-            <option value="efektif">Efektif — terbukti berhasil</option>
-            <option value="efektif_sebagian">Efektif sebagian — dampak terbukti sebagian</option>
-            <option value="tidak_efektif">Tidak efektif — reward turun ke level Diterima</option>
-          </select>
-        </label>
-        <label data-admin-only>Catatan Efektivitas<textarea id="admin-eff-note" rows="2" placeholder="Data sebelum vs sesudah, bukti foto/data"></textarea></label>
+        <div class="row">
+          <label style="flex:1">Status Implementasi
+            <select id="admin-implementation">
+              <option value="belum">Belum</option>
+              <option value="sudah">Sudah</option>
+            </select>
+          </label>
+          <label style="flex:1">Reward Diberikan
+            <select id="admin-reward-status">
+              <option value="belum">Belum</option>
+              <option value="sudah">Sudah</option>
+            </select>
+          </label>
+        </div>
         <div class="reward-est">Rincian reward: <span id="admin-reward-preview"></span></div>
         <p class="error" id="admin-error"></p>
         <div class="row">
@@ -343,28 +326,10 @@
     </div>
         </div>
 
-        <div class="dash-view hidden" id="dash-view-awards">
-    <div class="card hidden" id="awards-card" data-admin-only>
-      <h2>Terbaik Bulanan / Tahunan</h2>
-      <p class="muted">Hanya Admin. Pilih juara 1-3 dari saran berstatus Selesai.</p>
-      <form id="award-form">
-        <div class="row">
-          <label style="flex:1">Tipe *<select name="type" required><option value="bulanan">Bulanan</option><option value="tahunan">Tahunan</option></select></label>
-          <label style="flex:1">Periode *<input name="period" required maxlength="7" placeholder="Bulanan: 2026-12, Tahunan: 2026"></label>
-          <label style="flex:1">Juara *<select name="rank" required><option value="1">Juara 1</option><option value="2">Juara 2</option><option value="3">Juara 3</option></select></label>
-        </div>
-        <label>Kode Saran (harus berstatus Selesai) *<input name="code" required placeholder="Contoh: SS-IPP-202612-001"></label>
-        <p class="error" id="award-error"></p>
-        <button type="submit" class="primary full">Tetapkan Juara</button>
-      </form>
-      <div id="award-list" style="margin-top:14px"></div>
-    </div>
-        </div>
-
         <div class="dash-view hidden" id="dash-view-report">
     <div class="card hidden" id="report-card" data-admin-only>
       <h2>Laporan Ringkas</h2>
-      <p class="muted">Hanya Admin. Ringkasan per periode: jumlah saran, per status, per departemen, per tema, total penghematan terverifikasi, dan total reward.</p>
+      <p class="muted">Hanya Admin. Ringkasan per periode: jumlah saran, per status, per departemen, per tema, implementasi/reward Sudah, dan total reward (partisipasi).</p>
       <div class="row">
         <label style="flex:1">Periode (YYYY-MM)<input id="report-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
         <button class="secondary" id="report-load" type="button">Tampilkan Laporan</button>

@@ -1,10 +1,10 @@
 # Suggestion System IPP — PT Injeksi Plastik Pasifik
 
-Sistem Saran Perbaikan: karyawan mengajukan ide perbaikan, komite menilai
-dengan skor standar, pelaksanaan diverifikasi efektivitasnya, lalu pengusul
-diberi reward. Versi go-live (Node.js zero-dependency + Postgres Neon +
-Render Free), mengikuti pola aplikasi Visitor Induction IPP yang sudah live
-di https://visit.ptipp.app.
+Sistem Saran Perbaikan (alur sederhana 4 langkah): karyawan mengajukan ide
+perbaikan, komite memutuskan Approve/Reject, implementasi dicatat
+Sudah/Belum, reward dicatat Sudah/Belum. Versi go-live (Node.js
+zero-dependency + Postgres Neon + Render Free), mengikuti pola aplikasi
+Visitor Induction IPP yang sudah live di https://visit.ptipp.app.
 
 > **Your Idea, Our Improvement — Together for Continuous Improvement**
 
@@ -25,40 +25,45 @@ jadi di production `DATABASE_URL` wajib di-set.
 **7 kategori:** Safety / K3, Kualitas, Efisiensi & Biaya, Produktivitas,
 Lingkungan (5R), Tempat Kerja & Lainnya, Lainnya.
 
-**Workflow 8 tahap:** Pengajuan → Registrasi & Verifikasi Awal (Admin, 2 hari
-kerja) → Review Atasan Langsung (3 hari kerja) → Penilaian Komite (rapat
-2 minggu sekali) → Keputusan (Diterima / Revisi / Ditunda / Belum Diterima)
-→ Persetujuan & Pelaksanaan (Manajemen + PIC, maks. 30 hari kerja)
-→ Evaluasi & Verifikasi Efektivitas (PIC + Quality/HSE, 30 hari setelah
-pelaksanaan, 90 hari untuk penghematan besar) → Reward & Penutupan
-(Admin + HRD/GA).
+**Alur sederhana — 4 langkah:** (1) Pengusul submit saran → (2) Komite
+memutuskan Approve / Reject → (3) Implementasi dicatat Sudah / Belum →
+(4) Reward dicatat Sudah / Belum.
 
-**Penilaian komite (skor 100):** Manfaat 30, Penghematan 20, Kemudahan 20,
-Kreativitas 15, Replikasi 15. Patokan: 80-100 Sangat Baik, 60-79 Baik,
-40-59 Cukup (revisi/tunda), di bawah 40 Belum Diterima.
+**Peran Komite (hanya ini):** memberi komentar, memutuskan Approve/Reject,
+memperbarui Status Implementasi Sudah/Belum, dan memperbarui Status Reward
+Sudah/Belum. Komite TIDAK LAGI menilai 5 kriteria skor komite (total 100),
+mengisi PIC/jadwal/biaya, penghematan terverifikasi, verifikasi efektivitas,
+atau flag safety — field-field itu dihapus dari panel Komite dan Admin
+(kolom database lama dipertahankan supaya data lama tidak rusak, tapi tidak
+ditampilkan/diedit lagi di mana pun).
 
 **Cutoff bulanan:** pengajuan tanggal 1-25 ikut periode bulan itu; tanggal
 26 sampai akhir bulan otomatis masuk periode bulan berikutnya. Rapat komite
-paling lambat tanggal 7, pengumuman tanggal 10 bulan berikutnya. Pembayaran
-reward Terbukti paling lambat tanggal 25 bulan berikutnya via HRD/payroll.
-
-**Verifikasi 3 lapis (wajib):** (1) Verifikasi awal Admin + Atasan, 2-3 hari
-— kelengkapan, duplikat, kebenaran kondisi lapangan; (2) Verifikasi
-kelayakan Komite + HSE; (3) Verifikasi efektivitas PIC + Quality/HSE.
-Tidak efektif: reward turun ke level Diterima. Efektif sebagian: reward
-Terbukti dibayar proporsional. Penghematan uang wajib diverifikasi
-Finance/GA.
+paling lambat tanggal 7, pengumuman tanggal 10 bulan berikutnya.
+Implementasi dilakukan setelah Approve, maks. 30 hari kerja.
 
 **Reward:**
 | Tingkat | Nominal |
 |---|---|
 | Partisipasi | Rp5.000 flat (voucher/poin) bila saran layak, dari skor kelengkapan 0-6 (0-1 = Rp0, dikembalikan maks. 7 hari kerja; 2-6 = Rp5.000). Saran yang **ditolak (status Belum Diterima) tidak mendapat reward partisipasi (Rp0)**, berapapun skor kelengkapannya. Dinilai Admin di Verifikasi Lapis 1, dapat diaudit. Maks. 2 saran berbayar per orang per bulan. |
-| Diterima — Baik (60-79) | Rp100.000 + sertifikat |
-| Diterima — Sangat Baik (80-100) | Rp200.000 + sertifikat |
-| Terbukti berdampak | Tambahan: hemat < Rp5 jt/thn Rp250.000; Rp5-20 jt/thn Rp750.000; > Rp20 jt/thn 5% maks. Rp3.000.000; Safety risiko tinggi Rp500.000 flat (dinilai HSE) |
-| Terbaik Bulanan | Juara 1 Rp100.000, Juara 2 Rp75.000, Juara 3 Rp50.000 + sertifikat |
-| Terbaik Tahunan | Juara 1 Rp300.000, Juara 2 Rp200.000, Juara 3 Rp100.000 + piagam |
-| Saran tim (maks. 3 orang) | Reward dibagi rata |
+| Total Reward | **= Partisipasi saja.** Reward Diterima (dulu Rp100.000/200.000 dari skor komite) dan Terbukti (dulu Rp250.000/750.000/5%/Rp500.000 safety) **tidak lagi dipakai** karena tidak ada lagi skor komite yang menentukannya — dihapus dari Skema, detail saran, dan PDF. |
+
+**Program juara bulanan/tahunan DITIADAKAN** (dibatalkan 2026-12-10):
+menu juara bulanan/tahunan dihapus dari dashboard, endpoint pemilihan juara
+dinonaktifkan (POST/DELETE `/api/awards` mengembalikan 410, GET
+mengembalikan daftar kosong), dan nominal juara bulanan (dulu 100/75/50
+ribu) serta tahunan (dulu 300/200/100 ribu) dihapus dari semua tampilan.
+Data awards yang sudah ada di tabel tidak dihapus paksa, tapi tidak lagi
+ditampilkan/dipakai di mana pun.
+
+**Status saran (nilai lama dipertahankan supaya data import tidak rusak):**
+Diajukan = menunggu keputusan Komite; Disetujui = Approve (implementasi
+masih Belum); Selesai = Approve + Implementasi Sudah; Belum Diterima =
+Reject. Status lama lain (Verifikasi, Review Atasan, Penilaian Komite,
+Revisi, Ditunda, Pelaksanaan, Evaluasi) bila masih ada di data lama
+ditampilkan apa adanya, tapi tidak lagi bisa dipilih di panel — pilihan
+status di panel hanya Approve → Disetujui dan Reject → Belum Diterima,
+plus toggle Implementasi dan Reward.
 
 ## Login berbasis role
 
@@ -69,8 +74,8 @@ belum login dan 403 bila role tidak cukup.
 | Role | Cara dapat akun | Yang boleh dilakukan |
 |---|---|---|
 | **User (Pengusul)** | Daftar sendiri (Nama, NIK, Departemen, password). Username = NIK. | Ajukan saran (boleh juga tanpa login lewat QR), lihat Skema & Reward, lacak saran miliknya (filter "Hanya saran saya"), revisi saran miliknya bila status Diajukan/Verifikasi/Revisi, unduh PDF Formulir saran miliknya, lihat Daftar Saran publik (NIK tetap tersensor). |
-| **Komite (Tim Penilai)** | Hanya dibuat oleh Admin di Kelola Pengguna — tidak bisa daftar sendiri. Wajib login. | Semua fitur User, plus: lihat semua saran, beri skor 5 kriteria komite (total 100), beri Keputusan + Alasan, lihat rincian reward terhitung (read-only), export CSV. **Tidak boleh:** hapus saran, kelola pengguna, ubah PIC/jadwal/penghematan terverifikasi/verifikasi efektivitas, ubah status ke Selesai. |
-| **Admin (HRD/GA + IT)** | Akun pertama dari env `SUGGESTION_ADMIN_USER` / `SUGGESTION_ADMIN_PASSWORD`; akun tambahan hanya dibuat Admin yang sudah login. | Semua fitur Komite, plus: Verifikasi Awal (Lapis 1), Review Atasan (komentar + dukungan), ubah status apapun, tunjuk PIC + Jadwal + Perkiraan Biaya, isi Penghematan Terverifikasi (wajib diverifikasi Finance/GA), flag Safety risiko tinggi, Verifikasi Efektivitas (Lapis 3), tetapkan Terbaik Bulanan/Tahunan (juara 1-3 dari saran Selesai), Kelola Pengguna (buat/nonaktifkan akun, reset password), hapus saran, Laporan Ringkas per periode, export CSV. |
+| **Komite (Tim Penilai)** | Hanya dibuat oleh Admin di Kelola Pengguna — tidak bisa daftar sendiri. Wajib login. | Semua fitur User, plus: lihat semua saran, beri komentar, putuskan Approve/Reject, update Status Implementasi Sudah/Belum, update Status Reward Sudah/Belum, lihat rincian reward terhitung (read-only), export CSV. **Tidak boleh:** hapus saran, kelola pengguna, ubah skor komite/PIC/jadwal/penghematan terverifikasi/verifikasi efektivitas (field itu sudah tidak ada di panel dan server menolak bila dikirim lewat API). |
+| **Admin (HRD/GA + IT)** | Akun pertama dari env `SUGGESTION_ADMIN_USER` / `SUGGESTION_ADMIN_PASSWORD`; akun tambahan hanya dibuat Admin yang sudah login. | Semua fitur Komite, plus: verifikasi awal, Kelola Pengguna (buat/nonaktifkan akun, reset password), hapus saran, Import Data Lama (CSV), Laporan Ringkas per periode, export CSV. Admin juga tidak lagi mengisi skor komite/PIC/penghematan/efektivitas (panel sama sederhananya dengan Komite). |
 
 **Cara login pertama kali (Admin):** sebelum deploy, set 3 env var di
 Render — `SESSION_SECRET` (secret acak panjang, misal hasil
@@ -105,12 +110,13 @@ Isi PDF: kop IPP (logo ter-embed), judul "Formulir Saran Perbaikan
 Pengusul (Nama, NIK — tersensor kecuali untuk Admin, Departemen), Judul
 (otomatis dari awal Ide Perbaikan), Tema Improvement, Kondisi Saat Ini,
 Ide Perbaikan, Keuntungan / Benefit, Foto/Bukti
-(thumbnail bila file gambar, tautan bila hanya tautan), Timeline workflow
-8 tahap dengan tahap saat ini ditandai, Skor Kelengkapan + Skor Komite +
-Rincian Reward (bila sudah dinilai), dan baris tanda tangan Pengusul /
-Atasan Langsung / Komite / Admin. PDF dibuat dengan `pdfkit` (murni JS,
-tanpa native build, tanpa layanan online). PDF selalu 1 halaman: field panjang di-truncate,
-timeline dibuat grid 2x4, gambar bukti hanya thumbnail kecil (maks. 140x100 pt),
+(thumbnail bila file gambar, tautan bila hanya tautan), Alur sederhana
+4 langkah dengan tahap saat ini ditandai, Skor Kelengkapan + Keputusan
+Komite + Status Implementasi/Reward + Rincian Reward (partisipasi saja),
+dan baris tanda tangan Pengusul / Atasan Langsung / Komite / Admin. PDF
+dibuat dengan `pdfkit` (murni JS, tanpa native build, tanpa layanan
+online). PDF selalu 1 halaman: field panjang di-truncate, alur dibuat
+grid 1x4, gambar bukti hanya thumbnail kecil (maks. 140x100 pt),
 tanda tangan 1 baris 4 kolom.
 
 **Kompresi gambar otomatis:** foto bukti dikompres di browser (canvas)
@@ -127,12 +133,12 @@ untuk melihat bukti di aplikasi.
 | Method & path | Keterangan | Akses |
 |---|---|---|
 | `GET /healthz` | `{"ok":true,"store":"postgres"\|"json"}` | Publik |
-| `GET /api/scheme` | Kategori, workflow, skor, reward, cutoff, verifikasi | Publik |
+| `GET /api/scheme` | Kategori, alur 4 langkah, peran komite, reward, cutoff | Publik |
 | `GET /api/suggestions?q=&status=&category=&period=&mine=1` | Daftar saran (terbaru dulu); `mine=1` hanya saran milik akun yang login | Publik; `mine=1` wajib login |
 | `POST /api/suggestions` | Buat saran; nomor registrasi `SS-IPP-YYYYMM-001` per periode, skor kelengkapan dihitung otomatis di server (tidak ditampilkan ke pengusul). Boleh tanpa login (QR). | Publik |
 | `GET /api/suggestions/:id` | Detail satu saran (NIK disensor kecuali Admin) | Publik |
 | `GET /api/suggestions/:id/pdf` | Unduh PDF Formulir Submitted | Pemilik / Komite / Admin, atau token unduhan 1 jam |
-| `PATCH /api/suggestions/:id` | Komite: skor 5 kriteria + Keputusan + Alasan + status terbatas (bukan Selesai). Admin: semua field (status, PIC, penghematan terverifikasi, flag safety, verifikasi efektivitas). | Komite/Admin |
+| `PATCH /api/suggestions/:id` | Komite: komentar + Approve/Reject + status Implementasi/Reward (field lama seperti skor, PIC, penghematan, efektivitas ditolak 403). Admin: sama seperti Komite, plus komentar atasan dan ubah isi saran. | Komite/Admin |
 | `PUT /api/suggestions/:id` | Revisi pengusul (status Diajukan/Verifikasi/Revisi saja): kode registrasi tetap, skor kelengkapan dihitung ulang, status kembali ke Verifikasi | Login + pemilik/Admin |
 | `DELETE /api/suggestions/:id` | Hapus saran | Admin |
 | `GET /api/export.csv` | Unduh CSV semua saran | Komite/Admin |
@@ -144,11 +150,11 @@ untuk melihat bukti di aplikasi.
 | `GET /api/auth/users` | Daftar pengguna | Admin |
 | `POST /api/auth/users` | Buat akun (komite/admin/user) | Admin |
 | `PATCH /api/auth/users/:id` | Nonaktifkan/aktifkan, ubah role, reset password | Admin |
-| `GET /api/awards?type=&period=` | Daftar juara Terbaik Bulanan/Tahunan | Publik |
-| `POST /api/awards` | Tetapkan juara 1-3 dari saran Selesai | Admin |
-| `DELETE /api/awards/:id` | Hapus penetapan juara | Admin |
+| `GET /api/awards` | Program juara ditiadakan — selalu mengembalikan `[]` | Publik |
+| `POST /api/awards` | Dinonaktifkan — mengembalikan 410 (program juara ditiadakan) | — |
+| `DELETE /api/awards/:id` | Dinonaktifkan — mengembalikan 410 (program juara ditiadakan) | — |
 | `GET /api/report?period=YYYY-MM` | Laporan ringkas per periode | Admin |
-| `POST /api/admin/import` | **Reset DB + Import data lama (CSV saja).** Body teks CSV mentah (`Content-Type: text/csv`) atau JSON `{ "csv": "...teks csv..." }`. Header CSV wajib: code,period,name,nik,department,category,title,current_condition,proposal,benefit,supervisor_comment,committee_reason,committee_decision,status,created_at,effectiveness,committee_total,completeness_score. Validasi semua baris dulu; bila ada yang tidak valid, data lama TIDAK dihapus. Bila valid: hapus semua suggestions & awards (users/akun dipertahankan), lalu insert baris dengan code/period/created_at/status/score dari file. Kembalikan `{ imported, by_status, total_participation_reward }`. | Admin |
+| `POST /api/admin/import` | **Reset DB + Import data lama (CSV saja).** Body teks CSV mentah (`Content-Type: text/csv`) atau JSON `{ "csv": "...teks csv..." }`. Header CSV wajib: code,period,name,nik,department,category,title,current_condition,proposal,benefit,supervisor_comment,committee_reason,committee_decision,status,created_at,effectiveness,committee_total,completeness_score,implementation_status,reward_status. Header lama 18 kolom (tanpa 2 kolom terakhir) tetap diterima: implementation_status default 'belum' (kecuali status Selesai → 'sudah'), reward_status default 'belum'. Validasi semua baris dulu; bila ada yang tidak valid, data lama TIDAK dihapus. Bila valid: hapus semua suggestions & awards (users/akun dipertahankan), lalu insert baris dengan code/period/created_at/status/score dari file. Kembalikan `{ imported, by_status, total_participation_reward }`. | Admin |
 
 ## Import data lama (Reset DB + Import)
 
@@ -166,7 +172,12 @@ Bagian/Departemen data lama dipertahankan apa adanya (teks bebas, mis.
 "Warehouse", "QA STAFF"), tidak dipaksa ke dropdown 11. Manajemen Comment
 masuk ke Komentar Atasan sekaligus Alasan Keputusan. Skor komite tetap 0
 (Excel tidak punya skor komite) dan efektivitas tetap "belum" — data lama
-tidak diklaim efektif terverifikasi.
+tidak diklaim efektif terverifikasi. Nilai default migrasi untuk
+implementation_status/reward_status: status Selesai → implementasi
+'sudah', status lain → 'belum'; reward_status 'belum' untuk SEMUA baris
+import (nominal Rp5.000 di Excel hanya menunjukkan nilai reward, bukan
+bukti sudah dibayar — bila ada yang sudah dibayar, Admin bisa mengubahnya
+lewat panel Komite/Admin).
 
 ## Halaman
 
@@ -210,7 +221,7 @@ tidak diklaim efektif terverifikasi.
 banner campaign + logo IPP, hero "Ide Anda, Perbaikan Kita" + 5 langkah,
 info cutoff tanggal 25 pukul 17.00, Formulir Saran Perbaikan lengkap,
 Lacak Saran by Kode (masukkan kode registrasi untuk melihat status +
-timeline 8 tahap + rincian reward saran itu saja), tombol Masuk/Daftar di
+alur 4 langkah + rincian reward saran itu saja), tombol Masuk/Daftar di
 header, dan tautan teks "Lihat Skema & Reward" di footer. **Nav staf
 (`body > nav`) TIDAK tampil di main page sama sekali** — nav sudah
 `hidden` di HTML sejak awal (bukan hanya disembunyikan JS setelah load,
@@ -221,7 +232,7 @@ Komite, tabel Skema & Reward lengkap, filter status/kategori, Export CSV,
 Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
 
 - `/monitor` — Daftar Saran (pencarian, filter status/kategori, detail +
-  timeline 8 tahap, rincian reward). Dibuka langsung atau dari nav staf.
+  alur 4 langkah, rincian reward). Dibuka langsung atau dari nav staf.
 - `/skema` — Skema & Reward lengkap (dibuka lewat tautan footer main page
   atau nav staf).
 - `/admin` — **Dashboard Admin/Komite eksklusif** (wajib login role
@@ -236,25 +247,23 @@ Kelola Pengguna, dan Laporan — semua itu hanya di halaman staf:
   berbeda dari main page: sidebar navy gelap di kiri (logo IPP, badge
   role `ADMINISTRATOR` emas atau `KOMITE`, nama + username yang login,
   menu Dashboard / Antrian Penilaian / Semua Saran / Kelola Pengguna /
-  Terbaik & Reward / Laporan, tombol Lihat Main Page dan Keluar), konten
+  Laporan, tombol Lihat Main Page dan Keluar), konten
   utama berlatar abu-abu muda, **full width** (mengisi sisa lebar layar
   di samping sidebar). Isinya: header
-  "Dashboard Administrator" + tanggal dan periode berjalan (cutoff
-  tanggal 25 pukul 17.00), 8 kartu statistik yang dihitung otomatis
-  (Total Saran, Menunggu Verifikasi, Menunggu Penilaian Komite, Dalam
-  Pelaksanaan, Menunggu Verifikasi Efektivitas, Selesai, Total
-  Penghematan Terverifikasi, Total Reward Terhitung — klik kartu untuk
-  memfilter tabel), 3 kartu antrian kerja (Menunggu Verifikasi Awal,
-  Menunggu Penilaian Komite, Perlu Verifikasi Efektivitas, masing-masing
-  dengan tombol Proses), Saran Terbaru, dan tabel Semua Saran (cari,
-  filter status/kategori/departemen/periode; klik baris membuka panel
-  penilaian yang sama seperti sebelumnya: skor 5 kriteria, keputusan +
-  alasan, komentar atasan, PIC/jadwal/biaya, penghematan terverifikasi,
-  flag safety, verifikasi efektivitas, hapus saran). Menu Kelola
-  Pengguna, Terbaik & Reward, dan Laporan hanya tampil untuk Admin —
-  Komite tidak melihat menu dan field tersebut (pembatasan juga ditegakkan
-  di server: komite tidak boleh hapus saran, ubah PIC/penghematan/
-  efektivitas, atau kelola pengguna). Sidebar bisa **di-collapse /
+  tanggal dan periode berjalan (cutoff
+  tanggal 25 pukul 17.00), 7 kartu statistik yang dihitung otomatis
+  (Total Saran, Menunggu Keputusan, Approve, Reject, Implementasi Sudah,
+  Reward Sudah, Total Reward Terhitung — klik kartu untuk memfilter
+  tabel), 3 kartu antrian kerja (Menunggu Keputusan Komite, Approved
+  tapi Belum Diimplementasikan, Implementasi Sudah tapi Reward Belum,
+  masing-masing dengan tombol Proses), Saran Terbaru, dan tabel Semua
+  Saran (cari, filter status/kategori/departemen/periode; klik baris
+  membuka panel penilaian sederhana: komentar komite, tombol Approve /
+  Reject, dropdown Implementasi Sudah/Belum, dropdown Reward Sudah/Belum,
+  tombol Simpan, hapus saran untuk Admin). Menu Kelola Pengguna dan
+  Laporan hanya tampil untuk Admin — Komite tidak melihat menu tersebut
+  (pembatasan juga ditegakkan di server: komite tidak boleh hapus saran,
+  kelola pengguna, atau mengubah field di luar yang diizinkan). Sidebar bisa **di-collapse /
   expand** lewat tombol `‹` di atas sidebar (desktop/tablet): saat
   diciutkan sidebar menyempit jadi hanya ikon menu (±72px) dan konten
   utama melebar; preferensi collapse tersimpan di `localStorage` sehingga
