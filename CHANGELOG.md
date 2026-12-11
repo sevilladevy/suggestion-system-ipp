@@ -2,6 +2,26 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Header sticky & proper di semua perangkat/mode (`fresh22`)
+
+- Akar masalah sticky tidak bekerja: `overflow-x:hidden` pada
+  `html,body` memblokir `position:sticky` di Chrome — header
+  ikut ter-scroll pergi. Diganti `overflow-x:clip` (dengan
+  fallback `hidden`) via `@supports`, yang mempertahankan
+  sticky sekaligus mencegah overflow horizontal.
+- Header kini **satu baris konsisten 57px** di desktop, tablet,
+  dan HP pada kedua tema: `flex-wrap:nowrap`, brand dengan
+  ellipsis, subjudul brand disembunyikan di HP, tombol header
+  `white-space:nowrap` (teks "Masuk / Daftar" tidak lagi
+  membungkus dua baris dan menaikkan tinggi header).
+- Bayangan header menguat saat halaman di-scroll (kelas
+  `.scrolled` via listener scroll pasif); offset sticky
+  dihitung ulang saat resize, load, dan fonts siap.
+- Terverifikasi Playwright khusus header: 6 konteks
+  (1440/768/390px × terang/gelap) — tinggi 57px semua,
+  posisi menempel di `top=0` setelah scroll 900px, overflow
+  0px; regresi penuh tetap **24/24 PASS**. Aset `fresh22`.
+
 ## 2026-12-11 — Skill profesional diimpor dari GitHub + audit proaktif (`fresh16`)
 
 - Jawaban atas keluhan "design harus diminta berulang kali":

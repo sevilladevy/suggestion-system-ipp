@@ -177,6 +177,11 @@ function syncStickyOffsets() {
   document.documentElement.style.setProperty('--dash-top', (th + nh + 8) + 'px');
 }
 window.addEventListener('resize', syncStickyOffsets);
+window.addEventListener('load', syncStickyOffsets);
+if (document.fonts?.ready) document.fonts.ready.then(() => syncStickyOffsets()).catch(() => {});
+window.addEventListener('scroll', () => {
+  document.querySelector('.topbar')?.classList.toggle('scrolled', window.scrollY > 8);
+}, { passive: true });
 
 /* ---------- Header: notifikasi antrian staf ---------- */
 function updateTopNotif() {
