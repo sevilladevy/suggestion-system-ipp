@@ -2,6 +2,22 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Perbaiki label fieldset "01/02" yang tertembus garis border (`fresh11`)
+
+- Penyebab (terukur via Playwright): `<legend>` pada grup
+  formulir segaris persis dengan border atas `<fieldset>`
+  (top legenda = top fieldset, 730px) tetapi latarnya
+  **transparan** `rgba(0,0,0,0)`, sehingga garis border 1px
+  berjalan menembus teks "01 Kategori & Kondisi" dan
+  "02 Usulan Anda" — terlihat seperti tumpang tindih.
+- Perbaikan: legend diberi latar sama dengan fieldset
+  (`var(--surface)`, mengikuti tema) + `margin-left:6px`,
+  sehingga garis border putus rapi di belakang teks (label
+  melayang standar). Terverifikasi: latar legend kini
+  `rgb(242,245,249)` identik dengan fieldset, dan screenshot
+  formulir menunjukkan label duduk bersih di garis border.
+- Aset naik versi `fresh11`.
+
 ## 2026-12-10 — Tiga kartu rail dibungkus satu kartu; bawahnya sejajar `#form-card` (`fresh10`)
 
 - Ketiga kartu di dalam `aside.fresh-rail` (Cara Kerja, Jadwal

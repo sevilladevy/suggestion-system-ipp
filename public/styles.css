@@ -416,7 +416,7 @@ input[type=file]::file-selector-button:hover{border-color:var(--teal);color:var(
 .fresh-form-card h2{font-size:26px}
 .fresh-field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .fresh-group{border:1px solid var(--border);border-radius:14px;padding:14px;margin:14px 0 4px;background:var(--surface)}
-.fresh-group legend{font-weight:750;color:var(--ink);padding:0 8px;font-size:14.5px}
+.fresh-group legend{font-weight:750;color:var(--ink);padding:0 8px;margin-left:6px;background:var(--surface);color:var(--ink)}
 .fresh-group legend b{color:var(--teal-dark);font-weight:800;margin-right:2px}
 .fresh-submit{width:100%;min-height:52px;background:var(--amber);color:var(--ink);font-size:16px;font-weight:800;border-radius:12px;margin-top:12px;box-shadow:0 4px 14px rgba(242,183,5,.35)}
 .fresh-submit:hover:not(:disabled){background:#ffc61a;transform:translateY(-1px)}
