@@ -2,6 +2,39 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Halaman `/admin` dibangun ulang dari nol: Command Center (`fresh31`)
+
+- Atas permintaan, seluruh markup dan logika halaman admin
+  **ditulis ulang dari nol** memakai namespace gaya `.ops-*`
+  (gaya lama `.dash-*` tidak dipakai lagi di sini sehingga tidak
+  ada tumpukan override).
+- **Shell baru**: sidebar sticky yang bisa di-collapse jadi ikon
+  (preferensi tersimpan) dan berubah jadi drawer di HP; header
+  atas sticky berisi breadcrumb, judul, periode, role badge,
+  pencarian cepat kode saran, dan aksi Main Page/Keluar;
+  `#mainnav` tidak lagi tampil di halaman ini (navigasi cukup
+  satu sistem, sidebar).
+- **Ruang Kerja**: Ringkasan (7 KPI + jadwal + distribusi tema +
+  rasio status + 3 antrian, dalam grid padat tanpa ruang kosong),
+  Antrian Review, Semua Saran (cari/filter/sortir/**baris
+  dinamis 5/10/20/50**/pagination/Ekspor CSV), dan Akun Saya
+  (ubah password).
+- **Panel review kini drawer kanan** — perbandingan kondisi vs
+  ide + foto, komentar, Approve/Reject, Implementasi, Reward,
+  Simpan, Unduh PDF, Hapus (Admin). Bisa dibuka dari tombol
+  Proses di tabel/antrian, pencarian kode cepat, atau ID;
+  ditutup via tombol, backdrop, dan Esc.
+- **Administrasi (Admin-only)**: Kelola Pengguna, Pemenang
+  Terbaik, Laporan, Pengaturan Reward, Import CSV dengan
+  konfirmasi destruktif. Komite tidak melihat/mengaksesnya —
+  server tetap menegakkan 401/403.
+- Verifikasi Playwright **28/28 PASS** (Komite & Admin × desktop
+  & mobile-gelap): login per role, KPI, antrian, tabel dinamis,
+  review+simpan, drawer Esc, collapse, semua modul admin,
+  mobile drawer & overflow 0px, tanpa page error. Regresi
+  halaman `/`, `/login`, `/register`, `/beranda` tetap lolos.
+  Aset naik versi `fresh31`.
+
 ## 2026-12-11 — Area pasca-login dibangun ulang: Beranda Pengusul baru + dashboard staf modern (`fresh29`)
 
 - **Role Pengusul** kini punya halaman khusus **Beranda Pengusul**

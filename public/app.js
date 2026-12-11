@@ -152,7 +152,7 @@ function showTab(name, push) {
   $$('.tab').forEach((el) => el.classList.toggle('active', el.id === sectionId));
   // Nav staf hanya di halaman staf — tidak di main page, login, register (AGENTS.md).
   const nav = $('#mainnav');
-  const showNav = ['list', 'scheme', 'admin'].includes(tabName);
+  const showNav = ['list', 'scheme'].includes(tabName);
   if (nav) {
     nav.hidden = !showNav;
     $$('.mainnav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
@@ -256,7 +256,7 @@ document.addEventListener('keydown', (e) => {
   const dc = $('#detail-card');
   if (dc && !dc.classList.contains('hidden')) closeDetail();
   const rc = $('#review-card');
-  if (rc && rc.classList.contains('review-modal')) closeReviewModal();
+  if (rc && !rc.classList.contains('hidden')) closeReviewModal();
 });
 
 /* ---------- Skema ---------- */
@@ -578,7 +578,7 @@ function applyRoleVisibility() {
     : `Anda login sebagai ${currentUser.name} (${roleLabel(currentUser.role)}). Halaman ini hanya untuk Komite dan Admin — hubungi Admin bila Anda perlu akses Komite.`;
   if (gateLogin) gateLogin.classList.toggle('hidden', !!currentUser && !staff);
   const panelWrap = $('#admin-panel');
-  if (panelWrap && !staff) { panelWrap.classList.add('hidden'); if ($('#review-card')?.classList.contains('review-modal')) closeReviewModal(); }
+  if (panelWrap && !staff) { panelWrap.classList.add('hidden'); if ($('#review-card') && !$('#review-card').classList.contains('hidden')) closeReviewModal(); }
   const dash = $('#admin-dashboard');
   if (dash) dash.classList.toggle('hidden', !staff);
   document.body.classList.toggle('dash-mode', staff && $('#tab-admin')?.classList.contains('active'));
@@ -972,25 +972,35 @@ $('#user-collapse')?.addEventListener('click', () => {
   applyUserCollapsed(shell ? !shell.classList.contains('collapsed') : false);
 });
 
-/* ---------- Dashboard staf ---------- */
+/* ---------- COMMAND CENTER — logika area Komite/Admin (bangun ulang) ---------- */
 const DASH_QUEUES = [
   { key: 'keputusan', title: 'Menunggu Keputusan Komite', match: (s) => PENDING_STATUSES.includes(s.status), hint: 'Komite memutuskan Approve / Reject.' },
   { key: 'implementasi', title: 'Approved — Belum Diimplementasikan', match: (s) => (s.status === 'Disetujui' || s.status === 'Selesai') && s.implementation_status !== 'sudah', hint: 'Sudah Approve, implementasi masih Belum.' },
-  { key: 'reward', title: 'Implementasi Sudah — Reward Belum', match: (s) => s.implementation_status === 'sudah' && s.reward_status !== 'sudah', hint: 'Implementasi selesai, reward belum diberikan.' },
+  { key: 'reward', title: 'Implementasi Sudah — Reward Belum', match: (s) => s.implementation_status === 'sudah' && s.reward_status !== 'sudah', hint: 'Implementasi selesai, reward belum dicairkan.' },
 ];
+const OPS_VIEW_MAP = {
+  dashboard: ['dash-view-dashboard', 'Ruang Kerja / Ringkasan', 'Dashboard'],
+  queue: ['dash-view-dashboard', 'Ruang Kerja / Antrian', 'Antrian Review'],
+  all: ['dash-view-all', 'Ruang Kerja / Saran', 'Semua Saran'],
+  account: ['dash-view-account', 'Ruang Kerja / Akun', 'Akun Saya'],
+  users: ['dash-view-users', 'Administrasi / Pengguna', 'Kelola Pengguna'],
+  awards: ['dash-view-awards', 'Administrasi / Terbaik', 'Pemenang Terbaik'],
+  report: ['dash-view-report', 'Administrasi / Laporan', 'Laporan Ringkas'],
+  import: ['dash-view-import', 'Administrasi / Import', 'Import Data'],
+  'reward-settings': ['dash-view-reward-settings', 'Administrasi / Reward', 'Pengaturan Reward'],
+};
 function switchDashView(view) {
   closeDashDrawer();
-  const map = { dashboard: 'dash-view-dashboard', queue: 'dash-view-dashboard', all: 'dash-view-all', awards: 'dash-view-awards', users: 'dash-view-users', report: 'dash-view-report', import: 'dash-view-import', 'reward-settings': 'dash-view-reward-settings' };
-  const target = map[view] || 'dash-view-dashboard';
-  $$('.dash-view').forEach((el) => el.classList.toggle('hidden', el.id !== target));
-  $$('[data-dash-view]').forEach((b) => b.classList.toggle('active', b.dataset.dashView === view || (view === 'queue' && b.dataset.dashView === 'queue')));
-  const titles = { dashboard: 'Dashboard', queue: 'Kelola & Review Komite', all: 'Semua Saran', awards: 'Terbaik Bulanan & Tahunan', users: 'Kelola Pengguna', report: 'Laporan', import: 'Import Data Lama', 'reward-settings': 'Pengaturan Reward' };
-  const t = $('#dash-title');
-  if (t) t.textContent = (titles[view] || 'Dashboard') + (isAdmin() ? ' — Administrator' : isStaff() ? ' — Komite' : '');
+  const [target, kicker, title] = OPS_VIEW_MAP[view] || OPS_VIEW_MAP.dashboard;
+  $$('.ops-view').forEach((el) => el.classList.toggle('hidden', el.id !== target));
+  $$('[data-dash-view]').forEach((b) => b.classList.toggle('active', b.dataset.dashView === view));
+  const k = $('#ops-kicker'); if (k) k.textContent = kicker;
+  const t = $('#dash-title'); if (t) t.textContent = title + (isAdmin() ? ' — Administrator' : isStaff() ? ' — Komite' : '');
   if (view === 'all') renderDashTable();
   if (view === 'users') loadUsers();
   if (view === 'awards') loadAwards();
   if (view === 'reward-settings') loadRewardSettings();
+  syncStickyOffsets();
 }
 $$('[data-dash-view]').forEach((b) => b.addEventListener('click', () => switchDashView(b.dataset.dashView)));
 function closeDashDrawer() {
@@ -998,227 +1008,171 @@ function closeDashDrawer() {
   $('#dash-backdrop')?.classList.add('hidden');
 }
 $('#dash-menu-toggle')?.addEventListener('click', () => {
-  const dash = $('#admin-dashboard');
-  if (!dash) return;
-  const open = dash.classList.toggle('drawer-open');
+  const shell = $('#admin-dashboard'); if (!shell) return;
+  const open = shell.classList.toggle('drawer-open');
   $('#dash-backdrop')?.classList.toggle('hidden', !open);
 });
 $('#dash-backdrop')?.addEventListener('click', closeDashDrawer);
-$('#dash-main-page')?.addEventListener('click', () => showTab('submit', true));
-$('#dash-main-page-top')?.addEventListener('click', () => showTab('submit', true));
 function applyDashCollapsed(collapsed) {
-  const dash = $('#admin-dashboard');
-  if (!dash) return;
-  if (window.innerWidth < 860) return;
-  dash.classList.toggle('collapsed', collapsed);
-  try { localStorage.setItem('dashCollapsed', collapsed ? '1' : '0'); } catch (_) {}
+  const shell = $('#admin-dashboard'); if (!shell || window.innerWidth < 860) return;
+  shell.classList.toggle('collapsed', collapsed);
+  try { localStorage.setItem('opsCollapsed', collapsed ? '1' : '0'); } catch (_) {}
   const btn = $('#dash-collapse');
   if (btn) { btn.textContent = collapsed ? '›' : '‹'; btn.setAttribute('aria-expanded', String(!collapsed)); }
   syncStickyOffsets();
 }
 function initDashCollapsed() {
-  let saved = null;
-  try { saved = localStorage.getItem('dashCollapsed'); } catch (_) {}
+  let saved = null; try { saved = localStorage.getItem('opsCollapsed'); } catch (_) {}
   applyDashCollapsed(saved === '1');
 }
 $('#dash-collapse')?.addEventListener('click', () => {
-  const dash = $('#admin-dashboard');
-  applyDashCollapsed(dash ? !dash.classList.contains('collapsed') : false);
+  const shell = $('#admin-dashboard');
+  applyDashCollapsed(shell ? !shell.classList.contains('collapsed') : false);
+});
+$('#dash-main-page')?.addEventListener('click', () => showTab('submit', true));
+$('#dash-main-page-top')?.addEventListener('click', () => showTab('submit', true));
+$('#dash-logout')?.addEventListener('click', doLogout);
+$('#ops-quick-form')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = ($('#ops-quick')?.value || '').trim();
+  if (!v) return;
+  loadSuggestionIntoDrawer(v);
 });
 
 async function loadDashboard() {
   if (!isStaff()) return;
   try { dashSuggestions = await fetchSuggestions({}); }
   catch (_) { dashSuggestions = []; }
-  renderDashStats();
-  renderDashSchedule();
-  renderDashBreakdown();
-  updateTopNotif();
-  renderDashQueues();
-  renderDashTable();
+  renderDashStats(); renderDashSchedule(); renderDashBreakdown(); renderDashQueues(); renderDashTable(); updateTopNotif();
 }
 function renderDashStats() {
   const rows = dashSuggestions;
-  const pending = rows.filter((s) => PENDING_STATUSES.includes(s.status)).length;
-  const approved = rows.filter((s) => s.status === 'Disetujui' || s.status === 'Selesai').length;
-  const rejected = rows.filter((s) => s.status === 'Belum Diterima').length;
-  const implemented = rows.filter((s) => s.implementation_status === 'sudah').length;
-  const rewarded = rows.filter((s) => s.reward_status === 'sudah').length;
-  const totalReward = rows.reduce((a, s) => a + (Number(s.total_reward) || 0), 0);
   const stats = [
     { key: 'total', label: 'Total Saran Masuk', value: rows.length, sub: 'semua periode' },
-    { key: 'keputusan', label: 'Menunggu Keputusan Komite', value: pending, sub: 'belum diputuskan' },
-    { key: 'approve', label: 'Disetujui / Selesai', value: approved, sub: 'Approve + Selesai' },
-    { key: 'reject', label: 'Belum Diterima', value: rejected, sub: 'ditolak Komite' },
-    { key: 'implemented', label: 'Selesai Diimplementasi', value: implemented, sub: 'Implementasi Sudah' },
-    { key: 'rewarded', label: 'Reward Sudah', value: rewarded, sub: 'telah dicairkan' },
-    { key: 'reward', label: 'Total Reward Dicairkan', value: fmtRp(totalReward), sub: 'partisipasi + Terbaik' },
+    { key: 'keputusan', label: 'Menunggu Keputusan', value: rows.filter((s) => PENDING_STATUSES.includes(s.status)).length, sub: 'belum diputuskan Komite' },
+    { key: 'approve', label: 'Disetujui / Selesai', value: rows.filter((s) => s.status === 'Disetujui' || s.status === 'Selesai').length, sub: 'Approve + Selesai' },
+    { key: 'reject', label: 'Belum Diterima', value: rows.filter((s) => s.status === 'Belum Diterima').length, sub: 'ditolak Komite' },
+    { key: 'implemented', label: 'Selesai Diimplementasi', value: rows.filter((s) => s.implementation_status === 'sudah').length, sub: 'Implementasi Sudah' },
+    { key: 'rewarded', label: 'Reward Sudah', value: rows.filter((s) => s.reward_status === 'sudah').length, sub: 'telah dicairkan' },
+    { key: 'reward', label: 'Total Reward', value: fmtRp(rows.reduce((a, s) => a + (Number(s.total_reward) || 0), 0)), sub: 'partisipasi + Terbaik' },
   ];
   const el = $('#dash-stats');
   if (!el) return;
-  el.innerHTML = stats.map((st) => `
-    <button type="button" class="dash-stat" data-stat="${st.key}">
-      <span class="dash-stat-value">${escapeHtml(String(st.value))}</span>
-      <span class="dash-stat-label">${escapeHtml(st.label)}</span>
-      <span class="dash-stat-sub">${escapeHtml(st.sub)}</span>
-    </button>`).join('');
+  el.innerHTML = stats.map((st) => `<button type="button" class="dash-stat" data-stat="${st.key}">
+    <span class="dash-stat-value">${escapeHtml(String(st.value))}</span>
+    <span class="dash-stat-label">${escapeHtml(st.label)}</span>
+    <span class="dash-stat-sub">${escapeHtml(st.sub)}</span></button>`).join('');
   $$('#dash-stats .dash-stat').forEach((b) => b.addEventListener('click', () => setDashStatFilter(b.dataset.stat)));
 }
 function setDashStatFilter(key) {
-  const map = {
-    total: null,
-    keputusan: PENDING_STATUSES,
-    approve: ['Disetujui', 'Selesai'],
-    reject: ['Belum Diterima'],
-    implemented: null, rewarded: null, reward: null,
-  };
+  const map = { total: null, keputusan: PENDING_STATUSES, approve: ['Disetujui', 'Selesai'], reject: ['Belum Diterima'], implemented: null, rewarded: null, reward: null };
   dashFilter.statuses = map[key] || null;
   dashFilter.implementation_status = key === 'implemented' ? 'sudah' : null;
   dashFilter.reward_status = key === 'rewarded' ? 'sudah' : null;
   dashPage = 1;
-  const sel = $('#dash-status');
-  if (sel) sel.value = '';
+  const sel = $('#dash-status'); if (sel) sel.value = '';
   const note = $('#dash-filter-note');
-  if (note) note.textContent = dashFilter.statuses ? `Filter aktif: status ${dashFilter.statuses.join(', ')} — ubah filter untuk mengatur ulang.` : '';
+  if (note) note.textContent = dashFilter.statuses ? `Filter aktif: ${dashFilter.statuses.join(', ')} — ubah filter untuk mengatur ulang.` : '';
   switchDashView('all');
 }
 function renderDashSchedule() {
-  const el = $('#dash-schedule');
-  if (!el) return;
+  const el = $('#dash-schedule'); if (!el) return;
   const now = new Date();
   const [py, pm] = dashPeriodFor(now).split('-').map(Number);
-  const nextMonth = pm === 12 ? `${MONTHS_ID[0]} ${py + 1}` : `${MONTHS_ID[pm]} ${py}`;
-  const item = (icon, label, value) => `<div class="schedule-item"><span class="schedule-ico">${icon}</span><div><b>${label}</b><br><span>${value}</span></div></div>`;
-  el.innerHTML =
-    item('▣', 'Cutoff pengajuan', `Tanggal 25 pukul 17.00 — periode ${MONTHS_ID[pm - 1]} ${py}`) +
-    item('⚖', 'Rapat komite', `Paling lambat tanggal 7 ${nextMonth}`) +
-    item('📢', 'Pengumuman', `Tanggal 10 ${nextMonth}`);
+  const next = pm === 12 ? `${MONTHS_ID[0]} ${py + 1}` : `${MONTHS_ID[pm]} ${py}`;
+  const item = (i, l, v) => `<div class="schedule-item"><span class="schedule-ico">${i}</span><div><b>${l}</b><br><span>${v}</span></div></div>`;
+  el.innerHTML = item('▣', 'Cutoff pengajuan', `Tanggal 25 pukul 17.00 — ${MONTHS_ID[pm - 1]} ${py}`)
+    + item('⚖', 'Rapat komite', `Paling lambat tanggal 7 ${next}`)
+    + item('📢', 'Pengumuman', `Tanggal 10 ${next}`);
 }
 function barRow(label, value, max) {
   const pct = max > 0 ? Math.round((value / max) * 100) : 0;
   return `<div class="bar-row"><span>${escapeHtml(label)}</span><span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span><b>${value}</b></div>`;
 }
 function renderDashBreakdown() {
-  const themeEl = $('#dash-breakdown-theme'), statusEl = $('#dash-breakdown-status');
-  if (!themeEl || !statusEl) return;
+  const th = $('#dash-breakdown-theme'), st = $('#dash-breakdown-status');
+  if (!th || !st) return;
   const rows = dashSuggestions;
   const cats = (scheme?.categories || []).map((c) => c.id);
-  const themeCounts = cats.map((id) => ({ label: categoryName(id), value: rows.filter((s) => String(s.category) === id).length }));
-  const maxTheme = Math.max(0, ...themeCounts.map((x) => x.value));
-  themeEl.innerHTML = `<b>Per Tema Improvement (${rows.length} saran)</b>` +
-    (themeCounts.length ? themeCounts.map((x) => barRow(x.label, x.value, maxTheme)).join('') : '<p class="muted">Data tema belum tersedia.</p>');
+  const counts = cats.map((id) => ({ label: categoryName(id), value: rows.filter((s) => String(s.category) === id).length }));
+  const maxT = Math.max(0, ...counts.map((x) => x.value));
+  th.innerHTML = counts.map((x) => barRow(x.label, x.value, maxT)).join('') || '<p class="muted">Belum ada data.</p>';
   const approved = rows.filter((s) => s.status === 'Disetujui' || s.status === 'Selesai').length;
   const implemented = rows.filter((s) => s.implementation_status === 'sudah').length;
   const rewarded = rows.filter((s) => s.reward_status === 'sudah').length;
   const rejected = rows.filter((s) => s.status === 'Belum Diterima').length;
   const pending = Math.max(rows.length - approved - rejected, 0);
-  const maxStatus = Math.max(approved, implemented, rewarded, rejected, pending, 0);
-  statusEl.innerHTML = '<b>Rasio Status Implementasi</b>' + [
-    ['Disetujui / Selesai', approved],
-    ['Implementasi Sudah', implemented],
-    ['Reward Sudah', rewarded],
-    ['Menunggu keputusan', pending],
-    ['Belum Diterima', rejected],
-  ].map(([label, value]) => barRow(label, value, maxStatus)).join('');
+  const maxS = Math.max(approved, implemented, rewarded, rejected, pending, 0);
+  st.innerHTML = [['Disetujui / Selesai', approved], ['Implementasi Sudah', implemented], ['Reward Sudah', rewarded], ['Menunggu', pending], ['Belum Diterima', rejected]]
+    .map(([l, v]) => barRow(l, v, maxS)).join('');
 }
 function renderDashQueues() {
-  const el = $('#dash-queues');
-  if (!el) return;
+  const el = $('#dash-queues'); if (!el) return;
   el.innerHTML = DASH_QUEUES.map((q) => {
-    const items = dashSuggestions.filter(q.match).slice(0, 5);
-    const total = dashSuggestions.filter(q.match).length;
-    return `<div class="card">
-      <h3>${escapeHtml(q.title)} <span class="count-chip">${total}</span></h3>
+    const all = dashSuggestions.filter(q.match);
+    return `<div class="card"><div class="panel-head"><h3>${escapeHtml(q.title)}</h3><span class="count-chip">${all.length}</span></div>
       <p class="muted">${escapeHtml(q.hint)}</p>
-      ${items.length ? items.map((s) => `
-        <div class="dash-queue-item">
-          <div><b>${escapeHtml(s.code)}</b> — ${escapeHtml(s.title)}<br><span class="muted">${escapeHtml(s.name)} • ${escapeHtml(s.department)} • Periode ${escapeHtml(s.period_label)}</span></div>
-          <button type="button" class="secondary small" data-process="${s.id}">Proses</button>
-        </div>`).join('') : '<p class="muted">Tidak ada saran dalam antrian ini.</p>'}
+      ${all.slice(0, 5).map((s) => `<div class="dash-queue-item"><div><b>${escapeHtml(s.code)}</b> — ${escapeHtml(s.title)}<br><span class="muted">${escapeHtml(s.name)} • ${escapeHtml(s.department)}</span></div>
+        <button type="button" class="secondary small" data-process="${s.id}">Proses</button></div>`).join('') || '<p class="muted">Tidak ada saran dalam antrian ini.</p>'}
     </div>`;
   }).join('');
-  $$('#dash-queues [data-process]').forEach((b) => b.addEventListener('click', async () => {
-    try {
-      const s = await api('/api/suggestions/' + b.dataset.process);
-      loadAdmin(s);
-    } catch (e) { alert(e.message); }
-  }));
+  $$('#dash-queues [data-process]').forEach((b) => b.addEventListener('click', () => loadSuggestionIntoDrawer(String(b.dataset.process))));
 }
-
-/* Tabel Semua Saran (dashboard) */
 function applyDashFilters() {
   let out = [...dashSuggestions];
   const q = ($('#dash-q')?.value || '').trim().toLowerCase();
   if (q) out = out.filter((s) => `${s.code} ${s.title} ${s.name} ${s.department}`.toLowerCase().includes(q));
-  const status = $('#dash-status')?.value || '';
-  if (status) out = out.filter((s) => s.status === status);
+  const status = $('#dash-status')?.value || ''; if (status) out = out.filter((s) => s.status === status);
   if (dashFilter.statuses) out = out.filter((s) => dashFilter.statuses.includes(s.status));
-  const cat = $('#dash-category')?.value || '';
-  if (cat) out = out.filter((s) => String(s.category) === cat);
-  const dept = $('#dash-department')?.value || '';
-  if (dept) out = out.filter((s) => s.department === dept);
-  const period = ($('#dash-period')?.value || '').trim();
-  if (period) out = out.filter((s) => String(s.period_label || '').includes(period) || String(s.period || '').includes(period));
+  const cat = $('#dash-category')?.value || ''; if (cat) out = out.filter((s) => String(s.category) === cat);
+  const dept = $('#dash-department')?.value || ''; if (dept) out = out.filter((s) => s.department === dept);
+  const period = ($('#dash-period')?.value || '').trim(); if (period) out = out.filter((s) => String(s.period || '').includes(period));
   if (dashFilter.implementation_status) out = out.filter((s) => s.implementation_status === dashFilter.implementation_status);
   if (dashFilter.reward_status) out = out.filter((s) => s.reward_status === dashFilter.reward_status);
-  out = sortRows(out, dashFilter.sort, dashFilter.sortDir < 0 ? 'desc' : 'asc');
-  return out;
+  return sortRows(out, dashFilter.sort, dashFilter.sortDir < 0 ? 'desc' : 'asc');
 }
 function renderDashTable() {
-  const tbody = $('#dash-tbody');
-  if (!tbody) return;
+  const tbody = $('#dash-tbody'); if (!tbody) return;
   const rows = applyDashFilters();
-  const { slice, page, totalPages } = paginate(rows, dashPage, Number($('#dash-size')?.value) || PAGE_SIZE);
+  const totalEl = $('#ops-all-total'); if (totalEl) totalEl.textContent = `${rows.length} saran`;
+  const { slice, page, totalPages } = paginate(rows, dashPage, Number($('#dash-size')?.value) || 10);
   dashPage = page;
   tbody.innerHTML = slice.length ? slice.map((s) => `<tr>
-    <td><b>${escapeHtml(s.code)}</b></td>
-    <td>${escapeHtml(s.title)}</td>
-    <td>${escapeHtml(s.name)}</td>
-    <td>${escapeHtml(s.department)}</td>
-    <td>${escapeHtml(categoryName(s.category))}</td>
-    <td>${statusBadge(s.status)}</td>
-    <td>${implLabel(s.implementation_status)}</td>
-    <td>${implLabel(s.reward_status)}</td>
-    <td><div class="row-actions">
-      <button type="button" class="secondary btn-mini" data-process="${s.id}">Proses</button>
-      <button type="button" class="secondary btn-mini" data-detail="${s.id}">Detail</button>
-    </div></td>
-  </tr>`).join('')
-    : '<tr><td colspan="9"><div class="empty-state"><b>Tidak ada saran yang cocok.</b><br>Ubah pencarian atau filter di atas.</div></td></tr>';
-  $$('#dash-tbody [data-process]').forEach((b) => b.addEventListener('click', async () => {
-    try { loadAdmin(await api('/api/suggestions/' + b.dataset.process)); }
-    catch (e) { alert(e.message); }
-  }));
+    <td><span class="code-chip">${escapeHtml(s.code)}</span></td><td>${escapeHtml(s.title)}</td>
+    <td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.department)}</td>
+    <td>${escapeHtml(categoryName(s.category))}</td><td>${statusBadge(s.status)}</td>
+    <td>${implLabel(s.implementation_status)}</td><td>${implLabel(s.reward_status)}</td>
+    <td><div class="row-actions"><button type="button" class="primary btn-mini" data-process="${s.id}">Proses</button>
+      <button type="button" class="secondary btn-mini" data-detail="${s.id}">Detail</button></div></td>
+  </tr>`).join('') : '<tr><td colspan="9"><div class="empty-state"><b>Tidak ada saran yang cocok.</b></div></td></tr>';
+  $$('#dash-tbody [data-process]').forEach((b) => b.addEventListener('click', () => loadSuggestionIntoDrawer(String(b.dataset.process))));
   $$('#dash-tbody [data-detail]').forEach((b) => b.addEventListener('click', () => openDetail(Number(b.dataset.detail))));
   renderPager($('#dash-pager'), page, totalPages, (p) => { dashPage = p; renderDashTable(); });
 }
 ['dash-q', 'dash-status', 'dash-category', 'dash-department', 'dash-period'].forEach((id) => {
-  const el = document.getElementById(id);
-  if (!el) return;
+  const el = document.getElementById(id); if (!el) return;
   el.addEventListener('input', () => { dashPage = 1; dashFilter.statuses = null; dashFilter.implementation_status = null; dashFilter.reward_status = null; renderDashTable(); });
   el.addEventListener('change', () => { dashPage = 1; dashFilter.statuses = null; dashFilter.implementation_status = null; dashFilter.reward_status = null; renderDashTable(); });
 });
-$('#dash-refresh')?.addEventListener('click', () => { if (isStaff()) loadDashboard(); });
 $('#dash-size')?.addEventListener('change', () => { dashPage = 1; renderDashTable(); });
+$('#dash-refresh')?.addEventListener('click', () => { if (isStaff()) loadDashboard(); });
+$('#dash-export')?.addEventListener('click', () => { window.location.href = '/api/export.csv'; });
 $$('#dash-table-head th[data-sort]').forEach((th) => th.addEventListener('click', () => {
   const key = th.dataset.sort;
   if (dashFilter.sort === key) dashFilter.sortDir *= -1;
   else { dashFilter.sort = key; dashFilter.sortDir = 1; }
-  dashPage = 1;
-  renderDashTable();
+  dashPage = 1; renderDashTable();
 }));
 
-/* ---------- Panel review Komite (modal) ---------- */
-function openReviewModal() {
-  $('#review-card')?.classList.add('review-modal');
+/* Panel review drawer */
+function openReviewDrawer() {
+  $('#review-card')?.classList.remove('hidden');
   $('#review-backdrop')?.classList.remove('hidden');
-  $('#admin-close')?.classList.remove('hidden');
   $('#admin-reason')?.focus();
 }
 function closeReviewModal() {
-  $('#review-card')?.classList.remove('review-modal');
+  $('#review-card')?.classList.add('hidden');
   $('#review-backdrop')?.classList.add('hidden');
-  $('#admin-close')?.classList.add('hidden');
   $('#admin-panel')?.classList.add('hidden');
   $('#admin-empty')?.classList.remove('hidden');
   currentAdmin = null;
@@ -1227,144 +1181,133 @@ function updateAdminPreview() {
   if (!currentAdmin) return;
   const r = computeRewards(currentAdmin);
   const el = $('#admin-reward-preview');
-  if (el) el.textContent = `Partisipasi ${fmtRp(r.participation)} — Total reward ${fmtRp(r.total)}`;
+  if (el) el.textContent = `Partisipasi ${fmtRp(r.participation)} — Total ${fmtRp(r.total)}`;
 }
 function syncDecisionButtons() {
   $('#admin-approve')?.classList.toggle('selected', adminDecision === 'Disetujui');
   $('#admin-reject')?.classList.toggle('selected', adminDecision === 'Belum Diterima');
 }
-function loadAdmin(s) {
-  if (!isStaff()) {
-    $('#admin-error').textContent = 'Login sebagai Komite atau Admin dulu untuk membuka panel ini.';
-    showAuth('login');
-    return;
-  }
+function fillAdminPanel(s) {
   currentAdmin = s;
-  switchDashView('all');
   $('#admin-empty')?.classList.add('hidden');
   $('#admin-panel')?.classList.remove('hidden');
-  openReviewModal();
-  $('#admin-title').textContent = `${s.code} — ${s.title}`;
-  $('#admin-meta').textContent = `${s.name} • NIK ${maskNik(s.nik)} • ${s.department} • ${categoryName(s.category)} • Periode ${s.period_label} • Skor kelengkapan ${s.completeness_score}/6`;
-  const beforeEl = $('#admin-before'); if (beforeEl) beforeEl.textContent = s.current_condition || '-';
-  const afterEl = $('#admin-after'); if (afterEl) afterEl.textContent = s.proposal || '-';
-  const benEl = $('#admin-benefit'); if (benEl) benEl.textContent = s.benefit || '-';
-  const photoEl = $('#admin-before-photo');
-  if (photoEl) {
-    const att = s.attachment || '';
-    photoEl.innerHTML = att.startsWith('data:image/')
-      ? `<img src="${escapeHtml(att)}" alt="Foto kondisi saat ini" class="compare-photo"><div class="muted">${escapeHtml(s.attachment_name || 'bukti')}</div>`
-      : (att && isValidUrl(att) ? `<a href="${escapeHtml(att)}" target="_blank" rel="noopener">Lihat foto bukti</a>` : '<span class="muted">Tidak ada foto bukti.</span>');
+  const t = $('#admin-title'); if (t) t.textContent = `${s.code} — ${s.title}`;
+  const m = $('#admin-meta');
+  if (m) m.textContent = `${s.name} • ${s.department} • ${categoryName(s.category)} • Periode ${s.period_label} • Skor ${s.completeness_score}/6`;
+  const before = $('#admin-before'); if (before) before.textContent = s.current_condition || '-';
+  const after = $('#admin-after'); if (after) after.textContent = s.proposal || '-';
+  const benefit = $('#admin-benefit'); if (benefit) benefit.textContent = s.benefit || '-';
+  const photo = $('#admin-before-photo');
+  if (photo) {
+    const a = s.attachment || '';
+    photo.innerHTML = a.startsWith('data:image/')
+      ? `<img src="${escapeHtml(a)}" alt="Foto kondisi" class="compare-photo"><div class="muted">${escapeHtml(s.attachment_name || 'bukti')}</div>`
+      : (a && isValidUrl(a) ? `<a href="${escapeHtml(a)}" target="_blank" rel="noopener">Lihat foto bukti</a>` : '<span class="muted">Tidak ada foto bukti.</span>');
   }
-  adminDecision = s.status === 'Disetujui' || s.status === 'Selesai' ? 'Disetujui' : s.status === 'Belum Diterima' ? 'Belum Diterima' : '';
+  adminDecision = s.status === 'Disetujui' || s.status === 'Selesai' ? 'Disetujui' : (s.status === 'Belum Diterima' ? 'Belum Diterima' : '');
   syncDecisionButtons();
   const reason = $('#admin-reason'); if (reason) reason.value = s.committee_reason || '';
   const impl = $('#admin-implementation'); if (impl) impl.value = s.implementation_status || 'belum';
   const rew = $('#admin-reward-status'); if (rew) rew.value = s.reward_status || 'belum';
+  const err = $('#admin-error'); if (err) err.textContent = '';
   updateAdminPreview();
+  openReviewDrawer();
 }
+async function loadSuggestionIntoDrawer(v) {
+  if (!isStaff()) { showAuth('login'); return; }
+  const key = String(v || '').trim(); if (!key) return;
+  try {
+    let s;
+    if (/^\d+$/.test(key)) s = await api('/api/suggestions/' + key);
+    else {
+      const rows = await api('/api/suggestions?q=' + encodeURIComponent(key));
+      s = rows.find((x) => String(x.code).toUpperCase() === key.toUpperCase()) || rows[0];
+      if (!s) throw new Error('Saran tidak ditemukan');
+    }
+    fillAdminPanel(s);
+  } catch (e) {
+    const err = $('#admin-error'); if (err) err.textContent = e.message;
+    openReviewDrawer();
+  }
+}
+function loadAdmin(s) { fillAdminPanel(s); }
+$('#admin-load')?.addEventListener('click', () => loadSuggestionIntoDrawer($('#admin-lookup')?.value));
+$('#admin-close')?.addEventListener('click', closeReviewModal);
+$('#review-backdrop')?.addEventListener('click', closeReviewModal);
 $('#admin-approve')?.addEventListener('click', () => { adminDecision = 'Disetujui'; syncDecisionButtons(); });
 $('#admin-reject')?.addEventListener('click', () => { adminDecision = 'Belum Diterima'; syncDecisionButtons(); });
 $('#admin-implementation')?.addEventListener('change', updateAdminPreview);
 $('#admin-reward-status')?.addEventListener('change', updateAdminPreview);
-$('#admin-close')?.addEventListener('click', closeReviewModal);
-$('#review-backdrop')?.addEventListener('click', closeReviewModal);
-$('#admin-load')?.addEventListener('click', async () => {
-  const v = ($('#admin-lookup')?.value || '').trim();
-  if (!v) return;
-  $('#admin-error').textContent = '';
-  try {
-    let s = null;
-    if (/^\d+$/.test(v)) s = await api(`/api/suggestions/${v}`);
-    else {
-      const rows = await api('/api/suggestions?q=' + encodeURIComponent(v));
-      s = rows.find((x) => String(x.code).toUpperCase() === v.toUpperCase()) || rows[0];
-      if (!s) throw new Error('Saran tidak ditemukan');
-    }
-    loadAdmin(s);
-  } catch (e) { $('#admin-error').textContent = e.message; }
-});
 $('#admin-save')?.addEventListener('click', async () => {
   if (!currentAdmin) return;
-  if (!isStaff()) { $('#admin-error').textContent = 'Login sebagai Komite atau Admin dulu.'; return; }
-  $('#admin-error').textContent = '';
-  if (!adminDecision) { $('#admin-error').textContent = 'Pilih Approve atau Reject dulu.'; return; }
-  const patch = {
-    status: adminDecision,
-    committee_decision: adminDecision === 'Disetujui' ? 'Diterima' : 'Ditolak',
-    committee_reason: $('#admin-reason')?.value || '',
-    implementation_status: $('#admin-implementation')?.value || 'belum',
-    reward_status: $('#admin-reward-status')?.value || 'belum',
-  };
+  if (!adminDecision) { const e = $('#admin-error'); if (e) e.textContent = 'Pilih Approve atau Reject dulu.'; return; }
   try {
-    const s = await api(`/api/suggestions/${currentAdmin.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
-    currentAdmin = s;
-    loadAdmin(s);
+    const s = await api(`/api/suggestions/${currentAdmin.id}`, { method: 'PATCH', body: JSON.stringify({
+      status: adminDecision,
+      committee_decision: adminDecision === 'Disetujui' ? 'Diterima' : 'Ditolak',
+      committee_reason: $('#admin-reason')?.value || '',
+      implementation_status: $('#admin-implementation')?.value || 'belum',
+      reward_status: $('#admin-reward-status')?.value || 'belum',
+    }) });
+    fillAdminPanel(s);
     if (isStaff()) loadDashboard();
-    alert(`Tersimpan. Keputusan: ${s.status} • Implementasi: ${implLabel(s.implementation_status)} • Reward: ${implLabel(s.reward_status)} • Total reward: ${fmtRp(s.total_reward)} (partisipasi)`);
-  } catch (e) { $('#admin-error').textContent = e.message; }
+    alert(`Tersimpan: ${s.status} • Implementasi ${implLabel(s.implementation_status)} • Reward ${implLabel(s.reward_status)} • Total ${fmtRp(s.total_reward)}`);
+  } catch (e) { const el = $('#admin-error'); if (el) el.textContent = e.message; }
 });
-$('#admin-pdf')?.addEventListener('click', () => {
-  if (currentAdmin) window.location.href = `/api/suggestions/${currentAdmin.id}/pdf`;
-});
+$('#admin-pdf')?.addEventListener('click', () => { if (currentAdmin) window.location.href = `/api/suggestions/${currentAdmin.id}/pdf`; });
 $('#admin-delete')?.addEventListener('click', async () => {
-  if (!currentAdmin) return;
-  if (!isAdmin()) { $('#admin-error').textContent = 'Hanya Admin yang boleh menghapus saran.'; return; }
+  if (!currentAdmin || !isAdmin()) return;
   if (!confirm(`Hapus saran ${currentAdmin.code}?`)) return;
   await api(`/api/suggestions/${currentAdmin.id}`, { method: 'DELETE' });
   closeReviewModal();
   if (isStaff()) loadDashboard();
 });
 
-/* ---------- Kelola Pengguna (Admin) ---------- */
+/* Akun: ubah password */
+$('#change-password-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('#change-password-error'), ok = $('#change-password-ok');
+  if (err) err.textContent = ''; ok?.classList.add('hidden');
+  const f = new FormData(e.target);
+  try {
+    await api('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ current_password: f.get('old_password'), new_password: f.get('new_password') }) });
+    e.target.reset();
+    if (ok) { ok.textContent = 'Password berhasil diubah. Sesi lain telah keluar.'; ok.classList.remove('hidden'); }
+  } catch (ex) { if (err) err.textContent = ex.message; }
+});
+
+/* Kelola Pengguna */
 async function loadUsers() {
   if (!isAdmin()) return;
-  const listEl = $('#user-list');
-  if (listEl) listEl.innerHTML = '<tr><td colspan="6" class="muted">Memuat pengguna…</td></tr>';
-  try {
-    usersCache = await api('/api/auth/users');
-    renderUsersTable();
-  } catch (e) {
-    if (listEl) listEl.innerHTML = `<tr><td colspan="6" class="error">${escapeHtml(e.message)}</td></tr>`;
-  }
+  const list = $('#user-list'); if (list) list.innerHTML = '<tr><td colspan="6" class="muted">Memuat…</td></tr>';
+  try { usersCache = await api('/api/auth/users'); renderUsersTable(); }
+  catch (e) { if (list) list.innerHTML = `<tr><td colspan="6" class="error">${escapeHtml(e.message)}</td></tr>`; }
 }
 function renderUsersTable() {
-  const listEl = $('#user-list');
-  if (!listEl) return;
+  const list = $('#user-list'); if (!list) return;
   let rows = [...usersCache];
   const f = usersFilter;
   if (f.role) rows = rows.filter((u) => u.role === f.role);
-  if (f.q) {
-    const q = f.q.toLowerCase();
-    rows = rows.filter((u) => `${u.name} ${u.username}`.toLowerCase().includes(q));
-  }
-  if (f.sort === 'username') rows = sortRows(rows, 'username', 'asc');
-  else if (f.sort === 'role') rows = sortRows(rows, 'role', 'asc');
-  else if (f.sort === 'new') rows = sortRows(rows, 'created_at', 'desc');
+  if (f.q) { const q = f.q.toLowerCase(); rows = rows.filter((u) => `${u.name} ${u.username}`.toLowerCase().includes(q)); }
+  if (f.sort === 'new') rows = sortRows(rows, 'created_at', 'desc');
+  else if (f.sort === 'username' || f.sort === 'role') rows = sortRows(rows, f.sort, 'asc');
   else rows = sortRows(rows, 'name', 'asc');
-  const cnt = $('#users-count');
-  if (cnt) cnt.textContent = `${rows.length} pengguna`;
-  listEl.innerHTML = rows.length ? rows.map((u) => `<tr data-id="${u.id}">
-    <td><b>${escapeHtml(u.username)}</b></td>
-    <td>${escapeHtml(u.name)}</td>
-    <td>${escapeHtml(u.department || '-')}</td>
+  const cnt = $('#users-count'); if (cnt) cnt.textContent = `${rows.length} pengguna`;
+  list.innerHTML = rows.length ? rows.map((u) => `<tr data-id="${u.id}">
+    <td><b>${escapeHtml(u.username)}</b></td><td>${escapeHtml(u.name)}</td><td>${escapeHtml(u.department || '-')}</td>
     <td><span class="badge ${u.role === 'admin' ? 'amber' : u.role === 'komite' ? 'teal' : 'grey'}">${roleLabel(u.role)}</span></td>
     <td><span class="badge ${u.active ? 'green' : 'grey'}">${u.active ? 'Aktif' : 'Nonaktif'}</span></td>
-    <td><div class="row-actions">
-      <button type="button" class="secondary btn-mini" data-act="toggle">${u.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-      <button type="button" class="secondary btn-mini" data-act="reset">Reset Password</button>
-    </div></td>
-  </tr>`).join('') : '<tr><td colspan="6"><div class="empty-state"><b>Tidak ada pengguna yang cocok.</b></div></td></tr>';
+    <td><div class="row-actions"><button type="button" class="secondary btn-mini" data-act="toggle">${u.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+      <button type="button" class="secondary btn-mini" data-act="reset">Reset Password</button></div></td></tr>`).join('')
+    : '<tr><td colspan="6"><div class="empty-state"><b>Tidak ada pengguna yang cocok.</b></div></td></tr>';
   $$('#user-list tr[data-id]').forEach((tr) => {
-    const id = Number(tr.dataset.id);
-    const u = usersCache.find((x) => x.id === id);
+    const id = Number(tr.dataset.id), u = usersCache.find((x) => x.id === id);
     tr.querySelector('[data-act="toggle"]')?.addEventListener('click', async () => {
       try { await api(`/api/auth/users/${id}`, { method: 'PATCH', body: JSON.stringify({ active: !u.active }) }); loadUsers(); }
       catch (e) { alert(e.message); }
     });
     tr.querySelector('[data-act="reset"]')?.addEventListener('click', async () => {
-      const pw = prompt('Password baru untuk pengguna ini (min. 8 karakter):');
-      if (!pw) return;
+      const pw = prompt('Password baru (min. 8 karakter):'); if (!pw) return;
       try { await api(`/api/auth/users/${id}`, { method: 'PATCH', body: JSON.stringify({ password: pw }) }); alert('Password berhasil direset.'); }
       catch (e) { alert(e.message); }
     });
@@ -1375,74 +1318,60 @@ $('#users-role')?.addEventListener('change', (e) => { usersFilter.role = e.targe
 $('#users-sort')?.addEventListener('change', (e) => { usersFilter.sort = e.target.value; renderUsersTable(); });
 $$('#users-table-head th[data-sort]').forEach((th) => th.addEventListener('click', () => { usersFilter.sort = th.dataset.sort; renderUsersTable(); }));
 $('#user-form')?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('#user-error').textContent = '';
+  e.preventDefault(); const err = $('#user-error'); if (err) err.textContent = '';
   const f = new FormData(e.target);
   try {
     await api('/api/auth/users', { method: 'POST', body: JSON.stringify({ username: f.get('username'), name: f.get('name'), role: f.get('role'), department: f.get('department') || '', password: f.get('password') }) });
-    e.target.reset();
-    loadUsers();
-    alert('Pengguna berhasil dibuat.');
-  } catch (err) { $('#user-error').textContent = err.message; }
+    e.target.reset(); loadUsers(); alert('Pengguna berhasil dibuat.');
+  } catch (ex) { if (err) err.textContent = ex.message; }
 });
 
-/* ---------- Laporan (Admin) ---------- */
+/* Laporan */
 $('#report-load')?.addEventListener('click', async () => {
   const period = ($('#report-period')?.value || '').trim();
   try {
     const r = await api('/api/report' + (period ? '?period=' + encodeURIComponent(period) : ''));
     const kv = (obj) => Object.entries(obj || {}).map(([k, v]) => `${escapeHtml(k)}: <b>${v}</b>`).join('<br>') || '-';
-    $('#report-output').innerHTML = `
-      <div class="kv report-grid">
-        <div><b>Periode</b><br>${escapeHtml(r.period_label)}</div>
-        <div><b>Total Saran</b><br>${r.total}</div>
-        <div><b>Selesai</b><br>${r.selesai}</div>
-        <div><b>Implementasi Sudah</b><br>${r.implemented || 0}</div>
-        <div><b>Reward Sudah</b><br>${r.rewarded || 0}</div>
-        <div><b>Total Reward (partisipasi)</b><br>${fmtRp(r.total_reward)}</div>
-      </div>
+    const out = $('#report-output');
+    if (out) out.innerHTML = `<div class="kv">
+      <div><b>Periode</b><br>${escapeHtml(r.period_label)}</div><div><b>Total Saran</b><br>${r.total}</div>
+      <div><b>Selesai</b><br>${r.selesai}</div><div><b>Implementasi Sudah</b><br>${r.implemented || 0}</div>
+      <div><b>Reward Sudah</b><br>${r.rewarded || 0}</div><div><b>Total Reward</b><br>${fmtRp(r.total_reward)}</div></div>
       <p style="margin-top:12px"><b>Per Status</b><br>${kv(r.by_status)}</p>
       <p><b>Per Departemen</b><br>${kv(r.by_department)}</p>
-      <p><b>Per Tema Improvement</b><br>${Object.entries(r.by_category || {}).map(([k, v]) => `${escapeHtml(categoryName(k))}: <b>${v}</b>`).join('<br>') || '-'}</p>`;
-  } catch (e) { $('#report-output').innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`; }
+      <p><b>Per Tema</b><br>${Object.entries(r.by_category || {}).map(([k, v]) => `${escapeHtml(categoryName(k))}: <b>${v}</b>`).join('<br>') || '-'}</p>`;
+  } catch (e) { const out = $('#report-output'); if (out) out.innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`; }
 });
 
-/* ---------- Import CSV (Admin) ---------- */
-let importCsvText = '';
-let importFileName = '';
+/* Import CSV */
+let importCsvText = '', importFileName = '';
 $('#import-file')?.addEventListener('change', async (e) => {
   const file = e.target.files && e.target.files[0];
-  const errEl = $('#import-error'), sumEl = $('#import-summary'), runBtn = $('#import-run');
-  if (errEl) errEl.textContent = '';
-  importCsvText = ''; importFileName = '';
-  if (runBtn) runBtn.disabled = true;
-  if (!file) { if (sumEl) sumEl.innerHTML = '<p class="muted">Belum ada file dipilih.</p>'; return; }
+  const err = $('#import-error'), sum = $('#import-summary'), run = $('#import-run');
+  if (err) err.textContent = ''; importCsvText = ''; importFileName = ''; if (run) run.disabled = true;
+  if (!file) { if (sum) sum.innerHTML = '<p class="muted">Belum ada file dipilih.</p>'; return; }
   try {
-    importCsvText = await file.text();
-    importFileName = file.name;
+    importCsvText = await file.text(); importFileName = file.name;
     const lines = importCsvText.split(/\r?\n/).filter((l) => l.trim() !== '');
-    if (sumEl) sumEl.innerHTML = `<p><b>${escapeHtml(file.name)}</b> — ${lines.length - 1} baris data (tidak termasuk header). <b>Reset &amp; Import akan menghapus semua saran &amp; penghargaan saat ini.</b></p>`;
-    if (runBtn) runBtn.disabled = lines.length < 2;
-    if (lines.length < 2 && errEl) errEl.textContent = 'File CSV kosong atau hanya header.';
-  } catch (err) {
-    if (errEl) errEl.textContent = 'Gagal membaca file: ' + err.message;
-  }
+    if (sum) sum.innerHTML = `<p><b>${escapeHtml(file.name)}</b> — ${Math.max(lines.length - 1, 0)} baris data. <b>Reset &amp; Import akan menghapus semua saran &amp; penghargaan.</b></p>`;
+    if (run) run.disabled = lines.length < 2;
+  } catch (ex) { if (err) err.textContent = 'Gagal membaca file: ' + ex.message; }
 });
 $('#import-run')?.addEventListener('click', async () => {
-  const errEl = $('#import-error'), outEl = $('#import-result');
-  if (errEl) errEl.textContent = '';
-  if (!importCsvText) { if (errEl) errEl.textContent = 'Pilih file CSV dulu.'; return; }
-  if (!confirm('Reset & Import menghapus SEMUA saran & penghargaan saat ini, lalu mengimpor CSV. Lanjutkan?')) return;
+  const err = $('#import-error'), out = $('#import-result');
+  if (err) err.textContent = '';
+  if (!importCsvText) { if (err) err.textContent = 'Pilih file CSV dulu.'; return; }
+  if (!confirm('Reset & Import menghapus SEMUA saran & penghargaan saat ini. Lanjutkan?')) return;
   try {
     const res = await fetch('/api/admin/import', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'text/csv; charset=utf-8' }, body: importCsvText });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
-    if (outEl) outEl.innerHTML = `<p class="ok-text">Import selesai dari ${escapeHtml(importFileName)}: ${escapeHtml(JSON.stringify(data))}</p>`;
+    if (out) out.innerHTML = `<p class="ok-text">Import selesai dari ${escapeHtml(importFileName)}: ${escapeHtml(JSON.stringify(data))}</p>`;
     if (isStaff()) loadDashboard();
-  } catch (e) { if (errEl) errEl.textContent = e.message; }
+  } catch (ex) { if (err) err.textContent = ex.message; }
 });
 
-/* ---------- Pengaturan Reward (Admin) ---------- */
+/* Pengaturan Reward */
 const REWARD_DEFAULTS = { monthly: { 1: 100000, 2: 75000, 3: 50000 }, yearly: { 1: 300000, 2: 200000, 3: 100000 } };
 function awardAmountFor(type, rank) {
   const rw = scheme?.rewards || {};
@@ -1456,127 +1385,86 @@ function setRewardInputs(s) {
 }
 async function loadRewardSettings() {
   if (!isAdmin()) return;
-  const errEl = $('#reward-settings-error');
-  if (errEl) errEl.textContent = '';
-  try {
-    const s = await api('/api/admin/reward-settings');
-    setRewardInputs(s);
-  } catch (e) { if (errEl) errEl.textContent = e.message; }
+  const err = $('#reward-settings-error'); if (err) err.textContent = '';
+  try { setRewardInputs(await api('/api/admin/reward-settings')); }
+  catch (e) { if (err) err.textContent = e.message; }
 }
 async function saveRewardSettings(values) {
-  const errEl = $('#reward-settings-error'), okEl = $('#reward-settings-ok');
-  if (errEl) errEl.textContent = '';
-  okEl?.classList.add('hidden');
+  const err = $('#reward-settings-error'), ok = $('#reward-settings-ok');
+  if (err) err.textContent = ''; ok?.classList.add('hidden');
   try {
-    const s = await api('/api/admin/reward-settings', { method: 'PUT', body: JSON.stringify(values) });
-    setRewardInputs(s);
+    setRewardInputs(await api('/api/admin/reward-settings', { method: 'PUT', body: JSON.stringify(values) }));
     await loadScheme();
-    if (okEl) { okEl.textContent = 'Pengaturan reward tersimpan dan langsung berlaku untuk pemilihan pemenang berikutnya.'; okEl.classList.remove('hidden'); }
-  } catch (e) { if (errEl) errEl.textContent = e.message; }
+    if (ok) { ok.textContent = 'Pengaturan reward tersimpan.'; ok.classList.remove('hidden'); }
+  } catch (e) { if (err) err.textContent = e.message; }
 }
-$('#reward-settings-save')?.addEventListener('click', () => {
-  saveRewardSettings({
-    monthly: { 1: Number($('#rs-monthly-1')?.value), 2: Number($('#rs-monthly-2')?.value), 3: Number($('#rs-monthly-3')?.value) },
-    yearly: { 1: Number($('#rs-yearly-1')?.value), 2: Number($('#rs-yearly-2')?.value), 3: Number($('#rs-yearly-3')?.value) },
-  });
-});
-$('#reward-settings-reset')?.addEventListener('click', async () => {
-  if (!confirm('Kembalikan nominal Terbaik ke default (Bulanan 100/75/50rb, Tahunan 300/200/100rb)?')) return;
-  await saveRewardSettings(REWARD_DEFAULTS);
+$('#reward-settings-save')?.addEventListener('click', () => saveRewardSettings({
+  monthly: { 1: Number($('#rs-monthly-1')?.value), 2: Number($('#rs-monthly-2')?.value), 3: Number($('#rs-monthly-3')?.value) },
+  yearly: { 1: Number($('#rs-yearly-1')?.value), 2: Number($('#rs-yearly-2')?.value), 3: Number($('#rs-yearly-3')?.value) },
+}));
+$('#reward-settings-reset')?.addEventListener('click', () => {
+  if (confirm('Kembalikan nominal ke default (Bulanan 100/75/50rb, Tahunan 300/200/100rb)?')) saveRewardSettings(REWARD_DEFAULTS);
 });
 
-/* ---------- Terbaik / Awards (Admin) ---------- */
+/* Pemenang Terbaik */
 function syncAwardAmountNote() {
-  const note = $('#award-amount-note');
-  if (!note) return;
-  const type = $('#award-type')?.value || 'monthly';
-  const rank = $('#award-rank')?.value || '1';
-  note.textContent = `Nominal pemenang mengikuti Pengaturan Reward saat ini: ${fmtRp(awardAmountFor(type, rank))} untuk Juara ${rank} ${type === 'monthly' ? 'Bulanan' : 'Tahunan'}.`;
+  const note = $('#award-amount-note'); if (!note) return;
+  const type = $('#award-type')?.value || 'monthly', rank = $('#award-rank')?.value || '1';
+  note.textContent = `Nominal Juara ${rank} ${type === 'monthly' ? 'Bulanan' : 'Tahunan'}: ${fmtRp(awardAmountFor(type, rank))} (dari Pengaturan Reward saat ini).`;
 }
 async function loadAwardCandidates() {
-  const sel = $('#award-suggestion');
-  if (!sel) return;
+  const sel = $('#award-suggestion'); if (!sel) return;
   try {
-    const [a, b] = await Promise.all([
-      api('/api/suggestions?status=' + encodeURIComponent('Disetujui')),
-      api('/api/suggestions?status=' + encodeURIComponent('Selesai')),
-    ]);
-    const rows = [...a, ...b]
-      .filter((s) => s.implementation_status === 'sudah')
-      .sort((x, y) => String(y.code).localeCompare(String(x.code)));
+    const [a, b] = await Promise.all([api('/api/suggestions?status=' + encodeURIComponent('Disetujui')), api('/api/suggestions?status=' + encodeURIComponent('Selesai'))]);
+    const rows = [...a, ...b].filter((s) => s.implementation_status === 'sudah').sort((x, y) => String(y.code).localeCompare(String(x.code)));
     sel.innerHTML = rows.length
       ? '<option value="">— Pilih saran —</option>' + rows.map((s) => `<option value="${s.id}">${escapeHtml(s.code)} — ${escapeHtml(s.title)} (${escapeHtml(s.name)})</option>`).join('')
       : '<option value="">— Belum ada saran Approve + Implementasi Sudah —</option>';
-  } catch (_) {
-    sel.innerHTML = '<option value="">— Gagal memuat saran —</option>';
-  }
+  } catch (_) { sel.innerHTML = '<option value="">— Gagal memuat saran —</option>'; }
 }
 async function loadAwards() {
   if (!isAdmin()) return;
-  const errEl = $('#award-error');
-  if (errEl) errEl.textContent = '';
-  const listEl = $('#awards-list');
-  if (listEl) listEl.innerHTML = '<tr><td colspan="6" class="muted">Memuat…</td></tr>';
-  syncAwardAmountNote();
-  await loadAwardCandidates();
+  const err = $('#award-error'); if (err) err.textContent = '';
+  const list = $('#awards-list'); if (list) list.innerHTML = '<tr><td colspan="6" class="muted">Memuat…</td></tr>';
+  syncAwardAmountNote(); await loadAwardCandidates();
   try {
-    const type = $('#award-filter-type')?.value || '';
-    const period = ($('#award-filter-period')?.value || '').trim();
     const q = new URLSearchParams();
-    if (type) q.set('type', type);
-    if (period) q.set('period', period);
-    const rows = await api('/api/awards' + (String(q) ? '?' + String(q) : ''));
-    if (!rows.length) {
-      if (listEl) listEl.innerHTML = '<tr><td colspan="6" class="muted">Belum ada pemenang. Pilih pemenang di atas.</td></tr>';
-      return;
-    }
-    if (listEl) listEl.innerHTML = rows.map((a) => `<tr>
-      <td>${a.type === 'monthly' ? 'Bulanan' : 'Tahunan'}</td>
-      <td>${escapeHtml(a.period)}</td>
-      <td>Juara ${a.rank}</td>
-      <td>${escapeHtml(a.suggestion_code)} — ${escapeHtml(a.suggestion_title)}<br><span class="muted">${escapeHtml(a.suggestion_name || '')}</span></td>
-      <td>${fmtRp(a.amount)}</td>
-      <td><button type="button" class="secondary small" data-award-del="${a.id}">Hapus</button></td>
-    </tr>`).join('');
-    $$('#awards-list [data-award-del]').forEach((btn) => btn.addEventListener('click', async () => {
+    const type = $('#award-filter-type')?.value || '', period = ($('#award-filter-period')?.value || '').trim();
+    if (type) q.set('type', type); if (period) q.set('period', period);
+    const rows = await api('/api/awards' + (String(q) ? '?' + q : ''));
+    if (!rows.length) { if (list) list.innerHTML = '<tr><td colspan="6" class="muted">Belum ada pemenang.</td></tr>'; return; }
+    if (list) list.innerHTML = rows.map((a) => `<tr>
+      <td>${a.type === 'monthly' ? 'Bulanan' : 'Tahunan'}</td><td>${escapeHtml(a.period)}</td><td>Juara ${a.rank}</td>
+      <td>${escapeHtml(a.suggestion_code)} — ${escapeHtml(a.suggestion_title)}</td><td>${fmtRp(a.amount)}</td>
+      <td><button type="button" class="secondary small" data-award-del="${a.id}">Hapus</button></td></tr>`).join('');
+    $$('#awards-list [data-award-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('Hapus pemenang ini?')) return;
-      try {
-        await api('/api/awards/' + btn.dataset.awardDel, { method: 'DELETE' });
-        await loadAwards();
-        await loadDashboard();
-      } catch (e) { if (errEl) errEl.textContent = e.message || 'Gagal menghapus pemenang'; }
+      try { await api('/api/awards/' + b.dataset.awardDel, { method: 'DELETE' }); await loadAwards(); await loadDashboard(); }
+      catch (e) { if (err) err.textContent = e.message; }
     }));
-  } catch (e) {
-    if (listEl) listEl.innerHTML = '';
-    if (errEl) errEl.textContent = e.message || 'Gagal memuat daftar pemenang';
-  }
+  } catch (e) { if (list) list.innerHTML = ''; if (err) err.textContent = e.message; }
 }
 $('#award-save')?.addEventListener('click', async () => {
-  const errEl = $('#award-error'), okEl = $('#award-ok');
-  if (errEl) errEl.textContent = '';
-  okEl?.classList.add('hidden');
-  const type = $('#award-type').value;
-  let period = $('#award-period').value.trim();
+  const err = $('#award-error'), ok = $('#award-ok');
+  if (err) err.textContent = ''; ok?.classList.add('hidden');
+  const type = $('#award-type')?.value || 'monthly';
+  let period = ($('#award-period')?.value || '').trim();
   if (!period) period = type === 'monthly' ? dashPeriodFor(new Date()) : String(new Date().getFullYear());
-  const rank = Number($('#award-rank').value);
-  const suggestionId = Number($('#award-suggestion').value);
-  if (!suggestionId) { if (errEl) errEl.textContent = 'Pilih saran pemenang dulu.'; return; }
+  const rank = Number($('#award-rank')?.value), suggestionId = Number($('#award-suggestion')?.value);
+  if (!suggestionId) { if (err) err.textContent = 'Pilih saran pemenang dulu.'; return; }
   try {
     const a = await api('/api/awards', { method: 'POST', body: JSON.stringify({ type, period, rank, suggestion_id: suggestionId }) });
-    if (okEl) { okEl.textContent = `Pemenang tersimpan: ${a.label} — ${a.suggestion_code} (${fmtRp(a.amount)}).`; okEl.classList.remove('hidden'); }
-    await loadAwards();
-    await loadDashboard();
-  } catch (e) { if (errEl) errEl.textContent = e.message || 'Gagal menyimpan pemenang'; }
+    if (ok) { ok.textContent = `Pemenang tersimpan: ${a.label} — ${a.suggestion_code} (${fmtRp(a.amount)}).`; ok.classList.remove('hidden'); }
+    await loadAwards(); await loadDashboard();
+  } catch (e) { if (err) err.textContent = e.message; }
 });
-$('#award-type')?.addEventListener('change', () => {
-  const p = $('#award-period');
-  if (p && !p.value) p.placeholder = $('#award-type').value === 'monthly' ? 'Bulanan: 2026-12' : 'Tahunan: 2026';
-  syncAwardAmountNote();
-});
+$('#award-type')?.addEventListener('change', syncAwardAmountNote);
 $('#award-rank')?.addEventListener('change', syncAwardAmountNote);
 $('#award-refresh')?.addEventListener('click', loadAwards);
 $('#award-filter-type')?.addEventListener('change', loadAwards);
 $('#award-filter-period')?.addEventListener('input', loadAwards);
+
+
 
 /* ---------- Toggle tema: 2 pilihan saja (Gelap <-> Terang), tersimpan ---------- */
 const THEME_MODES = ['dark', 'light'];
@@ -1602,6 +1490,7 @@ function initTheme() {
     applyThemeMode(cur === 'dark' ? 'light' : 'dark', true);
   });
 }
+
 
 /* ---------- Init ---------- */
 (async function init() {

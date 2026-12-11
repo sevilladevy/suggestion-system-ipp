@@ -628,3 +628,70 @@ main{padding-bottom:16px}
 .dash.collapsed .dash-ico{font-size:17px}
 #user-shell .dash-main{gap:12px}
 @media(max-width:640px){ #tab-userhome .dash-main .row>label{flex:1 1 100%!important} }
+
+/* =====================================================================
+   COMMAND CENTER — halaman /admin dibangun ulang dari nol
+   ===================================================================== */
+.ops-shell{display:grid;grid-template-columns:248px minmax(0,1fr);gap:14px;align-items:start}
+.ops-rail{position:sticky;top:calc(var(--dash-top) + 8px);max-height:calc(100vh - var(--dash-top) - 24px);overflow-y:auto;background:linear-gradient(180deg,var(--ink),var(--ink-2));border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow-lg);color:#dbe6f2}
+.ops-rail::-webkit-scrollbar{width:6px}.ops-rail::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:999px}
+.ops-rail-head{display:flex;align-items:center;gap:8px}
+.ops-rail-head>button{margin-left:auto;min-height:34px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.12);color:#fff}
+.ops-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.ops-logo{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:var(--amber);color:var(--ink);font-weight:800;font-size:12px;transform:rotate(45deg)}
+.ops-logo+div{min-width:0}
+.ops-brand b{display:block;color:#fff;font-size:13.5px;white-space:nowrap}
+.ops-brand small{display:block;color:#93a9c2;font-size:11px}
+.ops-user{border-top:1px solid rgba(255,255,255,.16);border-bottom:1px solid rgba(255,255,255,.16);padding:10px 2px;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.ops-user .dash-badge{align-self:flex-start;background:var(--amber);color:var(--ink);font-size:11px}
+.ops-user .dash-badge.komite{background:var(--teal-2);color:#fff}
+.ops-user small{color:#93a9c2;font-size:12px}
+.ops-nav{display:flex;flex-direction:column;gap:4px}
+.ops-nav-label{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#7f9ab6;margin:8px 4px 2px}
+.ops-nav button,.ops-rail-foot button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:10px 12px;border-radius:12px;background:transparent;color:#dbe6f2;text-align:left;font-weight:600;font-size:13.5px}
+.ops-nav button:hover,.ops-rail-foot button:hover{background:rgba(255,255,255,.12);color:#fff}
+.ops-nav button.active{background:var(--amber);color:var(--ink);font-weight:800}
+.ops-ico{width:20px;flex:none;text-align:center;font-size:15px}
+.ops-nav-group{display:flex;flex-direction:column;gap:4px}
+.ops-rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:4px;border-top:1px solid rgba(255,255,255,.14);padding-top:10px}
+.ops-rail-foot button{background:rgba(255,255,255,.08)}
+.ops-shell.collapsed{grid-template-columns:70px minmax(0,1fr)}
+.ops-shell.collapsed .ops-label,.ops-shell.collapsed .ops-brand>div,.ops-shell.collapsed .ops-user,.ops-shell.collapsed .ops-nav-label{display:none}
+.ops-shell.collapsed .ops-nav button,.ops-shell.collapsed .ops-rail-foot button{justify-content:center;padding:10px 0}
+.ops-main{min-width:0;display:flex;flex-direction:column;gap:12px}
+.ops-top{position:sticky;top:var(--topbar-h);z-index:105;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid var(--border);border-radius:16px;background:var(--card);box-shadow:var(--shadow);padding:10px 14px}
+.ops-heading{flex:1 1 220px;min-width:0}
+.ops-heading small{display:block;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--teal);font-weight:750}
+:root[data-theme="dark"] .ops-heading small{color:#7dd3d8}
+.ops-heading h2{margin:2px 0 0;font-size:19px}
+.ops-heading p{margin:2px 0 0;font-size:12.5px}
+.ops-quick{display:flex;gap:6px}
+.ops-quick input{width:190px;min-height:38px;margin:0;border-radius:999px;padding:6px 12px}
+.ops-menu-btn{display:none}
+.ops-view{display:flex;flex-direction:column;gap:12px}
+.ops-view .card{margin-bottom:0}
+.ops-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ops-filters{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.ops-filters label{flex:1 1 150px;margin-bottom:0}
+.ops-filters label:first-child{flex:2 1 220px}
+.ops-filters button{flex:0 0 auto}
+.ops-review-backdrop{position:fixed;inset:0;background:rgba(10,25,47,.55);z-index:190}
+.ops-drawer{position:fixed;top:0;right:0;bottom:0;width:min(620px,100vw);z-index:200;overflow-y:auto;background:var(--card);box-shadow:-18px 0 50px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.ops-drawer-head{position:sticky;top:0;z-index:2;display:flex;align-items:flex-start;gap:10px;padding:18px 20px;border-bottom:1px solid var(--border);background:var(--card)}
+.ops-drawer-head>div{flex:1;min-width:0}
+.ops-drawer-head small{display:block;color:var(--teal);font-size:10.5px;text-transform:uppercase;letter-spacing:1px;font-weight:750}
+.ops-drawer-head h2{font-size:18px;margin:3px 0}
+.ops-drawer-body{padding:18px 20px 28px;display:flex;flex-direction:column;gap:10px}
+@media(max-width:860px){
+  .ops-shell{grid-template-columns:1fr}
+  .ops-rail{position:fixed;z-index:210;top:0;left:0;bottom:0;width:270px;max-height:none;border-radius:0;transform:translateX(-105%);transition:transform var(--ease)}
+  .ops-shell.drawer-open .ops-rail{transform:none}
+  .ops-backdrop{position:fixed;inset:0;background:rgba(10,25,47,.5);z-index:205}
+  .ops-menu-btn{display:inline-flex}
+  .ops-quick{display:none}
+  .ops-grid-2{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .ops-filters label,.ops-filters label:first-child{flex:1 1 100%}
+  .ops-drawer{width:100vw}
+}

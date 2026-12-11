@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
 <link rel="manifest" href="/assets/favicon/site.webmanifest">
-<link rel="stylesheet" href="styles.css?v=20261210-fresh29">
+<link rel="stylesheet" href="styles.css?v=20261210-fresh31">
 </head>
 <body>
 
@@ -379,290 +379,208 @@
     </div>
   </section>
 
-  <!-- ===== ADMIN & KOMITE ===== -->
+  <!-- ===== ADMIN & KOMITE — COMMAND CENTER (bangun ulang dari nol) ===== -->
   <section class="tab" id="tab-admin">
     <div id="admin-gate" class="gate-wrap">
       <div class="card gate-card">
         <div class="auth-diamond"><span>IPP</span></div>
-        <h2>Admin &amp; Komite</h2>
-        <p class="muted" id="admin-gate-desc">Panel ini hanya untuk Komite dan Admin. Silakan login dulu dengan akun Komite/Admin.</p>
-        <div class="gate-roles">
-          <span class="role-badge teal">Komite — Approve / Reject</span>
-          <span class="role-badge gold">Administrator — Akses penuh</span>
-        </div>
+        <h2>Ruang Komite &amp; Administrator</h2>
+        <p class="muted" id="admin-gate-desc">Panel ini hanya untuk Komite dan Admin. Silakan masuk dulu dengan akun Komite/Admin.</p>
+        <div class="gate-roles"><span class="role-badge teal">Komite — penilaian</span><span class="role-badge gold">Admin — akses penuh</span></div>
         <button class="primary full" id="admin-gate-login" type="button">Masuk sebagai Komite / Admin</button>
         <button type="button" class="linklike" data-goto="submit">← Kembali ke Main Page</button>
       </div>
     </div>
 
-    <div id="admin-dashboard" class="dash hidden">
-      <div class="dash-backdrop hidden" id="dash-backdrop"></div>
-      <aside class="dash-sidebar">
-        <div class="dash-collapse-row"><button type="button" id="dash-collapse" title="Ciutkan / lebarkan sidebar" aria-label="Ciutkan / lebarkan sidebar" aria-expanded="true">‹</button></div>
-        <div class="dash-brand">
-          <div class="dash-diamond"><span>IPP</span></div>
-          <div class="dash-brand-text"><b>Suggestion System</b><span>PT Injeksi Plastik Pasifik</span></div>
+    <div id="admin-dashboard" class="ops-shell hidden">
+      <div class="ops-backdrop hidden" id="dash-backdrop"></div>
+      <aside class="ops-rail">
+        <div class="ops-rail-head">
+          <button type="button" id="dash-collapse" title="Ciutkan / lebarkan sidebar" aria-label="Ciutkan / lebarkan sidebar" aria-expanded="true">‹</button>
+          <div class="ops-brand"><span class="ops-logo">IPP</span><div><b>Suggestion System</b><small>Command Center</small></div></div>
         </div>
-        <div class="dash-user">
+        <div class="ops-user">
           <span class="dash-badge" id="dash-role-badge">ADMINISTRATOR</span>
-          <b id="dash-user-name">—</b>
-          <span id="dash-user-id">—</span>
-          <span class="dash-role-desc" id="dash-role-desc">—</span>
+          <b id="dash-user-name">—</b><span id="dash-user-id">—</span>
+          <small id="dash-role-desc">—</small>
         </div>
-        <nav class="dash-menu" aria-label="Menu dashboard">
-          <button type="button" data-dash-view="dashboard" class="active" title="Dashboard Overview"><span class="dash-ico">◉</span><span class="dash-label">Dashboard Overview</span></button>
-          <button type="button" data-goto="submit" title="Formulir Pengajuan"><span class="dash-ico">✎</span><span class="dash-label">Formulir Pengajuan</span></button>
-          <button type="button" data-goto="list" title="Lacak Saran / Monitoring"><span class="dash-ico">⌕</span><span class="dash-label">Lacak Saran / Monitoring</span></button>
-          <button type="button" data-dash-view="queue" title="Kelola &amp; Review Komite"><span class="dash-ico">⏳</span><span class="dash-label">Kelola &amp; Review Komite</span></button>
-          <button type="button" data-dash-view="all" title="Semua Saran"><span class="dash-ico">▦</span><span class="dash-label">Semua Saran</span></button>
-          <button type="button" data-dash-view="awards" data-admin-only title="Terbaik Bulanan &amp; Tahunan"><span class="dash-ico">★</span><span class="dash-label">Terbaik</span></button>
-          <button type="button" data-dash-view="users" data-admin-only title="Kelola Pengguna"><span class="dash-ico">◍</span><span class="dash-label">Kelola Pengguna</span></button>
-          <button type="button" data-dash-view="report" data-admin-only title="Laporan"><span class="dash-ico">▭</span><span class="dash-label">Laporan</span></button>
-          <button type="button" data-dash-view="import" data-admin-only title="Import Data Lama"><span class="dash-ico">⭳</span><span class="dash-label">Import Data Lama</span></button>
-          <button type="button" data-dash-view="reward-settings" data-admin-only title="Pengaturan Reward"><span class="dash-ico">⚙</span><span class="dash-label">Pengaturan Reward</span></button>
-          <button type="button" data-goto="scheme" title="Panduan Skema &amp; Reward"><span class="dash-ico">☰</span><span class="dash-label">Panduan Skema</span></button>
+        <nav class="ops-nav" aria-label="Navigasi utama">
+          <span class="ops-nav-label">Ruang Kerja</span>
+          <button type="button" data-dash-view="dashboard" class="active"><span class="ops-ico">◉</span><span class="ops-label">Ringkasan</span></button>
+          <button type="button" data-dash-view="queue"><span class="ops-ico">⏳</span><span class="ops-label">Antrian Review</span></button>
+          <button type="button" data-dash-view="all"><span class="ops-ico">▦</span><span class="ops-label">Semua Saran</span></button>
+          <button type="button" data-dash-view="account"><span class="ops-ico">☺</span><span class="ops-label">Akun Saya</span></button>
+          <div class="ops-nav-group" data-admin-only>
+            <span class="ops-nav-label">Administrasi</span>
+            <button type="button" data-dash-view="users"><span class="ops-ico">◍</span><span class="ops-label">Kelola Pengguna</span></button>
+            <button type="button" data-dash-view="awards"><span class="ops-ico">★</span><span class="ops-label">Pemenang Terbaik</span></button>
+            <button type="button" data-dash-view="report"><span class="ops-ico">▭</span><span class="ops-label">Laporan</span></button>
+            <button type="button" data-dash-view="reward-settings"><span class="ops-ico">⚙</span><span class="ops-label">Pengaturan Reward</span></button>
+            <button type="button" data-dash-view="import"><span class="ops-ico">⭳</span><span class="ops-label">Import Data</span></button>
+          </div>
         </nav>
-        <div class="dash-side-foot">
-          <button type="button" class="secondary" id="dash-main-page" title="Lihat Main Page"><span class="dash-ico">⌂</span><span class="dash-label">Lihat Main Page</span></button>
-          <button type="button" class="secondary" id="dash-logout" title="Keluar"><span class="dash-ico">⏻</span><span class="dash-label">Keluar</span></button>
+        <div class="ops-rail-foot">
+          <button type="button" id="dash-main-page" data-goto="submit"><span class="ops-ico">⌂</span><span class="ops-label">Lihat Main Page</span></button>
+          <button type="button" id="dash-logout"><span class="ops-ico">⏻</span><span class="ops-label">Keluar</span></button>
         </div>
       </aside>
 
-      <div class="dash-main">
-        <div class="dash-header card">
-          <button class="secondary small" id="dash-menu-toggle" type="button" title="Buka menu dashboard" aria-label="Buka menu dashboard">☰ Menu</button>
-          <div>
-            <h2 id="dash-title">Dashboard Administrator</h2>
-            <p class="muted" id="dash-meta">—</p>
-          </div>
+      <div class="ops-main">
+        <header class="ops-top">
+          <button class="ops-menu-btn" id="dash-menu-toggle" type="button" aria-label="Buka menu">☰</button>
+          <div class="ops-heading"><small id="ops-kicker">Ruang Kerja / Ringkasan</small><h2 id="dash-title">Dashboard</h2><p class="muted" id="dash-meta">—</p></div>
           <span class="role-badge gold" id="dash-header-badge">ADMINISTRATOR</span>
-          <button class="secondary" id="dash-main-page-top" type="button">Lihat Main Page</button>
-        </div>
+          <form class="ops-quick" id="ops-quick-form"><input id="ops-quick" maxlength="30" placeholder="Cari kode saran…"><button type="submit" class="secondary small">Buka</button></form>
+          <button class="secondary small" id="dash-main-page-top" type="button">Main Page</button>
+        </header>
 
-        <div class="dash-view" id="dash-view-dashboard">
+        <div class="ops-view" id="dash-view-dashboard">
           <div class="dash-stats" id="dash-stats"></div>
           <div class="schedule-banner" id="dash-schedule" aria-label="Jadwal periode"></div>
-          <div class="card">
-            <h3>Distribusi Tema &amp; Status</h3>
-            <div class="breakdown-grid">
-              <div id="dash-breakdown-theme"></div>
-              <div id="dash-breakdown-status"></div>
-            </div>
+          <div class="ops-grid-2">
+            <div class="card"><h3>Distribusi Tema</h3><div id="dash-breakdown-theme"></div></div>
+            <div class="card"><h3>Rasio Status Implementasi</h3><div id="dash-breakdown-status"></div></div>
           </div>
           <div id="dash-queues"></div>
-          <div class="card">
-            <h3>Ubah Password Saya</h3>
-            <form id="change-password-form">
-              <div class="row">
-                <label style="flex:1">Password lama<input name="old_password" type="password" required minlength="8" autocomplete="current-password"></label>
-                <label style="flex:1">Password baru<input name="new_password" type="password" required minlength="8" autocomplete="new-password"></label>
-              </div>
-              <p class="error" id="change-password-error"></p>
-              <p class="ok-text hidden" id="change-password-ok"></p>
-              <button type="submit" class="secondary">Simpan Password Baru</button>
-            </form>
-          </div>
         </div>
 
-        <div class="dash-view hidden" id="dash-view-all">
+        <div class="ops-view hidden" id="dash-view-all">
           <div class="card">
-            <h2>Semua Saran</h2>
-            <div class="row">
-              <label style="flex:2">Cari<input id="dash-q" placeholder="Kode, judul, nama, atau departemen"></label>
-              <label style="flex:1">Status<select id="dash-status"><option value="">Semua status</option></select></label>
-              <label style="flex:1">Tema<select id="dash-category"><option value="">Semua tema</option></select></label>
-            </div>
-            <div class="row">
-              <label style="flex:1">Departemen<select id="dash-department"><option value="">Semua departemen</option></select></label>
-              <label style="flex:1">Periode<input id="dash-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
+            <div class="panel-head"><h2>Semua Saran</h2><span class="count-chip" id="ops-all-total">— saran</span></div>
+            <div class="ops-filters">
+              <label>Cari<input id="dash-q" placeholder="Kode, judul, nama, departemen"></label>
+              <label>Status<select id="dash-status"><option value="">Semua status</option></select></label>
+              <label>Tema<select id="dash-category"><option value="">Semua tema</option></select></label>
+              <label>Departemen<select id="dash-department"><option value="">Semua departemen</option></select></label>
+              <label>Periode<input id="dash-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
+              <label>Baris<select id="dash-size"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option></select></label>
               <button class="secondary" id="dash-refresh" type="button">Muat Ulang</button>
-              <button class="secondary" id="dash-export" type="button">Unduh Ringkasan (CSV)</button>
-              <label>Baris per halaman
-                <select id="dash-size" style="width:auto;display:inline-block;margin-left:6px">
-                  <option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option>
-                </select>
-              </label>
+              <button class="secondary" id="dash-export" type="button">Ekspor CSV</button>
             </div>
             <p class="muted" id="dash-filter-note"></p>
-            <div class="table-wrap"><table>
-              <thead id="dash-table-head"><tr>
-                <th data-sort="code" class="sortable">Kode</th>
-                <th data-sort="title" class="sortable">Judul</th>
-                <th data-sort="name" class="sortable">Pengusul</th>
-                <th data-sort="department" class="sortable">Departemen</th>
-                <th data-sort="category" class="sortable">Tema</th>
-                <th data-sort="status" class="sortable">Status</th>
-                <th>Implementasi</th><th>Reward</th><th>Aksi</th>
-              </tr></thead>
-              <tbody id="dash-tbody"></tbody>
-            </table></div>
+            <div class="table-wrap"><table><thead id="dash-table-head"><tr>
+              <th data-sort="code" class="sortable">Kode</th><th data-sort="title" class="sortable">Judul</th>
+              <th data-sort="name" class="sortable">Pengusul</th><th data-sort="department" class="sortable">Departemen</th>
+              <th data-sort="category" class="sortable">Tema</th><th data-sort="status" class="sortable">Status</th>
+              <th>Implementasi</th><th>Reward</th><th>Aksi</th>
+            </tr></thead><tbody id="dash-tbody"></tbody></table></div>
             <div class="pager" id="dash-pager"></div>
-          </div>
-
-          <div class="review-backdrop hidden" id="review-backdrop"></div>
-          <div class="card admin-panel-card" id="review-card">
-            <div class="panel-head"><h2>Penilaian &amp; Pemrosesan Saran</h2><span class="role-badge teal" id="panel-role-badge">KOMITE</span><button type="button" class="secondary small hidden" id="admin-close">Tutup ×</button></div>
-            <p class="muted">Pilih saran dari tabel (tombol Proses), atau masukkan nomor registrasi / ID di bawah ini.</p>
-            <div class="row">
-              <label style="flex:1">ID / Kode Saran<input id="admin-lookup" placeholder="Contoh: SS-IPP-202612-001 atau ID angka"></label>
-              <button class="secondary" id="admin-load" type="button">Muat</button>
-            </div>
-            <div id="admin-empty" class="muted">Belum ada saran yang dipilih.</div>
-            <div id="admin-panel" class="hidden">
-              <h3 id="admin-title"></h3>
-              <p id="admin-meta" class="muted"></p>
-              <div class="compare-grid">
-                <div class="compare-col">
-                  <b>Kondisi Saat Ini (sebelum)</b>
-                  <p id="admin-before"></p>
-                  <div id="admin-before-photo"></div>
-                </div>
-                <div class="compare-col">
-                  <b>Ide Perbaikan (sesudah)</b>
-                  <p id="admin-after"></p>
-                  <b>Perkiraan Keuntungan / Dampak</b>
-                  <p id="admin-benefit"></p>
-                </div>
-              </div>
-              <h3>Penilaian Komite</h3>
-              <p class="muted">Komite hanya: beri komentar, pilih Approve / Reject, lalu update Implementasi dan Reward (Sudah / Belum).</p>
-              <label>Komentar Komite<textarea id="admin-reason" rows="3" placeholder="Alasan keputusan, catatan, tindak lanjut"></textarea></label>
-              <label>Keputusan Komite</label>
-              <div class="row decision-row">
-                <button type="button" class="btn-approve" id="admin-approve">Approve</button>
-                <button type="button" class="btn-reject" id="admin-reject">Reject</button>
-              </div>
-              <div class="row">
-                <label style="flex:1">Status Implementasi
-                  <select id="admin-implementation"><option value="belum">Belum</option><option value="sudah">Sudah</option></select>
-                </label>
-                <label style="flex:1">Reward Diberikan
-                  <select id="admin-reward-status"><option value="belum">Belum</option><option value="sudah">Sudah</option></select>
-                </label>
-              </div>
-              <div class="reward-est">Rincian reward: <span id="admin-reward-preview"></span></div>
-              <p class="error" id="admin-error"></p>
-              <div class="row">
-                <button class="primary" id="admin-save" type="button">Simpan Perubahan</button>
-                <button class="secondary" id="admin-pdf" type="button">Unduh PDF Formulir</button>
-                <button class="secondary" id="admin-delete" type="button" data-admin-only>Hapus Saran</button>
-              </div>
-            </div>
           </div>
         </div>
 
-        <div class="dash-view hidden" id="dash-view-awards">
-          <div class="card" id="awards-card" data-admin-only>
-            <h2>Terbaik Bulanan &amp; Tahunan</h2>
-            <p class="muted">Pilih pemenang dari saran berstatus Approve + Implementasi Sudah. Nominal mengikuti Pengaturan Reward saat ini.</p>
-            <div class="row">
-              <label style="flex:1">Jenis<select id="award-type"><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
+        <div class="ops-view hidden" id="dash-view-account">
+          <div class="card"><h2>Akun Saya</h2><p class="muted">Ubah password Anda. Sesi lain akan keluar setelah perubahan.</p>
+            <form id="change-password-form"><div class="row">
+              <label style="flex:1">Password lama<input name="old_password" type="password" required minlength="8" autocomplete="current-password"></label>
+              <label style="flex:1">Password baru<input name="new_password" type="password" required minlength="8" autocomplete="new-password"></label>
+            </div><p class="error" id="change-password-error"></p><p class="ok-text hidden" id="change-password-ok"></p>
+            <button type="submit" class="primary">Simpan Password Baru</button></form>
+          </div>
+        </div>
+
+        <div class="ops-view hidden" id="dash-view-users" data-admin-only>
+          <div class="card" id="users-card"><h2>Kelola Pengguna</h2><p class="muted">Buat akun Komite/Admin, nonaktifkan, atau reset password. Pengusul daftar sendiri.</p>
+            <form id="user-form"><div class="row">
+              <label style="flex:1">Username *<input name="username" required maxlength="30"></label>
+              <label style="flex:1">Nama Lengkap *<input name="name" required maxlength="100"></label>
+            </div><div class="row">
+              <label style="flex:1">Role *<select name="role" required><option value="komite">Komite</option><option value="admin">Admin</option><option value="user">User (Pengusul)</option></select></label>
+              <label style="flex:1">Departemen<select name="department" id="user-department"></select></label>
+            </div><label>Password awal (min. 8 karakter) *<input name="password" type="password" required minlength="8"></label>
+            <p class="error" id="user-error"></p><button type="submit" class="primary">Buat Pengguna</button></form>
+            <div class="users-toolbar"><label>Cari<input id="users-q" placeholder="Nama atau username"></label>
+              <label>Role<select id="users-role"><option value="">Semua role</option><option value="user">Pengusul</option><option value="komite">Komite</option><option value="admin">Admin</option></select></label>
+              <label>Urutkan<select id="users-sort"><option value="name">Nama A–Z</option><option value="username">Username A–Z</option><option value="role">Role</option><option value="new">Terbaru</option></select></label>
+              <span class="count-chip" id="users-count">— pengguna</span></div>
+            <div class="table-wrap"><table><thead id="users-table-head"><tr>
+              <th data-sort="username" class="sortable">Username</th><th data-sort="name" class="sortable">Nama</th>
+              <th data-sort="department" class="sortable">Departemen</th><th data-sort="role" class="sortable">Role</th>
+              <th>Status</th><th>Aksi</th></tr></thead><tbody id="user-list"></tbody></table></div>
+          </div>
+        </div>
+
+        <div class="ops-view hidden" id="dash-view-awards" data-admin-only>
+          <div class="card" id="awards-card"><h2>Pemenang Terbaik</h2><p class="muted">Pemenang hanya dari saran Approve + Implementasi Sudah. Nominal mengikuti Pengaturan Reward saat ini.</p>
+            <div class="row"><label style="flex:1">Jenis<select id="award-type"><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
               <label style="flex:1">Periode<input id="award-period" maxlength="7" placeholder="Bulanan: 2026-12, Tahunan: 2026"></label>
-              <label style="flex:1">Juara<select id="award-rank"><option value="1">Juara 1</option><option value="2">Juara 2</option><option value="3">Juara 3</option></select></label>
-            </div>
+              <label style="flex:1">Juara<select id="award-rank"><option value="1">Juara 1</option><option value="2">Juara 2</option><option value="3">Juara 3</option></select></label></div>
             <label>Saran pemenang<select id="award-suggestion"><option value="">— Pilih saran —</option></select></label>
-            <p class="muted" id="award-amount-note">Nominal pemenang mengikuti Pengaturan Reward saat ini.</p>
-            <p class="error" id="award-error"></p>
-            <p class="ok-text hidden" id="award-ok"></p>
+            <p class="muted" id="award-amount-note"></p><p class="error" id="award-error"></p><p class="ok-text hidden" id="award-ok"></p>
             <button type="button" class="primary" id="award-save">Simpan Pemenang</button>
-            <div class="row" style="margin-top:16px">
-              <label style="flex:1">Filter jenis<select id="award-filter-type"><option value="">Semua</option><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
-              <label style="flex:1">Filter periode<input id="award-filter-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
-              <button class="secondary" id="award-refresh" type="button">Muat Ulang</button>
-            </div>
+            <div class="row" style="margin-top:16px"><label style="flex:1">Filter jenis<select id="award-filter-type"><option value="">Semua</option><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
+              <label style="flex:1">Filter periode<input id="award-filter-period" maxlength="7"></label>
+              <button class="secondary" id="award-refresh" type="button">Muat Ulang</button></div>
             <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Jenis</th><th>Periode</th><th>Juara</th><th>Saran</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody id="awards-list"></tbody></table></div>
           </div>
         </div>
 
-        <div class="dash-view hidden" id="dash-view-users">
-          <div class="card" id="users-card" data-admin-only>
-            <h2>Kelola Pengguna</h2>
-            <p class="muted">Hanya Admin. Buat akun Komite/Admin (pengusul daftar sendiri), nonaktifkan akun, atau reset password.</p>
-            <form id="user-form">
-              <div class="row">
-                <label style="flex:1">Username *<input name="username" required maxlength="30" placeholder="NIK (user) atau username (komite/admin)"></label>
-                <label style="flex:1">Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama"></label>
-              </div>
-              <div class="row">
-                <label style="flex:1">Role *<select name="role" required><option value="komite">Komite</option><option value="admin">Admin</option><option value="user">User (Pengusul)</option></select></label>
-                <label style="flex:1">Departemen<select name="department" id="user-department"></select></label>
-              </div>
-              <label>Password awal (min. 8 karakter) *<input name="password" type="password" required minlength="8" placeholder="Password awal"></label>
-              <p class="error" id="user-error"></p>
-              <button type="submit" class="primary full">Buat Pengguna</button>
-            </form>
-            <div class="users-toolbar">
-              <label>Cari pengguna<input id="users-q" placeholder="Nama atau username"></label>
-              <label>Role<select id="users-role"><option value="">Semua role</option><option value="user">User (Pengusul)</option><option value="komite">Komite</option><option value="admin">Admin</option></select></label>
-              <label>Urutkan<select id="users-sort"><option value="name">Nama A–Z</option><option value="username">Username A–Z</option><option value="role">Role</option><option value="new">Terbaru dulu</option></select></label>
-              <span class="count-chip" id="users-count">— pengguna</span>
-            </div>
-            <div class="table-wrap"><table>
-              <thead id="users-table-head"><tr>
-                <th data-sort="username" class="sortable">Username</th>
-                <th data-sort="name" class="sortable">Nama</th>
-                <th data-sort="department" class="sortable">Departemen</th>
-                <th data-sort="role" class="sortable">Role</th>
-                <th>Status</th><th>Aksi</th>
-              </tr></thead>
-              <tbody id="user-list"></tbody>
-            </table></div>
-          </div>
-        </div>
-
-        <div class="dash-view hidden" id="dash-view-report">
-          <div class="card" id="report-card" data-admin-only>
-            <h2>Laporan Ringkas</h2>
-            <p class="muted">Ringkasan per periode: total, per status, per departemen, per tema, dan total reward.</p>
-            <div class="row">
-              <label style="flex:1">Periode (YYYY-MM)<input id="report-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
-              <button class="secondary" id="report-load" type="button">Tampilkan Laporan</button>
-            </div>
+        <div class="ops-view hidden" id="dash-view-report" data-admin-only>
+          <div class="card" id="report-card"><h2>Laporan Ringkas</h2><p class="muted">Ringkasan per periode: status, departemen, tema, dan total reward.</p>
+            <div class="row"><label style="flex:1">Periode (YYYY-MM)<input id="report-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
+              <button class="secondary" id="report-load" type="button">Tampilkan Laporan</button></div>
             <div id="report-output" style="margin-top:12px"></div>
           </div>
         </div>
 
-        <div class="dash-view hidden" id="dash-view-import">
-          <div class="card" id="import-card" data-admin-only>
-            <h2>Import Data Lama</h2>
-            <p class="muted">Unggah CSV saran lama. <b>Reset &amp; Import menghapus semua saran &amp; penghargaan yang ada</b> (akun tidak terhapus). Jangan commit berkas import ke repo.</p>
-            <label>Pilih file CSV import<input type="file" id="import-file" accept=".csv,text/csv"></label>
+        <div class="ops-view hidden" id="dash-view-import" data-admin-only>
+          <div class="card" id="import-card"><h2>Import Data Lama</h2>
+            <p class="muted"><b>Reset &amp; Import menghapus semua saran &amp; penghargaan</b> (akun tidak terhapus). Unggah CSV dari UI Admin.</p>
+            <label>Pilih file CSV<input type="file" id="import-file" accept=".csv,text/csv"></label>
             <div id="import-summary" style="margin-top:10px"><p class="muted">Belum ada file dipilih.</p></div>
-            <p class="error" id="import-error"></p>
-            <button type="button" class="primary" id="import-run" disabled>Reset &amp; Import</button>
+            <p class="error" id="import-error"></p><button type="button" class="primary" id="import-run" disabled>Reset &amp; Import</button>
             <div id="import-result" style="margin-top:12px"></div>
           </div>
         </div>
 
-        <div class="dash-view hidden" id="dash-view-reward-settings">
-          <div class="card" data-admin-only>
-            <h2>Pengaturan Reward Terbaik</h2>
-            <p class="muted">Nominal Juara 1–3 Bulanan &amp; Tahunan. Berlaku untuk pemenang dengan pengaturan saat ini. Hanya Admin.</p>
-            <h3>Terbaik Bulanan</h3>
-            <div class="row">
-              <label style="flex:1">Juara 1 (Rp)<input id="rs-monthly-1" type="number" min="0" step="1000" inputmode="numeric"></label>
-              <label style="flex:1">Juara 2 (Rp)<input id="rs-monthly-2" type="number" min="0" step="1000" inputmode="numeric"></label>
-              <label style="flex:1">Juara 3 (Rp)<input id="rs-monthly-3" type="number" min="0" step="1000" inputmode="numeric"></label>
-            </div>
-            <h3>Terbaik Tahunan</h3>
-            <div class="row">
-              <label style="flex:1">Juara 1 (Rp)<input id="rs-yearly-1" type="number" min="0" step="1000" inputmode="numeric"></label>
-              <label style="flex:1">Juara 2 (Rp)<input id="rs-yearly-2" type="number" min="0" step="1000" inputmode="numeric"></label>
-              <label style="flex:1">Juara 3 (Rp)<input id="rs-yearly-3" type="number" min="0" step="1000" inputmode="numeric"></label>
-            </div>
-            <p class="error" id="reward-settings-error"></p>
-            <p class="ok-text hidden" id="reward-settings-ok"></p>
-            <div class="row">
-              <button type="button" class="primary" id="reward-settings-save">Simpan Pengaturan</button>
-              <button type="button" class="secondary" id="reward-settings-reset">Kembalikan ke Default</button>
-            </div>
+        <div class="ops-view hidden" id="dash-view-reward-settings" data-admin-only>
+          <div class="card"><h2>Pengaturan Reward Terbaik</h2><p class="muted">Nominal Juara 1–3 Bulanan &amp; Tahunan. Hanya Admin.</p>
+            <h3>Terbaik Bulanan</h3><div class="row">
+              <label style="flex:1">Juara 1 (Rp)<input id="rs-monthly-1" type="number" min="0" step="1000"></label>
+              <label style="flex:1">Juara 2 (Rp)<input id="rs-monthly-2" type="number" min="0" step="1000"></label>
+              <label style="flex:1">Juara 3 (Rp)<input id="rs-monthly-3" type="number" min="0" step="1000"></label></div>
+            <h3>Terbaik Tahunan</h3><div class="row">
+              <label style="flex:1">Juara 1 (Rp)<input id="rs-yearly-1" type="number" min="0" step="1000"></label>
+              <label style="flex:1">Juara 2 (Rp)<input id="rs-yearly-2" type="number" min="0" step="1000"></label>
+              <label style="flex:1">Juara 3 (Rp)<input id="rs-yearly-3" type="number" min="0" step="1000"></label></div>
+            <p class="error" id="reward-settings-error"></p><p class="ok-text hidden" id="reward-settings-ok"></p>
+            <div class="row"><button type="button" class="primary" id="reward-settings-save">Simpan Pengaturan</button>
+              <button type="button" class="secondary" id="reward-settings-reset">Kembalikan ke Default</button></div>
           </div>
         </div>
-
       </div>
+
+      <!-- Panel review: drawer kanan -->
+      <div class="ops-review-backdrop hidden" id="review-backdrop"></div>
+      <aside class="ops-drawer hidden" id="review-card" role="dialog" aria-modal="true" aria-label="Review saran">
+        <div class="ops-drawer-head"><div><small>Penilaian Komite</small><h2 id="admin-title">—</h2><span class="role-badge teal" id="panel-role-badge">KOMITE</span></div>
+          <button type="button" class="secondary small" id="admin-close" aria-label="Tutup panel review">Tutup ×</button></div>
+        <div class="ops-drawer-body">
+          <div class="row"><label style="flex:1">ID / Kode Saran<input id="admin-lookup" placeholder="SS-IPP-202612-001"></label>
+            <button class="secondary" id="admin-load" type="button">Muat</button></div>
+          <p class="error" id="admin-error"></p>
+          <div id="admin-empty" class="muted">Belum ada saran yang dipilih. Klik <b>Proses</b> pada tabel, atau masukkan kode di atas.</div>
+          <div id="admin-panel" class="hidden">
+            <p class="muted" id="admin-meta"></p>
+            <div class="compare-grid">
+              <div class="compare-col"><b>Kondisi Saat Ini (sebelum)</b><p id="admin-before"></p><div id="admin-before-photo"></div></div>
+              <div class="compare-col"><b>Ide Perbaikan (sesudah)</b><p id="admin-after"></p><b>Keuntungan / Dampak</b><p id="admin-benefit"></p></div>
+            </div>
+            <h3>Penilaian Komite</h3>
+            <label>Komentar Komite<textarea id="admin-reason" rows="3" placeholder="Alasan keputusan, catatan tindak lanjut"></textarea></label>
+            <label>Keputusan</label>
+            <div class="row decision-row"><button type="button" class="btn-approve" id="admin-approve">Approve</button>
+              <button type="button" class="btn-reject" id="admin-reject">Reject</button></div>
+            <div class="row"><label style="flex:1">Implementasi<select id="admin-implementation"><option value="belum">Belum</option><option value="sudah">Sudah</option></select></label>
+              <label style="flex:1">Reward<select id="admin-reward-status"><option value="belum">Belum</option><option value="sudah">Sudah</option></select></label></div>
+            <div class="reward-est">Rincian reward: <span id="admin-reward-preview"></span></div>
+            <div class="row"><button class="primary" id="admin-save" type="button">Simpan Perubahan</button>
+              <button class="secondary" id="admin-pdf" type="button">Unduh PDF</button>
+              <button class="secondary" id="admin-delete" type="button" data-admin-only>Hapus Saran</button></div>
+          </div>
+        </div>
+      </aside>
     </div>
   </section>
-
 
   <!-- Modal detail: di luar tab agar bisa dibuka dari Log halaman utama & Monitor -->
   <div class="modal-backdrop hidden" id="detail-backdrop"></div>
@@ -711,6 +629,6 @@
 
 <footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement</footer>
 
-<script src="app.js?v=20261210-fresh29"></script>
+<script src="app.js?v=20261210-fresh31"></script>
 </body>
 </html>
