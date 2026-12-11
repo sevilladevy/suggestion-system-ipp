@@ -80,7 +80,7 @@ button.small,.btn-mini{min-height:40px;padding:7px 12px;font-size:13px}
 .linklike{background:none;border:0;color:var(--teal-dark);padding:6px;min-height:36px;text-decoration:underline}
 label{display:block;margin-bottom:8px;font-size:13px;font-weight:700;color:var(--ink)}
 label.inline{margin-bottom:0;font-weight:600}
-input,textarea,select{display:block;width:100%;margin-top:4px;padding:10px 11px;min-height:44px;border:1.5px solid var(--border);border-radius:var(--radius-s);font:inherit;background:var(--surface);color:var(--text)}
+input,textarea,select{display:block;width:100%;margin-top:4px;padding:10px 11px;min-height:44px;border:1.5px solid var(--border);border-radius:var(--radius-s);font:inherit;background:#fff;color:var(--text)}
 textarea{resize:vertical}
 input:focus,textarea:focus,select:focus{outline:none;background:#fff;border-color:var(--teal);box-shadow:var(--ring)}
 input[type=checkbox]{width:18px;height:18px;min-height:0;display:inline-block;vertical-align:middle}
@@ -304,7 +304,7 @@ footer{padding:14px 16px;color:var(--muted);font-size:12.5px;text-align:center}
 input[type=file]{padding:6px}
 input[type=file]::file-selector-button{
   min-height:36px;padding:6px 14px;margin-right:10px;border:1.5px solid var(--border);
-  border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;
+  border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;
 }
 input[type=file]::file-selector-button:hover{border-color:var(--teal);color:var(--teal-dark)}
 @media (prefers-reduced-motion: reduce){
@@ -337,9 +337,9 @@ input[type=file]::file-selector-button:hover{border-color:var(--teal);color:var(
 :root[data-theme="dark"] .mini-steps li::before{background:var(--teal-dark)}
 :root[data-theme="dark"] .topbar .authbar .secondary{background:#152438;color:#fff;border-color:var(--border)}
 :root[data-theme="dark"] .topbar .authbar .secondary:hover{background:#1b2f47;color:#fff}
-:root[data-theme="dark"] input,:root[data-theme="dark"] textarea,:root[data-theme="dark"] select{background:var(--surface);color:var(--text)}
-:root[data-theme="dark"] input:focus,:root[data-theme="dark"] textarea:focus,:root[data-theme="dark"] select:focus{background:#12253d}
-:root[data-theme="dark"] input[type=file]::file-selector-button{background:var(--surface);color:var(--text)}
+:root[data-theme="dark"] input,:root[data-theme="dark"] textarea,:root[data-theme="dark"] select{background:#fff;color:#16222f}
+:root[data-theme="dark"] input:focus,:root[data-theme="dark"] textarea:focus,:root[data-theme="dark"] select:focus{background:#fff}
+:root[data-theme="dark"] input[type=file]::file-selector-button{background:#eef2f7;color:#16222f}
 :root[data-theme="dark"] tbody tr:nth-child(even){background:#182b42}
 :root[data-theme="dark"] tbody tr:hover{background:#1d354f}
 :root[data-theme="dark"] .suggestion-card,:root[data-theme="dark"] .dash-stat,

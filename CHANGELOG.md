@@ -2,6 +2,18 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Semua field input berwarna putih (`fresh15`)
+
+- Atas permintaan: latar semua `input`/`textarea`/`select`
+  kini **putih** (`#fff`) di tema terang; di tema gelap field
+  juga putih dengan teks gelap (`#16222f`) agar tetap terbaca
+  kontras — termasuk keadaan fokus. Tombol pilih berkas
+  dibedakan dengan latar permukaan agar tetap terlihat di
+  atas field putih.
+- Terverifikasi screenshot Playwright terang & gelap: seluruh
+  field formulir, kode lacak, dan pencarian tampil putih
+  dengan teks terbaca jelas di kedua tema. Aset `fresh15`.
+
 ## 2026-12-10 — Baris Nama/Departemen dibungkus fieldset juga (`fresh14`)
 
 - Atas pertanyaan inkonsistensi (`#suggest-form > div` tidak
