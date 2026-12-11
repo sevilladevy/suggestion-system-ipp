@@ -144,8 +144,8 @@ function attachmentHtml(s) {
 }
 
 /* ---------- Routing tab <-> path ---------- */
-const TAB_PATHS = { submit: '/', list: '/monitor', scheme: '/skema', admin: '/admin', login: '/login', register: '/register' };
-const PATH_TABS = { '/': 'submit', '/monitor': 'list', '/skema': 'scheme', '/admin': 'admin', '/login': 'login', '/register': 'register' };
+const TAB_PATHS = { submit: '/', list: '/monitor', scheme: '/skema', admin: '/admin', userhome: '/beranda', login: '/login', register: '/register' };
+const PATH_TABS = { '/': 'submit', '/monitor': 'list', '/skema': 'scheme', '/admin': 'admin', '/beranda': 'userhome', '/login': 'login', '/register': 'register' };
 function showTab(name, push) {
   const tabName = name === 'auth' ? 'login' : name;
   const sectionId = (tabName === 'login' || tabName === 'register') ? 'tab-auth' : 'tab-' + tabName;
@@ -163,6 +163,7 @@ function showTab(name, push) {
   }
   if (tabName === 'list') loadList();
   if (tabName === 'admin' && isStaff()) loadDashboard();
+  if (tabName === 'userhome') renderUserGate();
   refreshAuthEntry();
   syncStickyOffsets();
 }
@@ -632,19 +633,14 @@ function refreshAuthEntry() {
 }
 $('#btn-auth-entry')?.addEventListener('click', () => {
   const btn = $('#btn-auth-entry');
-  if (btn?.dataset.action === 'home') showTab('submit', true);
+  if (btn?.dataset.action === 'home') showTab(currentUser && currentUser.role === 'user' ? 'userhome' : 'submit', true);
   else showAuth('login');
 });
 $('#auth-tab-login')?.addEventListener('click', () => showAuth('login'));
 $('#auth-tab-register')?.addEventListener('click', () => showAuth('register'));
 $('#admin-gate-login')?.addEventListener('click', () => showAuth('login'));
 $('#btn-dashboard')?.addEventListener('click', () => showTab('admin', true));
-$('#btn-mine')?.addEventListener('click', () => {
-  showTab('list', true);
-  const mineBox = $('#filter-mine');
-  if (mineBox) mineBox.checked = true;
-  loadList();
-});
+$('#btn-mine')?.addEventListener('click', () => showTab('userhome', true));
 async function doLogout() {
   try { await api('/api/auth/logout', { method: 'POST' }); } catch (_) {}
   currentUser = null;
@@ -662,6 +658,7 @@ $('#login-form')?.addEventListener('submit', async (e) => {
     currentUser = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username: f.get('username'), password: f.get('password') }) });
     updateAuthUI();
     if (isStaff()) showTab('admin', true);
+    else if (currentUser && currentUser.role === 'user') showTab('userhome', true);
     else showTab('submit', true);
   } catch (err) { $('#login-error').textContent = err.message; }
 });
@@ -823,7 +820,7 @@ $('#dash-export')?.addEventListener('click', () => { window.location.href = '/ap
 
 /* ---------- Detail saran (modal) ---------- */
 function openDetail(id) {
-  const s = suggestions.find((x) => x.id === id) || homeLogRows.find((x) => x.id === id) || dashSuggestions.find((x) => x.id === id) || currentAdmin;
+  const s = suggestions.find((x) => x.id === id) || homeLogRows.find((x) => x.id === id) || myRows.find((x) => x.id === id) || dashSuggestions.find((x) => x.id === id) || currentAdmin;
   if (!s) return;
   currentDetail = s;
   $('#detail-card')?.classList.remove('hidden');
@@ -865,6 +862,115 @@ $('#detail-pdf')?.addEventListener('click', () => {
 });
 $('#detail-revise')?.addEventListener('click', () => { if (currentDetail) { closeDetail(); prefillFormForRevision(currentDetail); } });
 $('#detail-admin')?.addEventListener('click', () => { if (currentDetail) { closeDetail(); showTab('admin', true); loadAdmin(currentDetail); } });
+
+/* ---------- Beranda Pengusul (pasca-login role user) ---------- */
+let myRows = [], myPage = 1;
+function renderUserGate() {
+  const isUser = currentUser && currentUser.role === 'user';
+  $('#user-gate')?.classList.toggle('hidden', isUser);
+  $('#user-shell')?.classList.toggle('hidden', !isUser);
+  document.body.classList.toggle('dash-mode', isUser && $('#tab-userhome')?.classList.contains('active'));
+  if (!isUser) return;
+  const nm = $('#my-user-name'); if (nm) nm.textContent = currentUser.name || currentUser.username;
+  const uid = $('#my-user-id'); if (uid) uid.textContent = `${currentUser.username}${currentUser.department ? ' • ' + currentUser.department : ''}`;
+  const meta = $('#my-meta');
+  if (meta) {
+    const now = new Date();
+    meta.textContent = `${now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} • Periode berjalan ${dashPeriodLabel(dashPeriodFor(now))} • Cutoff pengajuan tanggal 25 pukul 17.00`;
+  }
+  const sel = $('#my-status');
+  if (sel && sel.options.length <= 1) {
+    const statuses = scheme?.statuses || ['Diajukan', 'Disetujui', 'Selesai', 'Belum Diterima'];
+    sel.innerHTML = '<option value="">Semua status</option>' + statuses.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  }
+  loadMyHome();
+}
+async function loadMyHome() {
+  if (!currentUser || currentUser.role !== 'user') return;
+  try { myRows = await fetchSuggestions({ mine: '1' }); }
+  catch (_) { myRows = []; }
+  renderMyStats();
+  renderMyTable();
+}
+function renderMyStats() {
+  const rows = myRows;
+  const stats = [
+    { label: 'Total Saran Saya', value: rows.length, sub: 'semua periode' },
+    { label: 'Menunggu Keputusan', value: rows.filter((s) => PENDING_STATUSES.includes(s.status)).length, sub: 'belum diputuskan Komite' },
+    { label: 'Disetujui / Selesai', value: rows.filter((s) => s.status === 'Disetujui' || s.status === 'Selesai').length, sub: 'Approve + Selesai' },
+    { label: 'Selesai Diimplementasi', value: rows.filter((s) => s.implementation_status === 'sudah').length, sub: 'Implementasi Sudah' },
+    { label: 'Reward Sudah', value: rows.filter((s) => s.reward_status === 'sudah').length, sub: 'telah dicairkan' },
+  ];
+  const el = $('#my-stats');
+  if (el) el.innerHTML = stats.map((st) => `
+    <div class="dash-stat" style="cursor:default">
+      <span class="dash-stat-value">${escapeHtml(String(st.value))}</span>
+      <span class="dash-stat-label">${escapeHtml(st.label)}</span>
+      <span class="dash-stat-sub">${escapeHtml(st.sub)}</span>
+    </div>`).join('');
+  const totalEl = $('#my-total');
+  if (totalEl) totalEl.textContent = `${rows.length} saran`;
+}
+function renderMyTable() {
+  const tbody = $('#my-tbody');
+  if (!tbody) return;
+  let rows = [...myRows];
+  const q = ($('#my-q')?.value || '').trim().toLowerCase();
+  if (q) rows = rows.filter((s) => `${s.code} ${s.title} ${categoryName(s.category)}`.toLowerCase().includes(q));
+  const status = $('#my-status')?.value || '';
+  if (status) rows = rows.filter((s) => s.status === status);
+  rows = sortRows(rows, 'created_at', 'desc');
+  const size = Number($('#my-size')?.value) || 10;
+  const { slice, page, totalPages } = paginate(rows, myPage, size);
+  myPage = page;
+  tbody.innerHTML = slice.length ? slice.map((s) => `<tr>
+    <td><span class="code-chip">${escapeHtml(s.code)}</span></td>
+    <td>${escapeHtml(s.title)}</td>
+    <td>${escapeHtml(categoryName(s.category))}</td>
+    <td>${statusBadge(s.status)}</td>
+    <td>${implLabel(s.implementation_status)}</td>
+    <td>${implLabel(s.reward_status)}</td>
+    <td>${fmtDate(s.created_at)}</td>
+    <td><button type="button" class="secondary btn-mini" data-my-detail="${s.id}">Detail</button></td>
+  </tr>`).join('')
+    : '<tr><td colspan="8"><div class="empty-state"><b>Belum ada saran.</b><br>Ajukan saran pertama Anda lewat tombol di atas.</div></td></tr>';
+  $$('#my-tbody [data-my-detail]').forEach((b) => b.addEventListener('click', () => openDetail(Number(b.dataset.myDetail))));
+  renderPager($('#my-pager'), page, totalPages, (p) => { myPage = p; renderMyTable(); });
+}
+$('#my-q')?.addEventListener('input', () => { myPage = 1; renderMyTable(); });
+$('#my-status')?.addEventListener('change', () => { myPage = 1; renderMyTable(); });
+$('#my-size')?.addEventListener('change', () => { myPage = 1; renderMyTable(); });
+$('#my-refresh')?.addEventListener('click', loadMyHome);
+$('#my-new-suggestion')?.addEventListener('click', () => showTab('submit', true));
+$('#my-main-page')?.addEventListener('click', () => showTab('submit', true));
+$('#my-logout')?.addEventListener('click', doLogout);
+$('#user-gate-login')?.addEventListener('click', () => showAuth('login'));
+$('#my-nav-home')?.addEventListener('click', () => { closeUserDrawer(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+$('#my-nav-mine')?.addEventListener('click', () => { closeUserDrawer(); $('#my-tbody')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+function closeUserDrawer() {
+  $('#user-shell')?.classList.remove('drawer-open');
+  $('#user-backdrop')?.classList.add('hidden');
+}
+$('#my-menu-toggle')?.addEventListener('click', () => {
+  const shell = $('#user-shell');
+  if (!shell) return;
+  const open = shell.classList.toggle('drawer-open');
+  $('#user-backdrop')?.classList.toggle('hidden', !open);
+});
+$('#user-backdrop')?.addEventListener('click', closeUserDrawer);
+function applyUserCollapsed(collapsed) {
+  const shell = $('#user-shell');
+  if (!shell || window.innerWidth < 860) return;
+  shell.classList.toggle('collapsed', collapsed);
+  try { localStorage.setItem('userShellCollapsed', collapsed ? '1' : '0'); } catch (_) {}
+  const btn = $('#user-collapse');
+  if (btn) { btn.textContent = collapsed ? '›' : '‹'; btn.setAttribute('aria-expanded', String(!collapsed)); }
+  syncStickyOffsets();
+}
+$('#user-collapse')?.addEventListener('click', () => {
+  const shell = $('#user-shell');
+  applyUserCollapsed(shell ? !shell.classList.contains('collapsed') : false);
+});
 
 /* ---------- Dashboard staf ---------- */
 const DASH_QUEUES = [
@@ -1062,7 +1168,7 @@ function renderDashTable() {
   const tbody = $('#dash-tbody');
   if (!tbody) return;
   const rows = applyDashFilters();
-  const { slice, page, totalPages } = paginate(rows, dashPage);
+  const { slice, page, totalPages } = paginate(rows, dashPage, Number($('#dash-size')?.value) || PAGE_SIZE);
   dashPage = page;
   tbody.innerHTML = slice.length ? slice.map((s) => `<tr>
     <td><b>${escapeHtml(s.code)}</b></td>
@@ -1093,6 +1199,7 @@ function renderDashTable() {
   el.addEventListener('change', () => { dashPage = 1; dashFilter.statuses = null; dashFilter.implementation_status = null; dashFilter.reward_status = null; renderDashTable(); });
 });
 $('#dash-refresh')?.addEventListener('click', () => { if (isStaff()) loadDashboard(); });
+$('#dash-size')?.addEventListener('change', () => { dashPage = 1; renderDashTable(); });
 $$('#dash-table-head th[data-sort]').forEach((th) => th.addEventListener('click', () => {
   const key = th.dataset.sort;
   if (dashFilter.sort === key) dashFilter.sortDir *= -1;
@@ -1503,8 +1610,10 @@ function initTheme() {
   await loadMe();
   updateAuthUI();
   initDashCollapsed();
+  try { applyUserCollapsed(localStorage.getItem('userShellCollapsed') === '1'); } catch (_) {}
   const fromPath = PATH_TABS[location.pathname];
-  if (isStaff() && location.pathname === '/') showTab('admin', false);
+  if (isStaff() && location.pathname === '/') showTab('admin', true);
+  else if (currentUser && currentUser.role === 'user' && location.pathname === '/') showTab('userhome', true);
   else showTab(fromPath || 'submit', false);
   loadHomeLog();
   syncStickyOffsets();

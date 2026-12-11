@@ -2,6 +2,31 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Area pasca-login dibangun ulang: Beranda Pengusul baru + dashboard staf modern (`fresh29`)
+
+- **Role Pengusul** kini punya halaman khusus **Beranda Pengusul**
+  (`/beranda`, sebelumnya tidak ada halaman pasca-login):
+  shell sidebar sendiri (sticky + bisa collapse di desktop,
+  drawer di HP), sapaan + periode berjalan, 5 kartu KPI milik
+  sendiri, dan tabel **Saran Saya** kaya fitur — cari, filter
+  status, **baris per halaman dinamis (5/10/20/50)**, pagination,
+  urut terbaru dulu, tombol Detail per baris. Login sebagai
+  pengusul (atau membuka `/` saat sudah login) langsung diarahkan
+  ke sini; tombol header "Saran Saya" dan "Beranda" ikut ke sini.
+- **Komite/Admin**: dashboard diperbarui dengan sidebar modern
+  (gradien ink, menu pil emas aktif, scrollbar tipis); tabel
+  Semua Saran mendapat pemilih **baris dinamis** yang sama.
+  Sidebar di kedua shell bisa di-collapse menjadi ikon saja
+  (tersimpan) dan menjadi drawer di HP.
+- Server mendaftarkan rute `/beranda` sebagai jalur tab SPA
+  (satu baris di daftar `TAB_PATHS` server) agar dapat dibuka
+  langsung dari ponsel tanpa 404.
+- Terverifikasi Playwright per role: user → redirect `/beranda`,
+  KPI & tabel tampil, ubah baris 10→5 benar-benar 5 baris +
+  pagination, collapse kedua sidebar berfungsi, komite → `/admin`
+  dengan tabel dinamis, mobile overflow 0px, tanpa page error.
+  Aset naik versi `fresh28`.
+
 ## 2026-12-11 — Auth desktop mengisi viewport: ruang kosong hilang (`fresh28`)
 
 - Atas laporan "terlalu banyak space kosong" di desktop: kartu
@@ -15,7 +40,7 @@ Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
   tertutup ikon-ikon poster di semua ukuran.
 - Terverifikasi Playwright 1920×1080: kartu 1320×952px,
   overflow 0; login/register & tombol header dinamis tetap
-  PASS. Aset naik versi `fresh28`.
+  PASS. Aset naik versi `fresh29`.
 
 ## 2026-12-11 — Hapus chip peran & tautan kembali dari halaman auth (`fresh27`)
 

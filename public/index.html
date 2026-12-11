@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
 <link rel="manifest" href="/assets/favicon/site.webmanifest">
-<link rel="stylesheet" href="styles.css?v=20261210-fresh28">
+<link rel="stylesheet" href="styles.css?v=20261210-fresh29">
 </head>
 <body>
 
@@ -309,6 +309,76 @@
     </div>
   </section>
 
+  <!-- ===== BERANDA PENGUSUL (setelah login sebagai user) ===== -->
+  <section class="tab" id="tab-userhome">
+    <div id="user-gate" class="gate-wrap">
+      <div class="card gate-card">
+        <div class="auth-diamond"><span>IPP</span></div>
+        <h2>Beranda Pengusul</h2>
+        <p class="muted">Silakan masuk sebagai Pengusul untuk melihat saran Anda.</p>
+        <button class="primary full" id="user-gate-login" type="button">Masuk sebagai Pengusul</button>
+        <button type="button" class="linklike" data-goto="submit">← Kembali ke Main Page</button>
+      </div>
+    </div>
+    <div id="user-shell" class="dash hidden">
+      <div class="dash-backdrop hidden" id="user-backdrop"></div>
+      <aside class="dash-sidebar">
+        <div class="dash-collapse-row"><button type="button" id="user-collapse" title="Ciutkan / lebarkan sidebar" aria-label="Ciutkan / lebarkan sidebar" aria-expanded="true">‹</button></div>
+        <div class="dash-brand">
+          <div class="dash-diamond"><span>IPP</span></div>
+          <div class="dash-brand-text"><b>Suggestion System</b><span>PT Injeksi Plastik Pasifik</span></div>
+        </div>
+        <div class="dash-user">
+          <span class="dash-badge komite" id="my-role-badge">PENGUSUL</span>
+          <b id="my-user-name">—</b>
+          <span id="my-user-id">—</span>
+          <span class="dash-role-desc">Ajukan dan lacak saran Anda di sini.</span>
+        </div>
+        <nav class="dash-menu" aria-label="Menu pengusul">
+          <button type="button" class="active" id="my-nav-home" title="Beranda Saya"><span class="dash-ico">◉</span><span class="dash-label">Beranda Saya</span></button>
+          <button type="button" data-goto="submit" title="Ajukan Saran Baru"><span class="dash-ico">✎</span><span class="dash-label">Ajukan Saran Baru</span></button>
+          <button type="button" id="my-nav-mine" title="Saran Saya"><span class="dash-ico">▦</span><span class="dash-label">Saran Saya</span></button>
+          <button type="button" data-goto="list" title="Daftar Saran"><span class="dash-ico">⌕</span><span class="dash-label">Daftar Saran</span></button>
+          <button type="button" data-goto="scheme" title="Panduan Skema &amp; Reward"><span class="dash-ico">☰</span><span class="dash-label">Panduan Skema</span></button>
+        </nav>
+        <div class="dash-side-foot">
+          <button type="button" class="secondary" id="my-main-page" title="Lihat Main Page"><span class="dash-ico">⌂</span><span class="dash-label">Lihat Main Page</span></button>
+          <button type="button" class="secondary" id="my-logout" title="Keluar"><span class="dash-ico">⏻</span><span class="dash-label">Keluar</span></button>
+        </div>
+      </aside>
+      <div class="dash-main">
+        <div class="dash-header card">
+          <button class="secondary small" id="my-menu-toggle" type="button" title="Buka menu" aria-label="Buka menu">☰ Menu</button>
+          <div>
+            <h2 id="my-title">Beranda Pengusul</h2>
+            <p class="muted" id="my-meta">—</p>
+          </div>
+          <span class="role-badge teal" id="my-header-badge">PENGUSUL</span>
+          <button class="primary" id="my-new-suggestion" type="button">✎ Ajukan Saran Baru</button>
+        </div>
+        <div class="dash-stats" id="my-stats"></div>
+        <div class="card">
+          <div class="panel-head"><h2>Saran Saya</h2><span class="count-chip" id="my-total">— saran</span></div>
+          <div class="row">
+            <label style="flex:2">Cari<input id="my-q" placeholder="Kode, judul, atau tema"></label>
+            <label style="flex:1">Status<select id="my-status"><option value="">Semua status</option></select></label>
+            <label>Baris per halaman
+              <select id="my-size" style="width:auto;display:inline-block;margin-left:6px">
+                <option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option>
+              </select>
+            </label>
+            <button class="secondary" id="my-refresh" type="button">Muat Ulang</button>
+          </div>
+          <div class="table-wrap" style="margin-top:10px"><table>
+            <thead><tr><th>Kode</th><th>Judul</th><th>Tema</th><th>Status</th><th>Implementasi</th><th>Reward</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+            <tbody id="my-tbody"></tbody>
+          </table></div>
+          <div class="pager" id="my-pager"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== ADMIN & KOMITE ===== -->
   <section class="tab" id="tab-admin">
     <div id="admin-gate" class="gate-wrap">
@@ -407,6 +477,11 @@
               <label style="flex:1">Periode<input id="dash-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
               <button class="secondary" id="dash-refresh" type="button">Muat Ulang</button>
               <button class="secondary" id="dash-export" type="button">Unduh Ringkasan (CSV)</button>
+              <label>Baris per halaman
+                <select id="dash-size" style="width:auto;display:inline-block;margin-left:6px">
+                  <option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option>
+                </select>
+              </label>
             </div>
             <p class="muted" id="dash-filter-note"></p>
             <div class="table-wrap"><table>
@@ -636,6 +711,6 @@
 
 <footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement</footer>
 
-<script src="app.js?v=20261210-fresh28"></script>
+<script src="app.js?v=20261210-fresh29"></script>
 </body>
 </html>
