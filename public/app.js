@@ -694,10 +694,9 @@ async function loadHomeLog() {
   }
   const totalEl = $('#home-log-total');
   if (totalEl) totalEl.textContent = `${homeLogRows.length} saran`;
-  const kpiTotal = $('#hero-kpi-total'), kpiImpl = $('#hero-kpi-impl'), kpiReward = $('#hero-kpi-reward');
+  const kpiTotal = $('#hero-kpi-total'), kpiImpl = $('#hero-kpi-impl');
   if (kpiTotal) kpiTotal.textContent = homeLogRows.length;
   if (kpiImpl) kpiImpl.textContent = homeLogRows.filter((s) => s.implementation_status === 'sudah').length;
-  if (kpiReward) kpiReward.textContent = fmtRp(homeLogRows.filter((s) => s.reward_status === 'sudah').reduce((a, s) => a + (Number(s.total_reward) || 0), 0));
   const size = Number($('#home-log-size')?.value) || 10;
   const { slice, page, totalPages } = paginate(homeLogRows, homeLogPage, size);
   homeLogPage = page;

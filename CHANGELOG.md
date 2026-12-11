@@ -2,6 +2,16 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Hapus KPI "reward dicairkan" dari hero (`fresh13`)
+
+- Atas permintaan: angka reward dicairkan (Rp) di strip KPI hero
+  halaman `/` dihapus — hero kini hanya menampilkan total saran
+  masuk dan yang sudah diimplementasikan. Perhitungan JS yang
+  mengisi KPI tersebut ikut dibersihkan; rincian reward per saran
+  tetap ada di kartu pelacakan, detail, dan dashboard staf.
+- Aset naik versi `fresh13`; screenshot Playwright memastikan
+  hero tampil dengan dua KPI saja.
+
 ## 2026-12-10 — Label `<legend>` dibungkus bentuk pil border kuning (`fresh12`)
 
 - Atas permintaan: `<legend>` grup formulir ("01 Kategori &
