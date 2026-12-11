@@ -468,3 +468,4 @@ main{padding-bottom:16px}
 :root[data-theme="dark"] .mainnav button.active{background:var(--teal);color:#fff}
 :root[data-theme="dark"] .kv b{color:var(--text)}
 @media(min-width:1024px){ #tab-scheme .card:last-of-type{grid-column:1/-1} }
+@media(min-width:1025px){ .fresh-rail{max-height:calc(100vh - var(--topbar-h) - 24px);overflow-y:auto} }

@@ -2,6 +2,28 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Card Pelacakan SS pindah ke dalam rail kiri `#tab-submit > div.fresh-main > aside` (`fresh7`)
+
+- `#track-card` dipindahkan dari blok terpisah di bawah halaman
+  menjadi kartu ketiga di dalam `aside.fresh-rail` (sesudah Cara
+  Kerja & Jadwal Periode), di kolom yang sama dengan formulir —
+  pelacakan kini satu kolom dengan konteksnya, bukan kartu
+  full-width di bawah log.
+- Rail kini bisa di-scroll sendiri di desktop
+  (`max-height` viewport + `overflow-y:auto`, hanya ≥1025px)
+  karena hasil lacak yang panjang akan memanjangkan rail;
+  hasil lacak tidak lagi menggeser halaman (`scrollIntoView`
+  dihapus — kolom kode tetap terlihat saat hasil tampil).
+- Referensi JS mati dibersihkan (handler pencarian header,
+  listener backdrop/tombol × modal lama). Aturan
+  `#tab-submit > div:nth-child(3)` tetap menunjuk kartu log
+  yang tersembunyi karena kartu pelacakan kini bukan anak
+  langsung `#tab-submit`. Aset naik versi `fresh7`.
+- Verifikasi Playwright: kartu di dalam aside terlihat, header
+  tetap tanpa pencarian, div ke-3 tetap `display:none`, lacak
+  kode uji menampilkan timeline 4 + detail 9 item + reward 5
+  baris tanpa page error; cross-check ID 199 referensi terpenuhi.
+
 ## 2026-12-10 — Snapshot semua halaman: toggle 2 tema, kontras 0 temuan, layout compact (`fresh6`)
 
 - **Snapshot Playwright lengkap**: 4 rute publik + admin, desktop

@@ -196,24 +196,7 @@ function updateTopNotif() {
 }
 const _topNotif = $('#top-notif');
 if (_topNotif) _topNotif.addEventListener('click', () => { showTab('admin', true); switchDashView('queue'); });
-const _globalSearch = $('#global-search');
-if (_globalSearch) _globalSearch.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const v = ($('#global-search-input').value || '').trim();
-  if (!v) return;
-  if (/^SS-IPP-\d{6}-\d{3}$/i.test(v)) {
-    $('#track-code').value = v.toUpperCase();
-    trackByCode();
-  } else {
-    showTab('list', true);
-    const q = $('#filter-q');
-    if (q) q.value = v;
-    listPage = 1;
-    loadList();
-  }
-});
-
-/* ---------- Lacak saran (modal; satu pintu dari header) ---------- */
+/* ---------- Lacak saran: kartu pelacakan di rail halaman utama ---------- */
 function closeTrackModal() {
   $('#track-result')?.classList.add('hidden');
 }
@@ -247,14 +230,11 @@ async function trackByCode() {
       ['Reward', implLabel(s.reward_status)],
     ].map(([k, v, raw]) => `<div><b>${escapeHtml(k)}</b><br>${raw ? v : escapeHtml(v)}</div>`).join('');
     resEl?.classList.remove('hidden');
-    resEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { if (errEl) errEl.textContent = e.message; }
 }
 $('#track-btn')?.addEventListener('click', trackByCode);
 $('#track-code')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); trackByCode(); } });
 $('#track-close')?.addEventListener('click', closeTrackModal);
-$('#track-x')?.addEventListener('click', closeTrackModal);
-$('#track-backdrop')?.addEventListener('click', closeTrackModal);
 $('#track-revise')?.addEventListener('click', () => { if (currentDetail) prefillFormForRevision(currentDetail); });
 $('#track-pdf')?.addEventListener('click', () => {
   if (!currentDetail) return;
