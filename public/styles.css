@@ -474,3 +474,9 @@ main{padding-bottom:16px}
 .fresh-main{grid-template-columns:clamp(260px, 24vw, 340px) minmax(0, 1fr)}
 .fresh-rail{position:static;width:100%}
 .fresh-rail>.card{width:100%}
+
+/* Sejajarkan tinggi aside & kartu di kolom formulir (fresh8->fresh9) */
+.fresh-main{align-items:stretch}
+.fresh-form-card,.fresh-success{height:100%}
+.fresh-success{margin-bottom:0}
+#tab-submit #success-card{grid-column:2}

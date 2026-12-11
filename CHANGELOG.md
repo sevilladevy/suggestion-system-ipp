@@ -2,6 +2,26 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Aside & kartu sukses sejajar: timpa aturan grid warisan + stretch (`fresh9`)
+
+- Penyebab tidak sejajarnya `#tab-submit > div.fresh-main > aside`
+  dan `#success-card` (ditemukan dengan pengukuran bounding-box
+  Playwright): aturan layout lama `#tab-submit #success-card
+  { grid-column: 1/-1 }` masih berlaku dari CSS rebuild8, sehingga
+  kartu sukses selalu membentang satu baris penuh **di bawah**
+  aside (lebar 1408px, beda baris) — bukan di kolom formulir.
+  Ditambah `.fresh-main` memakai `align-items:start`, item hanya
+  setinggi isinya: aside (3 kartu) jauh lebih tinggi dari kartu
+  sukses yang pendek, jadi bawahnya tidak akan bertemu.
+- Perbaikan: `#tab-submit #success-card{grid-column:2}`
+  (mengalahkan aturan warisan) + `.fresh-main{align-items:stretch}`
+  dan kartu formulir/sukses `height:100%`, margin sukses
+  dinetralkan. Terverifikasi Playwright sesudah submit UI:
+  aside & kartu sukses **atas dan bawah sejajar persis**
+  (915px keduanya, beda 0px), kartu sukses kembali di kolom
+  formulir (lebar 1054px di viewport 1440px).
+- Aset naik versi `fresh9`.
+
 ## 2026-12-10 — Rail tanpa sticky/scroll internal; kolom proporsional terhadap layar (`fresh8`)
 
 - Penjelasan & perbaikan atas pertanyaan layout rail:
