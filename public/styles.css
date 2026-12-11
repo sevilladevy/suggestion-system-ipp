@@ -471,7 +471,7 @@ main{padding-bottom:16px}
 @media(min-width:1025px){ .fresh-rail{max-height:none;overflow:visible} }
 
 /* Rail tanpa sticky/scroll internal: lebar proporsional, komponen memenuhi kolom */
-.fresh-main{grid-template-columns:clamp(260px, 24vw, 340px) minmax(0, 1fr)}
+@media(min-width:1025px){.fresh-main{grid-template-columns:clamp(260px, 24vw, 340px) minmax(0, 1fr)}}
 .fresh-rail{position:static;width:100%}
 .fresh-rail>.card{width:100%}
 
@@ -512,4 +512,12 @@ main{padding-bottom:16px}
 .card.track-modal #track-title{text-transform:none;letter-spacing:0;color:var(--ink)}
 @media(max-width:560px){
   .card.track-modal #track-timeline{grid-template-columns:1fr 1fr}
+}
+
+/* Mobile nyaman untuk input: 1 kolom, font 16px (anti zoom iOS), target sentuh 48px */
+@media(max-width:768px){
+  input,textarea,select{font-size:16px}
+  button{min-height:48px}
+  .fresh-form-card{padding:16px}
+  .fresh-main{grid-template-columns:1fr}
 }

@@ -24,6 +24,24 @@ Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
   menempel di dasar kolom teks sejajar kartu banner
   (`margin-top:auto`). Regresi Playwright tetap PASS; aset `fresh16`.
 
+## 2026-12-11 — Perbaiki mobile: kolom tunggal penuh, font input 16px (`fresh20`)
+
+- Laporan pengguna: di smartphone formulir terjepit dua kartu
+  kiri-kanan dan tidak nyaman diisi. Terukur via Playwright
+  (390px): `.fresh-main` ternyata masih **2 kolom (260px + 96px)**
+  — aturan kolom `clamp(260px,24vw,340px)` dari `fresh8` berada
+  di luar media query dan menimpa aturan 1 kolom mobile, sehingga
+  rail hanya 96px dan formulir 260px; font input juga 13px
+  (memicu zoom otomatis iOS saat fokus).
+- Perbaikan: aturan kolom proporsional dipindah ke dalam
+  `@media (min-width:1025px)`; ≤768px ditegaskan satu kolom,
+  **font input 16px** (anti-zoom), target sentuh tombol 48px.
+- Terverifikasi Playwright ulang: HP 390px kini satu kolom
+  370px penuh — formulir tampil pertama selebar layar, rail
+  (langkah, jadwal, pelacakan) mengalir di bawahnya; tablet
+  768px sama (736px). Regresi penuh tetap **24/24 PASS**.
+  Aset naik versi `fresh20`.
+
 ## 2026-12-10 — Redesign modal lacak: modern, eye-catching, compact (`fresh19`)
 
 - Atas permintaan, mengikuti skill `frontend-design` yang
