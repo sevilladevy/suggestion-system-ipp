@@ -2,6 +2,20 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Label `<legend>` dibungkus bentuk pil border kuning (`fresh12`)
+
+- Atas permintaan: `<legend>` grup formulir ("01 Kategori &
+  Kondisi", "02 Usulan Anda") kini berbentuk **pil kuning**:
+  latar emas `--amber`, border 2px kuning tua `#d9a400`,
+  `border-radius:999px`, padding 4px 14px, bayangan lembut,
+  teks navy kontras di kedua tema (nomor di mode gelap ikut
+  navy agar terbaca di atas emas).
+- Terukur via Playwright: latar legend `rgb(242,183,5)`
+  (emas) dengan padding 4px 14px; screenshot formulir
+  menunjukkan kedua label pil kuning duduk rapi di garis
+  border fieldset sebagai penanda grup.
+- Aset naik versi `fresh12`.
+
 ## 2026-12-10 — Perbaiki label fieldset "01/02" yang tertembus garis border (`fresh11`)
 
 - Penyebab (terukur via Playwright): `<legend>` pada grup
