@@ -24,6 +24,32 @@ Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
   menempel di dasar kolom teks sejajar kartu banner
   (`margin-top:auto`). Regresi Playwright tetap PASS; aset `fresh16`.
 
+## 2026-12-10 — Hasil pelacakan sebagai modal dialog detail, tanpa skor & rincian reward (`fresh17`)
+
+- Atas permintaan: hasil **Kartu Pelacakan SS** kini tampil
+  sebagai **modal dialog** (`#track-modal` + backdrop, tombol
+  Tutup ×, tombol Tutup di kaki modal, klik backdrop, dan Esc)
+  berisi informasi detail — judul & meta, badge, timeline 4
+  langkah, dan Detail Usulan (NIK termask, tema, kondisi, ide,
+  keuntungan, foto, komentar Komite, implementasi).
+- **Dihapus dari hasil pelacakan**: baris kv "Reward" dan seluruh
+  tabel **Rincian Reward** (Skor Kelengkapan, Keputusan Komite,
+  Implementasi, Reward, Total) — pengusul kini tidak melihat
+  skor/reward sebelum keputusan, sesuai aturan penyembunyian
+  skor. Kartu input di rail tetap seperti sebelumnya.
+- Selama pengerjaan ditemukan & diperbaiki kerusakan struktur
+  DOM warisan dari penyambungan sebelumnya (satu `</div>`
+  berlebih menutup `.fresh-main` lebih awal sehingga
+  `#form-card` menjadi anak ke-3 `#tab-submit` dan ikut
+  tersembunyi oleh aturan log; modal sempat terdampar di dalam
+  dashboard admin yang tersembunyi). `index.html` dipulihkan
+  dari commit struktur-terakhir-benar (`fresh16`) lalu
+  perubahan modal diterapkan bersih di atasnya.
+- Verifikasi Playwright: modal terlihat dengan timeline 4 +
+  detail 8 item, tanpa kata Skor/Rincian Reward/baris Reward;
+  Esc menutup; regresi penuh **24/24 PASS** (skrip uji
+  diperbarui ke kartu pelacakan). Aset naik versi `fresh17`.
+
 ## 2026-12-10 — Semua field input berwarna putih (`fresh15`)
 
 - Atas permintaan: latar semua `input`/`textarea`/`select`

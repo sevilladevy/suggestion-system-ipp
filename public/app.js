@@ -196,8 +196,15 @@ function updateTopNotif() {
 }
 const _topNotif = $('#top-notif');
 if (_topNotif) _topNotif.addEventListener('click', () => { showTab('admin', true); switchDashView('queue'); });
-/* ---------- Lacak saran: kartu pelacakan di rail halaman utama ---------- */
+/* ---------- Lacak saran: kartu input di rail, hasil sebagai modal detail (tanpa skor & rincian reward) ---------- */
+function openTrackModal() {
+  $('#track-modal')?.classList.remove('hidden');
+  $('#track-backdrop')?.classList.remove('hidden');
+  $('#track-x')?.focus();
+}
 function closeTrackModal() {
+  $('#track-modal')?.classList.add('hidden');
+  $('#track-backdrop')?.classList.add('hidden');
   $('#track-result')?.classList.add('hidden');
 }
 async function trackByCode() {
@@ -205,7 +212,8 @@ async function trackByCode() {
   const errEl = $('#track-error'), resEl = $('#track-result');
   if (errEl) errEl.textContent = '';
   resEl?.classList.add('hidden');
-  if (!code) { if (errEl) errEl.textContent = 'Masukkan kode registrasi dulu (kolom pencarian di header).'; return; }
+  if (!code) { if (errEl) errEl.textContent = 'Masukkan kode registrasi dulu.'; return; }
+  openTrackModal();
   try {
     const rows = await api('/api/suggestions?q=' + encodeURIComponent(code));
     const s = rows.find((x) => String(x.code || '').toUpperCase() === code.toUpperCase());
@@ -215,7 +223,6 @@ async function trackByCode() {
     $('#track-meta').textContent = `${s.code} • ${s.name} • ${s.department} • Periode ${s.period_label} • Diajukan ${fmtDate(s.created_at)}`;
     $('#track-badges').innerHTML = statusBadge(s.status) + ` <span class="badge teal">${escapeHtml(categoryName(s.category))}</span>`;
     $('#track-timeline').innerHTML = renderTimeline(s);
-    $('#track-reward').innerHTML = rewardRowsHtml(s);
     const canRevise = ['Diajukan', 'Verifikasi', 'Revisi'].includes(s.status) && (isAdmin() || s.is_owner);
     $('#track-revise')?.classList.toggle('hidden', !canRevise);
     $('#track-pdf')?.classList.toggle('hidden', !(s.can_pdf || (lastCreatedId === s.id && lastPdfToken)));
@@ -227,7 +234,6 @@ async function trackByCode() {
       ['Foto / Bukti', attachmentHtml(s), true],
       ['Komentar Komite', s.committee_reason || '-'],
       ['Implementasi', implLabel(s.implementation_status)],
-      ['Reward', implLabel(s.reward_status)],
     ].map(([k, v, raw]) => `<div><b>${escapeHtml(k)}</b><br>${raw ? v : escapeHtml(v)}</div>`).join('');
     resEl?.classList.remove('hidden');
   } catch (e) { if (errEl) errEl.textContent = e.message; }
@@ -235,6 +241,8 @@ async function trackByCode() {
 $('#track-btn')?.addEventListener('click', trackByCode);
 $('#track-code')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); trackByCode(); } });
 $('#track-close')?.addEventListener('click', closeTrackModal);
+$('#track-x')?.addEventListener('click', closeTrackModal);
+$('#track-backdrop')?.addEventListener('click', closeTrackModal);
 $('#track-revise')?.addEventListener('click', () => { if (currentDetail) prefillFormForRevision(currentDetail); });
 $('#track-pdf')?.addEventListener('click', () => {
   if (!currentDetail) return;
@@ -244,7 +252,7 @@ $('#track-pdf')?.addEventListener('click', () => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  const tc = $('#track-card');
+  const tc = $('#track-modal');
   if (tc && !tc.classList.contains('hidden')) closeTrackModal();
   const dc = $('#detail-card');
   if (dc && !dc.classList.contains('hidden')) closeDetail();
