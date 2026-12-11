@@ -45,7 +45,7 @@ Implementasi dilakukan setelah Approve, maks. 30 hari kerja.
 **Reward:**
 | Tingkat | Nominal |
 |---|---|
-| Partisipasi | Rp5.000 flat (voucher/poin) bila saran layak, dari skor kelengkapan 0-6 (0-1 = Rp0, dikembalikan maks. 7 hari kerja; 2-6 = Rp5.000). Saran yang **ditolak (status Belum Diterima) tidak mendapat reward partisipasi (Rp0)**, berapapun skor kelengkapannya. Dinilai Admin di Verifikasi Lapis 1, dapat diaudit. Maks. 2 saran berbayar per orang per bulan. |
+| Partisipasi | Rp5.000 flat (voucher/poin) **hanya untuk saran yang disetujui Komite (status Disetujui / Selesai)**. Saran yang masih menunggu keputusan atau ditolak (Belum Diterima) mendapat Rp0. **Skor kelengkapan dibatalkan** — tidak dipakai untuk penilaian maupun reward, dan tidak ditampilkan di detail/PDF/ekspor. |
 | Terbaik Bulanan | **Dinamis — diatur Admin** di menu Pengaturan Reward (default: Juara 1 Rp100.000, Juara 2 Rp75.000, Juara 3 Rp50.000). Pemenang dipilih Admin dari saran yang sudah Approve dan Implementasi Sudah. |
 | Terbaik Tahunan | **Dinamis — diatur Admin** di menu Pengaturan Reward (default: Juara 1 Rp300.000, Juara 2 Rp200.000, Juara 3 Rp100.000). Pemenang dipilih Admin dari saran yang sudah Approve dan Implementasi Sudah. |
 | Total Reward | **= Partisipasi + Terbaik (bila saran itu pemenang).** Reward Diterima (dulu Rp100.000/200.000 dari skor komite) dan Terbukti (dulu Rp250.000/750.000/5%/Rp500.000 safety) **tidak lagi dipakai** karena tidak ada lagi skor komite yang menentukannya — dihapus dari Skema, detail saran, dan PDF. |

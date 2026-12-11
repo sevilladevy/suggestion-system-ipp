@@ -2,6 +2,32 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Skor kelengkapan dibatalkan; Rp5.000 hanya untuk saran disetujui (`fresh32`)
+
+- Atas permintaan: **penilaian berbasis Skor Kelengkapan dibatalkan**.
+  `participationReward` di server kini hanya menerima `status` dan
+  mengembalikan **Rp5.000 hanya bila status `Disetujui`/`Selesai`**;
+  semua status lain (Diajukan/Verifikasi/Revisi/Belum Diterima)
+  mendapat **Rp0**. Rumus client `computeRewards` disamakan persis.
+- Skor tidak lagi ditampilkan di mana pun: panel review Komite/Admin
+  (meta kini menampilkan status), tabel Rincian Reward di modal detail
+  (baris pertama kini "Status Saran"), PDF (baris "Skor Kelengkapan"
+  diganti "Status Saran"), ekspor CSV (kolom skor dihapus), dan
+  halaman Skema (judul jadi "Reward Partisipasi — Saran Disetujui").
+  `GET /api/scheme` kini mengembalikan tabel partisipasi berstatus,
+  bukan tier skor, dan `completeness_items` dikosongkan.
+- Kolom `completeness_score` di database **tetap ada** untuk data lama
+  (tidak ada migrasi/reset), tetapi tidak dipakai untuk reward/penilaian
+  dan tidak dikirim ke tampilan. Total reward dihitung ulang saat data
+  dibaca (`viewSuggestion`), jadi data live tidak perlu diubah manual.
+- Dokumentasi diselaraskan: `AGENTS.md`, `README.md`, `docs/SKILL.md`,
+  `docs/SKILL-BACKEND.md`, `skills/backend-api/SKILL.md`.
+- Verifikasi Playwright + API: Diajukan skor 6 → Rp0; Ditolak → Rp0;
+  Disetujui → Rp5.000; Selesai (Admin) → Rp5.000; Komite tetap 403
+  saat mencoba status Selesai; skema & CSV tanpa skor; halaman Skema,
+  Admin, dan drawer review tanpa teks skor; PDF 200 (3.423 byte);
+  regresi UI 24/24 & Command Center 28/28 PASS. Aset `fresh32`.
+
 ## 2026-12-11 — Halaman `/admin` dibangun ulang dari nol: Command Center (`fresh31`)
 
 - Atas permintaan, seluruh markup dan logika halaman admin

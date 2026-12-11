@@ -34,8 +34,10 @@ This skill is the contract the frontend (`skills/frontend-design`,
 - Committee may only touch decision + implementation + reward.
   Admin additionally: users, delete suggestion, CSV import, report,
   reward settings, award winners.
-- **Rewards**: flat participation Rp5.000 when score ≥ 2 and not
-  rejected (rejected = Rp0). Best monthly/yearly prizes are dynamic
+- **Rewards**: flat participation Rp5.000 **only when status is
+  Disetujui/Selesai** (approved). Completeness score is cancelled —
+  never used for judging or reward; all other statuses = Rp0.
+  Best monthly/yearly prizes are dynamic
   from `reward_settings` (default monthly 100/75/50k, yearly
   300/200/100k), Admin-only via `PUT /api/admin/reward-settings`.
   Winners only from Approve + Implemented suggestions.

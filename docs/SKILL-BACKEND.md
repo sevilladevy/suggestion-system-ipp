@@ -41,8 +41,9 @@ menjaga data live tetap aman.
    jadwal, biaya, penghematan terverifikasi, efektivitas, safety)
    ditolak **403**.
 3. **Implementasi** — Sudah/Belum.
-4. **Reward** — Sudah/Belum. Partisipasi flat Rp5.000 bila skor ≥2
-   dan tidak ditolak; ditolak = Rp0.
+4. **Reward** — Sudah/Belum. Partisipasi flat Rp5.000 **hanya bila status
+   Disetujui/Selesai**; skor kelengkapan dibatalkan, semua status lain
+   (termasuk Diajukan dan Belum Diterima) = Rp0.
 
 ## Endpoint (ringkas)
 

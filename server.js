@@ -1,7 +1,8 @@
 // Suggestion System — PT Injeksi Plastik Pasifik (IPP)
 // Sistem Saran Perbaikan (alur sederhana 4 langkah): karyawan mengajukan
 // ide, komite memutuskan Approve/Reject, implementasi dicatat Sudah/Belum,
-// reward dicatat Sudah/Belum. Reward = partisipasi flat Rp5.000 bila layak.
+// reward dicatat Sudah/Belum. Reward partisipasi = flat Rp5.000 HANYA bila
+// saran Disetujui/Selesai — skor kelengkapan tidak dipakai lagi.
 //
 // Penyimpanan data (dipilih otomatis saat server mulai):
 //   - Bila env DATABASE_URL di-set  -> Postgres (Neon Free).
@@ -21,7 +22,7 @@
 //     (Approve/Reject) -> Implementasi (Sudah/Belum) -> Reward (Sudah/Belum).
 //   - Cutoff bulanan tanggal 25 pukul 17.00; rapat komite maks tanggal 7,
 //     pengumuman tanggal 10, implementasi maks 30 hari kerja.
-//   - Reward: partisipasi flat Rp5.000 bila saran layak (skor >= 2);
+//   - Reward: partisipasi flat Rp5.000 HANYA bila Disetujui/Selesai (skor dibatalkan);
 //     saran yang ditolak (Reject) Rp0. Program juara Terbaik
 //     Bulanan/Tahunan dihidupkan lagi 2026-12-10 dengan nominal DINAMIS
 //     yang diatur Admin (Pengaturan Reward) — sempat dibatalkan
@@ -577,7 +578,7 @@ function generateSuggestionPdf(s, viewer) {
       doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text(pdfTextSafe(c3), M + 340, y, { width: W - 340, align: 'right', lineBreak: false });
       y += 15; hline(y); y += 4;
     };
-    rewardRow('Skor Kelengkapan', (s.completeness_score ?? 0) + ' / 6', 'Partisipasi: ' + fmtRpShort(r.participation_reward));
+    rewardRow('Status Saran', s.status || '-', 'Partisipasi: ' + fmtRpShort(r.participation_reward));
     if (s.best_award) rewardRow('Terbaik', s.best_award.label, fmtRpShort(s.best_award.amount));
     rewardRow('Keputusan Komite', s.committee_decision || (s.status === 'Disetujui' || s.status === 'Selesai' ? 'Approve' : (s.status === 'Belum Diterima' ? 'Reject' : 'Belum diputuskan')), '');
     rewardRow('Implementasi', (s.implementation_status === 'sudah' ? 'Sudah' : 'Belum'), '');
@@ -630,20 +631,16 @@ function validateAttachmentUpload(attachment) {
   }
   return null;
 }
-function participationReward(score, status) {
-  // FLAT Rp5.000 bila saran layak (skor kelengkapan >= 2); skor 0-1 = Rp0,
-  // dikembalikan untuk dilengkapi (maks. 7 hari kerja).
-  // Saran yang DITOLAK (status 'Belum Diterima') TIDAK mendapat reward
-  // partisipasi (Rp0) — berapapun skor kelengkapannya. Ini ditemukan dari
-  // data Sumbang Saran lama (Nov-Des 2026): 3 saran Ditolak berskor 4-5
-  // sempat terhitung Rp5.000 sehingga total jadi Rp205.000, padahal yang
-  // benar Rp190.000 (38 x Rp5.000).
-  if (score <= 1) return 0;
-  if (status === 'Belum Diterima') return 0;
-  return 5000;
+function participationReward(status) {
+  // Reward partisipasi FLAT Rp5.000 HANYA untuk saran yang DISETUJUI
+  // (status 'Disetujui' / 'Selesai'). Skor kelengkapan TIDAK dipakai lagi
+  // sebagai dasar penilaian/pemberian hadiah. Saran masih menunggu
+  // keputusan, revisi, atau ditolak (Belum Diterima) = Rp0.
+  if (status === 'Disetujui' || status === 'Selesai') return 5000;
+  return 0;
 }
 function computeRewards(s) {
-  const participation = participationReward(Number(s.completeness_score) || 0, s.status);
+  const participation = participationReward(s.status);
   // Alur sederhana: tidak ada lagi reward Diterima (skor komite) atau
   // Terbukti (efektivitas). Total reward = partisipasi + juara Terbaik
   // (bila saran ini pemenang; best_reward diisi enrichWithBestAwards).
@@ -749,20 +746,13 @@ const SCHEME = {
   workflow: WORKFLOW,
   statuses: STATUSES,
   departments: DEPARTMENTS,
-  completeness_items: [
-    'Nama terisi',
-    'Departemen terisi',
-    'Tema Improvement terpilih',
-    'Kondisi saat ini memadai (min. 5 kata)',
-    'Ide perbaikan memadai (min. 5 kata)',
-    'Keuntungan / benefit memadai (min. 3 kata)',
-  ],
+  completeness_items: [], // skor kelengkapan dibatalkan untuk penilaian & reward
   participation_table: [
-    { score: '0-1', reward: 0, note: 'Tidak layak — dikembalikan untuk dilengkapi (maks. 7 hari kerja)' },
-    { score: '2-6', reward: 5000, note: 'Flat Rp5.000 (voucher / poin) bila saran layak' },
-    { score: 'Ditolak', reward: 0, note: 'Saran berstatus Belum Diterima (ditolak) tidak mendapat reward partisipasi, berapapun skor kelengkapannya' },
+    { score: 'Disetujui / Selesai', reward: 5000, note: 'Flat Rp5.000 (voucher / poin) — diberikan hanya untuk saran yang disetujui Komite' },
+    { score: 'Diajukan / Verifikasi', reward: 0, note: 'Belum ada keputusan Komite — belum mendapat reward partisipasi' },
+    { score: 'Belum Diterima', reward: 0, note: 'Saran ditolak Komite — tidak mendapat reward partisipasi' },
   ],
-  participation_note: 'Dinilai Admin pada Verifikasi Lapis 1, dicatat dan dapat diaudit. Maks. 2 saran berbayar per orang per bulan; saran ke-3 dan seterusnya tidak mendapat reward Partisipasi. Saran yang ditolak (Belum Diterima) tidak mendapat reward partisipasi.',
+  participation_note: 'Skor kelengkapan tidak dipakai lagi untuk penilaian maupun reward. Reward partisipasi Rp5.000 hanya untuk saran yang disetujui Komite (Disetujui / Selesai); saran yang masih menunggu keputusan atau ditolak mendapat Rp0.',
   rewards: {},
   cutoff: {
     pengajuan: 'Tanggal 25 pukul 17.00. Saran masuk tanggal 1-25 dinilai pada periode bulan itu; tanggal 26 sampai akhir bulan otomatis masuk periode bulan berikutnya.',
@@ -1677,8 +1667,8 @@ const server = http.createServer(async (req, res) => {
         q: '',
       });
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = [['Kode', 'Periode', 'Nama', 'NIK', 'Departemen', 'Judul', 'Tema Improvement', 'Status', 'Skor Kelengkapan', 'Implementasi', 'Reward', 'Reward Total'].join(',')];
-      rows.forEach((r) => lines.push([r.code, r.period, r.name, maskNik(r.nik), r.department, r.title, themeName(r.category), r.status, r.completeness_score, r.implementation_status === 'sudah' ? 'Sudah' : 'Belum', r.reward_status === 'sudah' ? 'Sudah' : 'Belum', r.total_reward].map(esc).join(',')));
+      const lines = [['Kode', 'Periode', 'Nama', 'NIK', 'Departemen', 'Judul', 'Tema Improvement', 'Status', 'Implementasi', 'Reward', 'Reward Total'].join(',')];
+      rows.forEach((r) => lines.push([r.code, r.period, r.name, maskNik(r.nik), r.department, r.title, themeName(r.category), r.status, r.implementation_status === 'sudah' ? 'Sudah' : 'Belum', r.reward_status === 'sudah' ? 'Sudah' : 'Belum', r.total_reward].map(esc).join(',')));
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="saran-ipp.csv"' });
       return res.end('\ufeff' + lines.join('\n'));
     }

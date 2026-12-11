@@ -1,7 +1,7 @@
 /* Suggestion System IPP — design system "IPP Professional" (build ulang 2026-12-10)
    Token tunggal di :root; komponen datar, densitas ringkas, target sentuh >=44px.
    Aturan produk (AGENTS.md) tidak berubah oleh CSS: workflow 4 langkah,
-   skor kelengkapan hanya untuk staf, tanpa nav staf di main page. */
+   reward Rp5.000 hanya untuk saran disetujui, tanpa nav staf di main page. */
 :root{
   --ink:#0b1f3a; --ink-2:#12294b; --teal:#0e7c7b; --teal-2:#128a89; --teal-dark:#0a5e5d;
   --amber:#f2b705; --amber-soft:#fff6d9;

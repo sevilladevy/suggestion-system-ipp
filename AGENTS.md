@@ -85,12 +85,14 @@ untuk verifikasi (head commit + isi file remote mengandung perubahan).
 - **Main page (`/`) tanpa nav staf**: nav (`body > nav`) tidak tampil
   di main page, login, dan register. Tombol Dashboard di header hanya
   untuk Komite/Admin yang login.
-- **Skor kelengkapan disembunyikan dari pengusul**: tidak ada checklist,
-  skor, atau estimasi reward di formulir/kartu sukses. Skor tetap
-  dihitung server dan terlihat di panel Admin & Komite.
+- **Skor kelengkapan dibatalkan**: tidak dipakai untuk penilaian maupun
+  reward dan tidak ditampilkan di panel Admin/Komite, detail, PDF, atau
+  ekspor. Server masih menyimpan kolomnya untuk data lama, tetapi
+  `participationReward` hanya melihat status (lihat aturan Reward di
+  bawah). Jangan menampilkan checklist/estimasi skor ke pengusul.
 - **Jangan benchmark nominal reward terhadap gaji harian** di dokumen
   atau aplikasi mana pun — terlalu sensitif. Nominals dijelaskan
-  objektif per skor kelengkapan / dampak terverifikasi / juara.
+  objektif per keputusan Komite / dampak terverifikasi / juara.
 - **Workflow 4 langkah** (Submit → Keputusan Komite Approve/Reject →
   Implementasi Sudah/Belum → Reward Sudah/Belum). Jangan kembalikan
   workflow 8 tahap, skor komite 5 kriteria (total 100), PIC, jadwal,
@@ -101,8 +103,10 @@ untuk verifikasi (head commit + isi file remote mengandung perubahan).
   Approve/Reject, Implementasi Sudah/Belum, Reward Sudah/Belum. Admin
   tambahan: kelola pengguna, hapus saran, import CSV, laporan,
   Pengaturan Reward, pilih pemenang Terbaik.
-- **Reward**: partisipasi flat Rp5.000 bila layak (skor 2-6), Ditolak
-  Rp0. Terbaik Bulanan/Tahunan **dinamis** — nominal di tabel
+- **Reward**: partisipasi flat Rp5.000 **hanya untuk saran yang
+  Disetujui/Selesai** — skor kelengkapan dibatalkan, tidak boleh jadi
+  dasar penilaian maupun reward; semua status lain (termasuk Diajukan
+  dan Belum Diterima) Rp0. Terbaik Bulanan/Tahunan **dinamis** — nominal di tabel
   `reward_settings` (Postgres) / `db.reward_settings` (JSON), default
   Bulanan 100/75/50 ribu, Tahunan 300/200/100 ribu; hanya Admin yang
   boleh mengubah lewat `PUT /api/admin/reward-settings` atau panel

@@ -21,8 +21,8 @@ sebagai Pengusul, Komite, dan Admin.
 - Repo: `sevilladevy/suggestion-system-ipp` (private).
 - Alur sederhana 4 langkah: Pengusul submit → Komite Approve/Reject →
   Implementasi Sudah/Belum → Reward Sudah/Belum.
-- Reward: partisipasi flat **Rp5.000** bila layak (skor kelengkapan 2-6;
-  Ditolak Rp0) + **Terbaik Bulanan/Tahunan dengan nominal dinamis**
+- Reward: partisipasi flat **Rp5.000 hanya untuk saran Disetujui/Selesai**
+  (skor kelengkapan dibatalkan; status lain Rp0) + **Terbaik Bulanan/Tahunan dengan nominal dinamis**
   yang diatur Admin (default Bulanan 100/75/50 ribu, Tahunan 300/200/100
   ribu).
 - 3 role: User (Pengusul), Komite, Administrator. Pembatasan ditegakkan

@@ -1,7 +1,7 @@
 /* Suggestion System IPP — frontend build ulang 2026-12-10 (prof1)
    SPA satu file: routing tab <-> path, semua data dari API server.js.
-   Aturan produk (AGENTS.md): workflow 4 langkah; skor kelengkapan hanya
-   terlihat staf; role ditegakkan server (401/403) — client hanya menampilkan. */
+   Aturan produk (AGENTS.md): workflow 4 langkah; skor kelengkapan dibatalkan
+   untuk penilaian/reward; role ditegakkan server (401/403). */
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -68,13 +68,13 @@ function statusBadge(status) {
   const map = { 'Selesai': 'green', 'Disetujui': 'green', 'Pelaksanaan': 'teal', 'Evaluasi': 'teal', 'Penilaian Komite': 'amber', 'Review Atasan': 'amber', 'Verifikasi': 'amber', 'Revisi': 'amber', 'Ditunda': 'grey', 'Belum Diterima': 'red', 'Diajukan': 'grey' };
   return `<span class="badge ${map[status] || 'grey'}">${escapeHtml(status)}</span>`;
 }
-/* Reward client — rumus sama persis server: partisipasi flat Rp5.000 bila skor >= 2 dan tidak ditolak. */
-function participationReward(score, status) {
-  if (score <= 1 || status === 'Belum Diterima') return 0;
-  return 5000;
+/* Reward client — rumus sama persis server: Rp5.000 HANYA bila Disetujui/Selesai (tanpa skor). */
+function participationReward(status) {
+  if (status === 'Disetujui' || status === 'Selesai') return 5000;
+  return 0;
 }
 function computeRewards(s) {
-  const p = participationReward(Number(s.completeness_score) || 0, s.status);
+  const p = participationReward(s.status);
   const best = Number(s.best_reward) || 0;
   return { participation: p, best, total: p + best };
 }
@@ -129,7 +129,7 @@ function renderTimeline(s) {
 function rewardRowsHtml(s) {
   const r = computeRewards(s);
   return `
-    <tr><td>Skor Kelengkapan</td><td>${s.completeness_score} / 6</td><td>Partisipasi: ${fmtRp(r.participation)}</td></tr>
+    <tr><td>Status Saran</td><td>${escapeHtml(s.status)}</td><td>Partisipasi: ${fmtRp(r.participation)}</td></tr>
     <tr><td>Keputusan Komite</td><td>${escapeHtml(s.committee_decision || (s.status === 'Disetujui' || s.status === 'Selesai' ? 'Approve' : (s.status === 'Belum Diterima' ? 'Reject' : 'Belum diputuskan')))}</td><td></td></tr>
     <tr><td>Implementasi</td><td>${implLabel(s.implementation_status)}</td><td></td></tr>
     <tr><td>Reward</td><td>${implLabel(s.reward_status)}</td><td></td></tr>
@@ -309,8 +309,7 @@ function renderScheme() {
     `<div class="theme-item"><b>${escapeHtml(c.name)}</b><span class="muted">${escapeHtml(c.example || '')}</span></div>`).join('');
   const part = $('#scheme-participation');
   if (part) part.innerHTML = (scheme.participation_table || []).map((r) =>
-    `<tr><td>${escapeHtml(r.score)}</td><td>${fmtRp(r.reward)}</td><td>${escapeHtml(r.note)}</td></tr>`).join('') +
-    (scheme.completeness_items || []).map((it, i) => `<tr><td colspan="3">${i + 1}. ${escapeHtml(it)} — 1 poin</td></tr>`).join('');
+    `<tr><td>${escapeHtml(r.score)}</td><td>${fmtRp(r.reward)}</td><td>${escapeHtml(r.note)}</td></tr>`).join('');
   const note = $('#scheme-participation-note');
   if (note) note.textContent = scheme.participation_note || '';
   const rw = scheme.rewards || {};
@@ -1193,7 +1192,7 @@ function fillAdminPanel(s) {
   $('#admin-panel')?.classList.remove('hidden');
   const t = $('#admin-title'); if (t) t.textContent = `${s.code} — ${s.title}`;
   const m = $('#admin-meta');
-  if (m) m.textContent = `${s.name} • ${s.department} • ${categoryName(s.category)} • Periode ${s.period_label} • Skor ${s.completeness_score}/6`;
+  if (m) m.textContent = `${s.name} • ${s.department} • ${categoryName(s.category)} • Periode ${s.period_label} • Status ${s.status}`;
   const before = $('#admin-before'); if (before) before.textContent = s.current_condition || '-';
   const after = $('#admin-after'); if (after) after.textContent = s.proposal || '-';
   const benefit = $('#admin-benefit'); if (benefit) benefit.textContent = s.benefit || '-';
