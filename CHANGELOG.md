@@ -24,6 +24,24 @@ Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
   menempel di dasar kolom teks sejajar kartu banner
   (`margin-top:auto`). Regresi Playwright tetap PASS; aset `fresh16`.
 
+## 2026-12-10 — Redesign modal lacak: modern, eye-catching, compact (`fresh19`)
+
+- Atas permintaan, mengikuti skill `frontend-design` yang
+  terimpor: modal hasil pelacakan didesain ulang — lebar
+  680px, radius 20px, aksen atas emas 6px, bayangan dalam,
+  padding dalam kompak.
+- Timeline 4 langkah kini **horizontal** di desktop (garis
+  penghubung + penanda nomor, langkah selesai teal, langkah
+  aktif emas) dan menjadi grid 2 kolom di layar kecil.
+- Detail usulan tampil sebagai **ubin-ubin ringkas** dua kolom
+  berlatarkan permukaan dengan label kecil; tombol Tutup
+  berbentuk pil emas. Satu cacat dari screenshot pertama
+  (judul saran ikut ter-uppercase oleh gaya heading modal)
+  diperbaiki sebelum rilis.
+- Terverifikasi Playwright: modal tampil benar (timeline 4
+  langkah mendatar, detail 8 ubin, tanpa skor/rincian reward),
+  Esc menutup, tanpa page error. Aset naik versi `fresh19`.
+
 ## 2026-12-10 — Ganti baris NIK (****) menjadi Nama Pengusul di detail publik (`fresh18`)
 
 - Atas permintaan: baris detail "NIK — ****" pada modal hasil

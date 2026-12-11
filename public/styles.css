@@ -486,3 +486,30 @@ main{padding-bottom:16px}
 .fresh-rail-wrap>.fresh-rail-card,.fresh-rail-wrap>.fresh-track-card{box-shadow:none}
 .fresh-rail-wrap>.fresh-track-card{flex:1}
 :root[data-theme="dark"] .fresh-group legend b{color:var(--ink)}
+
+/* ---------- Modal lacak: eyecatching, modern, compact (fresh19) ---------- */
+.card.track-modal{
+  width:min(680px,calc(100vw - 24px));border-radius:20px;padding:0;overflow:hidden;
+  border:1px solid var(--border);border-top:6px solid var(--amber);
+  box-shadow:0 24px 64px rgba(11,31,58,.35);background:var(--card);
+}
+.card.track-modal .panel-head{padding:18px 20px 4px;margin:0}
+.card.track-modal .panel-head h2{font-size:21px}
+.card.track-modal #track-result{padding:4px 20px 20px}
+.card.track-modal #track-title{font-size:19px;line-height:1.3;margin:8px 0 4px}
+.card.track-modal #track-meta{font-size:13px;margin-bottom:8px}
+.card.track-modal h3{font-size:13px;letter-spacing:.6px;text-transform:uppercase;color:var(--teal-dark);margin:16px 0 8px}
+:root[data-theme="dark"] .card.track-modal h3{color:#7dd3d8}
+.card.track-modal #track-timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:2px 0 4px}
+.card.track-modal #track-timeline li{border-left:none;border-top:2px solid var(--border);margin:14px 0 0;padding:16px 0 0}
+.card.track-modal #track-timeline li::before{left:0;top:-14px}
+.card.track-modal #track-timeline li.done{border-top-color:var(--teal)}
+.card.track-modal #track-kv{gap:8px}
+.card.track-modal #track-kv>div{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.card.track-modal #track-kv b{font-size:12.5px}
+.card.track-modal #track-close{background:var(--amber);color:var(--ink);border-radius:999px;padding:9px 22px}
+.card.track-modal #track-close:hover{background:#ffc61a}
+.card.track-modal #track-title{text-transform:none;letter-spacing:0;color:var(--ink)}
+@media(max-width:560px){
+  .card.track-modal #track-timeline{grid-template-columns:1fr 1fr}
+}
