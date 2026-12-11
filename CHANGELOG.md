@@ -2,6 +2,19 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Tiga kartu rail dibungkus satu kartu; bawahnya sejajar `#form-card` (`fresh10`)
+
+- Ketiga kartu di dalam `aside.fresh-rail` (Cara Kerja, Jadwal
+  Periode, Pelacakan Saran) kini berada di dalam **satu kartu
+  pembungkus** `.fresh-rail-wrap` yang mengisi penuh tinggi aside
+  (`flex:1`); kartu pelacakan sebagai anak terakhir ikut mengisi
+  (`flex:1`) sampai dasar kartu pembungkus.
+- Terverifikasi Playwright (viewport 1440px): bawah kartu
+  pembungkus **sejajar persis dengan bawah `#form-card`**
+  (keduanya 1459px dari atas dokumen, beda 0px) dan screenshot
+  menunjukkan satu panel kiri utuh di samping formulir.
+- Aset naik versi `fresh10`.
+
 ## 2026-12-10 — Aside & kartu sukses sejajar: timpa aturan grid warisan + stretch (`fresh9`)
 
 - Penyebab tidak sejajarnya `#tab-submit > div.fresh-main > aside`

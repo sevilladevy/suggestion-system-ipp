@@ -480,3 +480,8 @@ main{padding-bottom:16px}
 .fresh-form-card,.fresh-success{height:100%}
 .fresh-success{margin-bottom:0}
 #tab-submit #success-card{grid-column:2}
+
+/* Tiga kartu rail dalam satu kartu pembungkus; bawahnya sejajar #form-card */
+.fresh-rail-wrap{flex:1;display:flex;flex-direction:column;gap:12px;margin-bottom:0}
+.fresh-rail-wrap>.fresh-rail-card,.fresh-rail-wrap>.fresh-track-card{box-shadow:none}
+.fresh-rail-wrap>.fresh-track-card{flex:1}
