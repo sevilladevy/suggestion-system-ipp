@@ -2,6 +2,26 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Rail tanpa sticky/scroll internal; kolom proporsional terhadap layar (`fresh8`)
+
+- Penjelasan & perbaikan atas pertanyaan layout rail:
+  `.fresh-main` semula memakai kolom tetap `280px`, sehingga
+  aside & kartunya hanya selebar 280px (komponen di dalamnya
+  sebenarnya sudah stretch 100% dari kolom flex-nya); dan scroll
+  internal ditambahkan karena rail dibuat `sticky` padahal
+  tingginya melebihi viewport setelah kartu pelacakan masuk —
+  sticky setinggi itu membuat bagian bawahnya tak terjangkau.
+- Kini: kolom rail proporsional `clamp(260px, 24vw, 340px)`
+  (melebar mengikuti layar, maks 340px), `position:static`
+  pada rail (sticky dihapus), `max-height`/`overflow` dinetralkan
+  (`none`/`visible` di ≥1025px), dan tiap kartu rail ditegaskan
+  `width:100%`. Halaman yang meng-scroll adalah jendela browser
+  seperti biasa — tidak ada lagi scroll di dalam scroll.
+- Verifikasi Playwright: pelacakan via kartu tetap lengkap
+  (timeline 4 + detail 9 + reward 5 baris, tanpa page error)
+  dan screenshot menunjukkan rail mengalir penuh mengikuti
+  halaman. Aset naik versi `fresh8`.
+
 ## 2026-12-10 — Card Pelacakan SS pindah ke dalam rail kiri `#tab-submit > div.fresh-main > aside` (`fresh7`)
 
 - `#track-card` dipindahkan dari blok terpisah di bawah halaman

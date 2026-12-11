@@ -468,4 +468,9 @@ main{padding-bottom:16px}
 :root[data-theme="dark"] .mainnav button.active{background:var(--teal);color:#fff}
 :root[data-theme="dark"] .kv b{color:var(--text)}
 @media(min-width:1024px){ #tab-scheme .card:last-of-type{grid-column:1/-1} }
-@media(min-width:1025px){ .fresh-rail{max-height:calc(100vh - var(--topbar-h) - 24px);overflow-y:auto} }
+@media(min-width:1025px){ .fresh-rail{max-height:none;overflow:visible} }
+
+/* Rail tanpa sticky/scroll internal: lebar proporsional, komponen memenuhi kolom */
+.fresh-main{grid-template-columns:clamp(260px, 24vw, 340px) minmax(0, 1fr)}
+.fresh-rail{position:static;width:100%}
+.fresh-rail>.card{width:100%}
