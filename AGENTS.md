@@ -26,6 +26,14 @@ Repo: `sevilladevy/suggestion-system-ipp` (private, branch `main`).
   override baru** — ubah token/komponennya langsung.
 - `docs/SKILL-FRONTEND.md` & `docs/SKILL-BACKEND.md` — skill frontend
   dan backend (kontrak ID/aset berversi, endpoint, model data).
+- `skills/` — skill profesional yang diimpor dari GitHub (+ backend
+  lokal): `frontend-design` (anthropics/skills), `ui-ux-audit`
+  (Playwright + axe + Lighthouse), `webapp-testing`, `backend-api`.
+  **Wajib dipakai proaktif**: setiap perubahan UI diaudit dengan
+  `ui-ux-audit`/`webapp-testing` (semua rute × desktop/mobile ×
+  terang/gelap, kontras, target sentuh, overflow, screenshot
+  diperiksa) dan semua temuan diperbaiki dalam pass yang sama —
+  jangan menunggu masukan user satu per satu. Indeks: `skills/README.md`.
 - **Cache-busting wajib**: setiap perubahan `styles.css`/`app.js`
   menaikkan query versi di `index.html` (`?v=YYYYMMDD-<tag>`).
 - `render.yaml` — deklarasi service Render (env diisi di dashboard).

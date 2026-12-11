@@ -388,7 +388,7 @@ input[type=file]::file-selector-button:hover{border-color:var(--teal);color:var(
 .fresh-btn-amber:hover{background:#ffc61a}
 .fresh-btn-ghost{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.32)}
 .fresh-btn-ghost:hover{background:rgba(255,255,255,.16)}
-.fresh-kpis{display:flex;gap:22px;flex-wrap:wrap;margin-top:10px;border-top:1px solid rgba(255,255,255,.16);padding-top:14px}
+.fresh-kpis{display:flex;gap:22px;flex-wrap:wrap;margin-top:auto;border-top:1px solid rgba(255,255,255,.16);padding-top:14px}
 .fresh-kpis b{display:block;font-size:24px;color:#fff;line-height:1.1}
 .fresh-kpis span{font-size:12.5px;color:#9db2c8}
 .fresh-hero-media{margin:0;position:relative}

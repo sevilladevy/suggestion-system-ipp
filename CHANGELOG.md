@@ -2,6 +2,28 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Skill profesional diimpor dari GitHub + audit proaktif (`fresh16`)
+
+- Jawaban atas keluhan "design harus diminta berulang kali":
+  pendekatan sebelumnya reaktif per masukan. Kini standar
+  profesional diimpor dan **wajib dipakai proaktif** pada setiap
+  perubahan UI (terkunci di `AGENTS.md`):
+  - `skills/frontend-design/` — dari `anthropics/skills` (resmi):
+    arah desain visual, tipografi, anti-template generik.
+  - `skills/ui-ux-audit/` — dari `brumley-agents/claude-ui-ux-audit-skill`:
+    audit Playwright 3 viewport + axe WCAG + Lighthouse,
+    punch-list P0/P1.
+  - `skills/webapp-testing/` — dari `anthropics/skills`:
+    toolkit uji Playwright (screenshot, log, verifikasi fungsi).
+  - `skills/backend-api/` — adaptasi lokal dari kontrak backend
+    project ini (kandidat eksternal khusus Supabase/Go/.NET tidak
+    cocok dengan stack Node + Postgres). Indeks: `skills/README.md`.
+  - Semua berkas impor divetting (frontmatter dibaca; tidak ada
+    perintah destruktif/kredensial — hanya cek curl localhost).
+- Perbaikan proaktif dari audit yang sama: KPI hero kini
+  menempel di dasar kolom teks sejajar kartu banner
+  (`margin-top:auto`). Regresi Playwright tetap PASS; aset `fresh16`.
+
 ## 2026-12-10 — Semua field input berwarna putih (`fresh15`)
 
 - Atas permintaan: latar semua `input`/`textarea`/`select`
