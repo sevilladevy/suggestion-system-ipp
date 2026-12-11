@@ -2,6 +2,17 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Logo IPP asli di rail sidebar Command Center (`fresh33`)
+
+- Atas permintaan: placeholder teks `IPP` berbentuk diamond di
+  `#admin-dashboard > aside.ops-rail > div.ops-rail-head` diganti
+  dengan gambar aset `/assets/logo-ipp.png` (logo resmi IPP yang
+  sudah ada di project). Gaya `.ops-logo` disesuaikan untuk
+  `object-fit:contain` dengan latar putih di atas rail gelap.
+- Terverifikasi Playwright: elemen `<img>` ditemukan, termuat
+  (`complete`, 468×534 natural) dan tampil 38×38px di rail;
+  screenshot rail admin diperiksa. Aset naik versi `fresh33`.
+
 ## 2026-12-11 — Skor kelengkapan dibatalkan; Rp5.000 hanya untuk saran disetujui (`fresh32`)
 
 - Atas permintaan: **penilaian berbasis Skor Kelengkapan dibatalkan**.

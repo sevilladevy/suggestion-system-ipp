@@ -638,7 +638,7 @@ main{padding-bottom:16px}
 .ops-rail-head{display:flex;align-items:center;gap:8px}
 .ops-rail-head>button{margin-left:auto;min-height:34px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.12);color:#fff}
 .ops-brand{display:flex;align-items:center;gap:10px;min-width:0}
-.ops-logo{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:var(--amber);color:var(--ink);font-weight:800;font-size:12px;transform:rotate(45deg)}
+.ops-logo{flex:none;width:38px;height:38px;object-fit:contain;border-radius:10px;background:#fff;padding:3px}
 .ops-logo+div{min-width:0}
 .ops-brand b{display:block;color:#fff;font-size:13.5px;white-space:nowrap}
 .ops-brand small{display:block;color:#93a9c2;font-size:11px}
