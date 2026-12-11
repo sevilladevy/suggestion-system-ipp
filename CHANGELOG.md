@@ -2,6 +2,19 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Hapus chip peran & tautan kembali dari halaman auth (`fresh27`)
+
+- Atas permintaan: tiga chip peran di bawah tombol kirim
+  ("Pengusul daftar sendiri dengan NIK", "Komite menilai
+  Approve / Reject", "Administrator akses penuh") dan tautan
+  "← Kembali ke Main Page" **dihapus** dari halaman
+  Login/Register. Panel form kini berakhir langsung di tombol
+  Masuk/Daftar; navigasi pulang tetap lewat tombol header
+  dinamis **Beranda**.
+- Terverifikasi Playwright: halaman auth tanpa kedua elemen;
+  login, tab register, dan tombol header dinamis tetap bekerja.
+  Aset naik versi `fresh27`.
+
 ## 2026-12-11 — Halaman Login/Register diubah 100%: split-screen poster penuh (`fresh26`)
 
 - Atas permintaan perubahan total (bukan variasi kartu strip
