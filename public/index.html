@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
 <link rel="manifest" href="/assets/favicon/site.webmanifest">
-<link rel="stylesheet" href="styles.css?v=20261210-fresh23">
+<link rel="stylesheet" href="styles.css?v=20261210-fresh24">
 </head>
 <body>
 
@@ -197,54 +197,47 @@
 
   <!-- ===== MASUK / DAFTAR ===== -->
   <section class="tab" id="tab-auth">
-    <div class="auth-split">
-      <aside class="auth-hero">
-        <picture>
-          <source srcset="/assets/ipp-suggestion-banner.webp" type="image/webp">
-          <img src="/assets/ipp-suggestion-banner.jpg" alt="" aria-hidden="true" fetchpriority="high">
-        </picture>
-        <div class="auth-hero-copy">
-          <span class="fresh-eyebrow">Suggestion System IPP</span>
-          <h2>Your Idea,<br>Our <em>Improvement</em>.</h2>
-          <p>Masuk untuk mengajukan saran, melacak statusnya, dan melihat reward Anda. Komite &amp; Admin juga masuk dari halaman ini.</p>
-          <ul class="auth-hero-points">
-            <li><b>Pengusul</b> — daftar dengan NIK, langsung bisa mengajukan saran.</li>
-            <li><b>Komite</b> — menilai Approve / Reject dan memperbarui status.</li>
-            <li><b>Administrator</b> — kelola pengguna, laporan, dan reward.</li>
-          </ul>
+    <div class="auth2-wrap">
+      <div class="auth2-card">
+        <div class="auth2-banner">
+          <picture>
+            <source srcset="/assets/ipp-suggestion-banner.webp" type="image/webp">
+            <img src="/assets/ipp-suggestion-banner.jpg" alt="" aria-hidden="true" fetchpriority="high">
+          </picture>
+          <div class="auth2-banner-overlay">
+            <span class="fresh-eyebrow">Suggestion System IPP</span>
+            <h2>Your Idea, Our <em>Improvement</em>.</h2>
+          </div>
         </div>
-      </aside>
-      <div class="card auth-card">
-        <div class="auth-brand-row"><img class="auth-logo" src="/assets/logo-ipp.png" alt="Logo IPP"><div><h2 id="auth-title">Masuk</h2><p class="muted" id="auth-subtitle">Masuk dengan NIK (pengusul) atau username (komite/admin).</p></div></div>
-        <div class="segmented" role="tablist" aria-label="Masuk atau daftar">
-          <button class="active" id="auth-tab-login" type="button">Masuk</button>
-          <button id="auth-tab-register" type="button">Daftar Akun</button>
+        <div class="auth2-body">
+          <div class="auth-brand-row"><img class="auth-logo" src="/assets/logo-ipp.png" alt="Logo IPP"><div><h2 id="auth-title">Masuk</h2><p class="muted" id="auth-subtitle">Masuk dengan NIK (pengusul) atau username (komite/admin).</p></div></div>
+          <div class="segmented" role="tablist" aria-label="Masuk atau daftar">
+            <button class="active" id="auth-tab-login" type="button">Masuk</button>
+            <button id="auth-tab-register" type="button">Daftar Akun</button>
+          </div>
+          <form id="login-form">
+            <label>Username (NIK)<input name="username" required maxlength="30" placeholder="NIK atau username" autocomplete="username"></label>
+            <label>Password<input name="password" type="password" required minlength="8" placeholder="Password" autocomplete="current-password"></label>
+            <p class="error" id="login-error"></p>
+            <button type="submit" class="auth2-submit">Masuk →</button>
+          </form>
+          <form id="register-form" class="hidden">
+            <label>Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama pengusul"></label>
+            <label>NIK (akan jadi username) *<input name="nik" required maxlength="20" pattern="[A-Za-z0-9]{4,20}" placeholder="NIK karyawan"></label>
+            <label>Departemen *<select name="department" id="register-department" required></select></label>
+            <label id="register-department-other-wrap" class="hidden">Departemen Lainnya *<input name="department_other" id="register-department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
+            <label>Password (min. 8 karakter) *<input name="password" type="password" required minlength="8" placeholder="Password baru" autocomplete="new-password"></label>
+            <label>Ulangi Password *<input name="password2" type="password" required minlength="8" placeholder="Ulangi password baru" autocomplete="new-password"></label>
+            <p class="error" id="register-error"></p>
+            <button type="submit" class="auth2-submit">Daftar Sekarang →</button>
+          </form>
+          <div class="auth2-chips" aria-label="Peran pengguna">
+            <span class="auth2-chip"><b>Pengusul</b> daftar sendiri dengan NIK</span>
+            <span class="auth2-chip"><b>Komite</b> menilai Approve / Reject</span>
+            <span class="auth2-chip"><b>Administrator</b> akses penuh</span>
+          </div>
+          <button type="button" class="linklike" data-goto="submit">← Kembali ke Main Page</button>
         </div>
-        <form id="login-form">
-          <label>Username (NIK)<input name="username" required maxlength="30" placeholder="NIK atau username" autocomplete="username"></label>
-          <label>Password<input name="password" type="password" required minlength="8" placeholder="Password" autocomplete="current-password"></label>
-          <p class="error" id="login-error"></p>
-          <button type="submit" class="primary full">Masuk</button>
-        </form>
-        <form id="register-form" class="hidden">
-          <label>Nama Lengkap *<input name="name" required maxlength="100" placeholder="Nama pengusul"></label>
-          <label>NIK (akan jadi username) *<input name="nik" required maxlength="20" pattern="[A-Za-z0-9]{4,20}" placeholder="NIK karyawan"></label>
-          <label>Departemen *<select name="department" id="register-department" required></select></label>
-          <label id="register-department-other-wrap" class="hidden">Departemen Lainnya *<input name="department_other" id="register-department-other" maxlength="100" placeholder="Tulis nama departemen"></label>
-          <label>Password (min. 8 karakter) *<input name="password" type="password" required minlength="8" placeholder="Password baru" autocomplete="new-password"></label>
-          <label>Ulangi Password *<input name="password2" type="password" required minlength="8" placeholder="Ulangi password baru" autocomplete="new-password"></label>
-          <p class="error" id="register-error"></p>
-          <button type="submit" class="primary full">Daftar</button>
-        </form>
-        <div class="auth-role-note">
-          <b>Siapa bisa masuk?</b>
-          <ul style="margin:6px 0 0;padding-left:18px">
-            <li><b>Pengusul</b> — daftar sendiri dengan NIK, lalu ajukan saran.</li>
-            <li><b>Komite</b> — akun dibuat oleh Admin; menilai Approve / Reject.</li>
-            <li><b>Administrator</b> — kelola pengguna, import data, dan laporan.</li>
-          </ul>
-        </div>
-        <button type="button" class="linklike" data-goto="submit">← Kembali ke Main Page</button>
       </div>
     </div>
   </section>
@@ -648,6 +641,6 @@
 
 <footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement</footer>
 
-<script src="app.js?v=20261210-fresh23"></script>
+<script src="app.js?v=20261210-fresh24"></script>
 </body>
 </html>

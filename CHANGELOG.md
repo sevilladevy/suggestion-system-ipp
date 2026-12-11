@@ -2,6 +2,24 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Halaman login/register dibangun ulang dari nol: kartu melayang + strip banner (`fresh24`)
+
+- Atas ketidaksukaan terhadap desain auth sebelumnya
+  (split-hero vertikal), halaman Masuk/Daftar **ditulis ulang
+  dari nol** dengan konsep berbeda: satu kartu melayang
+  `.auth2-card` dengan **strip banner IPP di bagian atas**
+  (WebP + fallback JPG, overlay gradien, headline
+  "Your Idea, Our Improvement."), logo IPP dan judul di badan
+  kartu, segmented Masuk/Daftar, formulir register dua kolom,
+  chip peran pengguna, dan tautan kembali.
+- Tombol primer dibuat menonjol: **emas penuh** "Masuk →" /
+  "Daftar Sekarang →" setinggi 52px dengan bayangan kuning.
+- Perilaku tidak berubah (ID form/auth sama): tab register,
+  validasi, dan tombol header dinamis Beranda/Masuk-Daftar
+  tetap bekerja — terverifikasi Playwright (desktop terang,
+  mobile gelap: overflow 0px, tanpa page error; screenshot
+  ketiga bentuk diperiksa manual). Aset naik versi `fresh24`.
+
 ## 2026-12-11 — Halaman login/register didesain ulang fresh + hero; tombol header dinamis (`fresh23`)
 
 - Halaman auth dibangun ulang mengikuti bahasa desain beranda:

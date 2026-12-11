@@ -569,3 +569,26 @@ main{padding-bottom:16px}
   .auth-card{padding:18px}
   .auth-logo{width:44px;height:44px}
 }
+
+/* ---------- Auth v2 dari nol: kartu melayang + strip banner (fresh24) ---------- */
+.auth2-wrap{max-width:940px;margin:6px auto 0}
+.auth2-card{background:var(--card);border:1px solid var(--border);border-radius:24px;overflow:hidden;box-shadow:var(--shadow-lg)}
+.auth2-banner{position:relative;height:200px;overflow:hidden}
+.auth2-banner picture,.auth2-banner img{position:absolute;inset:0;width:100%;height:100%}
+.auth2-banner img{object-fit:cover;object-position:center 38%}
+.auth2-banner-overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:20px 22px;background:linear-gradient(180deg,rgba(11,31,58,.05) 40%,rgba(11,31,58,.82) 100%)}
+.auth2-banner-overlay h2{color:#fff;font-size:clamp(24px,3.4vw,34px);margin:0;line-height:1.1}
+.auth2-banner-overlay h2 em{font-style:normal;color:var(--amber)}
+.auth2-body{padding:22px 24px 18px}
+.auth2-submit{width:100%;min-height:52px;background:var(--amber);color:var(--ink);font-size:16px;font-weight:800;border-radius:12px;box-shadow:0 4px 14px rgba(242,183,5,.35)}
+.auth2-submit:hover:not(:disabled){background:#ffc61a;transform:translateY(-1px)}
+.auth2-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.auth2-chip{flex:1 1 160px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:8px 14px;font-size:12.5px;color:var(--muted);text-align:center}
+.auth2-chip b{color:var(--ink)}
+:root[data-theme="dark"] .auth2-chip b{color:var(--text)}
+@media(max-width:640px){
+  .auth2-banner{height:150px}
+  .auth2-banner-overlay{padding:14px 16px}
+  .auth2-body{padding:18px 16px 12px}
+  .auth2-chip{flex:1 1 100%}
+}
