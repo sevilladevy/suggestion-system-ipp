@@ -97,6 +97,21 @@ Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
   Esc menutup; regresi penuh **24/24 PASS** (skrip uji
   diperbarui ke kartu pelacakan). Aset naik versi `fresh17`.
 
+## 2026-12-11 — Header didesain ulang ringkas: hapus chip program, chip cutoff & badge role atas (`fresh21`)
+
+- Atas permintaan: dari `<header class="topbar">` dihapus
+  `span.program-chip` ("Kaizen • Continuous Improvement"),
+  `span.cutoff-chip#top-cutoff-chip`, dan
+  `span#top-role-badge`. Kode JS pengisinya ikut dibersihkan
+  (`updateCutoffChip` + blok badge role di `updateAuthUI`).
+- Header kini satu baris bersih: logo + brand di kiri;
+  notifikasi antrian (staf), ikon tema, status login, dan
+  tombol **Masuk / Daftar** di kanan. Info cutoff tetap
+  tersedia di kartu Jadwal Periode & dashboard.
+- Terverifikasi: cross-check ID 197 referensi terpenuhi,
+  Playwright regresi **24/24 PASS**, screenshot header
+  satu baris tanpa ketiga elemen. Aset naik versi `fresh21`.
+
 ## 2026-12-10 — Semua field input berwarna putih (`fresh15`)
 
 - Atas permintaan: latar semua `input`/`textarea`/`select`

@@ -178,15 +178,7 @@ function syncStickyOffsets() {
 }
 window.addEventListener('resize', syncStickyOffsets);
 
-/* ---------- Header: cutoff, pencarian global, notifikasi ---------- */
-function updateCutoffChip() {
-  const el = $('#top-cutoff-chip');
-  if (!el) return;
-  const now = new Date();
-  const period = dashPeriodLabel(dashPeriodFor(now));
-  el.textContent = 'Cutoff 25 ' + period.split(' ')[0] + ' • 17.00';
-  el.title = 'Pengajuan periode ' + period + ' ditutup tanggal 25 pukul 17.00; rapat komite maks. tanggal 7, pengumuman tanggal 10 bulan berikutnya.';
-}
+/* ---------- Header: notifikasi antrian staf ---------- */
 function updateTopNotif() {
   const el = $('#top-notif');
   if (!el) return;
@@ -556,12 +548,6 @@ function updateAuthUI() {
   if (listBadge) {
     listBadge.textContent = currentUser ? `${roleLabel(currentUser.role)}: ${currentUser.name}` : 'Publik — daftar terbuka untuk semua';
     listBadge.className = 'role-badge ' + (isAdmin() ? 'gold' : isStaff() ? 'teal' : 'grey');
-  }
-  const topRole = $('#top-role-badge');
-  if (topRole) {
-    topRole.classList.toggle('hidden', !currentUser);
-    topRole.textContent = currentUser ? roleLabel(currentUser.role) : '';
-    topRole.className = 'role-badge ' + (isAdmin() ? 'gold' : isStaff() ? 'teal' : 'grey');
   }
   updateTopNotif();
   if (currentUser && currentUser.name) {
@@ -1498,7 +1484,6 @@ function initTheme() {
   await loadScheme();
   await loadMe();
   updateAuthUI();
-  updateCutoffChip();
   initDashCollapsed();
   const fromPath = PATH_TABS[location.pathname];
   if (isStaff() && location.pathname === '/') showTab('admin', false);
