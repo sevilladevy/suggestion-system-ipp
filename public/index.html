@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
 <link rel="manifest" href="/assets/favicon/site.webmanifest">
-<link rel="stylesheet" href="styles.css?v=20261210-fresh13">
+<link rel="stylesheet" href="styles.css?v=20261210-fresh14">
 </head>
 <body>
 
@@ -130,17 +130,20 @@
         <h2 id="form-title">Formulir Saran Perbaikan</h2>
         <p class="muted">Satu saran, satu topik. Tulis perbaikan yang Anda usulkan — bukan keluhan tanpa solusi dan bukan laporan kerusakan biasa (itu jalur maintenance / laporan K3).</p>
         <form id="suggest-form" novalidate>
-          <div class="fresh-field-row">
-            <label>Nama *
-              <input name="name" required maxlength="100" placeholder="Contoh: Budi Santoso">
+          <fieldset class="fresh-group">
+            <legend>Profil Pengusul</legend>
+            <div class="fresh-field-row">
+              <label>Nama *
+                <input name="name" required maxlength="100" placeholder="Contoh: Budi Santoso">
+              </label>
+              <label>Bagian / Departemen *
+                <select name="department" id="department-select" required></select>
+              </label>
+            </div>
+            <label id="department-other-wrap" class="hidden">Departemen Lainnya *
+              <input name="department_other" id="department-other" maxlength="100" placeholder="Tulis nama departemen">
             </label>
-            <label>Bagian / Departemen *
-              <select name="department" id="department-select" required></select>
-            </label>
-          </div>
-          <label id="department-other-wrap" class="hidden">Departemen Lainnya *
-            <input name="department_other" id="department-other" maxlength="100" placeholder="Tulis nama departemen">
-          </label>
+          </fieldset>
           <fieldset class="fresh-group">
             <legend><b>01</b> Kategori &amp; Kondisi</legend>
             <label>Tema Improvement *
@@ -631,6 +634,6 @@
 
 <footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement</footer>
 
-<script src="app.js?v=20261210-fresh13"></script>
+<script src="app.js?v=20261210-fresh14"></script>
 </body>
 </html>

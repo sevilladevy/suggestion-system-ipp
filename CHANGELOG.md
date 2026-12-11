@@ -2,6 +2,20 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-10 — Baris Nama/Departemen dibungkus fieldset juga (`fresh14`)
+
+- Atas pertanyaan inkonsistensi (`#suggest-form > div` tidak
+  berkartu seperti grup lain): baris Nama + Departemen (termasuk
+  field "Departemen Lainnya" yang muncul kondisional) kini
+  dibungkus `<fieldset class="fresh-group">` sendiri dengan
+  legend pil kuning **"Profil Pengusul"** — seragam dengan
+  "01 Kategori & Kondisi" dan "02 Usulan Anda". Formulir kini
+  tiga grup berkartu yang konsisten; ID & nama field tidak
+  berubah sehingga seluruh perilaku form tetap.
+- Terverifikasi screenshot Playwright: tiga grup fieldset
+  berlegend pil kuning tampil seragam; penjajaran bawah kartu
+  pembungkus rail vs `#form-card` tetap PASS. Aset `fresh14`.
+
 ## 2026-12-10 — Hapus KPI "reward dicairkan" dari hero (`fresh13`)
 
 - Atas permintaan: angka reward dicairkan (Rp) di strip KPI hero
