@@ -228,7 +228,7 @@ async function trackByCode() {
     $('#track-pdf')?.classList.toggle('hidden', !(s.can_pdf || (lastCreatedId === s.id && lastPdfToken)));
     const kvEl = $('#track-kv');
     if (kvEl) kvEl.innerHTML = [
-      ['NIK', maskNik(s.nik)], ['Tema Improvement', categoryName(s.category)],
+      ['Nama Pengusul', s.name], ['Tema Improvement', categoryName(s.category)],
       ['Kondisi Saat Ini', s.current_condition], ['Ide Perbaikan', s.proposal],
       ['Keuntungan / Benefit', s.benefit],
       ['Foto / Bukti', attachmentHtml(s), true],
@@ -830,7 +830,7 @@ function openDetail(id) {
   $('#detail-badges').innerHTML = statusBadge(s.status) + ` <span class="badge teal">${escapeHtml(categoryName(s.category))}</span>`;
   $('#detail-timeline').innerHTML = renderTimeline(s);
   $('#detail-kv').innerHTML = [
-    ['NIK', maskNik(s.nik)], ['Tema Improvement', categoryName(s.category)],
+    ['Nama Pengusul', s.name], ['Tema Improvement', categoryName(s.category)],
     ['Kondisi Saat Ini', s.current_condition], ['Ide Perbaikan', s.proposal],
     ['Keuntungan / Benefit', s.benefit],
     ['Foto / Bukti', attachmentHtml(s), true],

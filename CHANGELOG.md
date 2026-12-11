@@ -24,6 +24,17 @@ Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
   menempel di dasar kolom teks sejajar kartu banner
   (`margin-top:auto`). Regresi Playwright tetap PASS; aset `fresh16`.
 
+## 2026-12-10 — Ganti baris NIK (****) menjadi Nama Pengusul di detail publik (`fresh18`)
+
+- Atas permintaan: baris detail "NIK — ****" pada modal hasil
+  pelacakan diganti menjadi **"Nama Pengusul"** berisi nama
+  pengusul; perubahan yang sama diterapkan pada modal detail
+  Monitor agar konsisten. Header panel review staf tidak berubah
+  (Komite/Admin tetap melihat NIK termask di konteks penilaian).
+- Aset naik versi `fresh18`. Terverifikasi Playwright: modal
+  pelacakan menampilkan "Nama Pengusul — Penguji Modal Lacak"
+  tanpa label/bintang NIK; regresi pelacakan tetap PASS.
+
 ## 2026-12-10 — Hasil pelacakan sebagai modal dialog detail, tanpa skor & rincian reward (`fresh17`)
 
 - Atas permintaan: hasil **Kartu Pelacakan SS** kini tampil
