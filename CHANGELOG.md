@@ -2,6 +2,23 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Halaman login/register didesain ulang fresh + hero; tombol header dinamis (`fresh23`)
+
+- Halaman auth dibangun ulang mengikuti bahasa desain beranda:
+  layout **split hero** — panel banner IPP (WebP + fallback JPG,
+  overlay navy, headline "Your Idea, Our Improvement.", daftar
+  peran) di samping kartu form dengan logo IPP asli; form
+  register kini grid dua kolom (satu kolom di HP).
+- Responsif: ≤860px hero menjadi banner atas kompak (poin peran
+  disembunyikan), ≤560px form satu kolom. Terverifikasi
+  Playwright desktop terang, mobile gelap (overflow 0px), dan
+  screenshot diperiksa — teks di atas banner terbaca di kedua tema.
+- **Tombol header dinamis** (`#btn-auth-entry`): berlabel
+  **"Masuk / Daftar"** untuk tamu di halaman non-auth, dan
+  **"Beranda"** (klik → `/`) saat sudah login atau sedang berada
+  di halaman login/register — diperbarui pada setiap pindah tab
+  dan perubahan sesi. Aset naik versi `fresh23`.
+
 ## 2026-12-11 — Header sticky & proper di semua perangkat/mode (`fresh22`)
 
 - Akar masalah sticky tidak bekerja: `overflow-x:hidden` pada

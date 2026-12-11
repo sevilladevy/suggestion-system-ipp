@@ -535,3 +535,37 @@ main{padding-bottom:16px}
   #theme-toggle{min-width:40px}
   .notif-chip{font-size:11px;padding:6px 9px}
 }
+
+/* ---------- Auth split hero (login/register fresh) ---------- */
+.auth-split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(360px,.95fr);gap:14px;align-items:stretch;max-width:1080px;margin:0 auto}
+.auth-hero{position:relative;border-radius:22px;overflow:hidden;min-height:520px;box-shadow:var(--shadow-lg)}
+.auth-hero picture,.auth-hero img{position:absolute;inset:0;width:100%;height:100%}
+.auth-hero img{object-fit:cover;object-position:68% center}
+.auth-hero-copy{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:26px;color:#fff;background:linear-gradient(180deg,rgba(11,31,58,0) 0%,rgba(11,31,58,.55) 55%,rgba(11,31,58,.88) 100%)}
+.auth-hero-copy h2{color:#fff;font-size:clamp(28px,3.6vw,40px);line-height:1.08;margin:0}
+.auth-hero-copy h2 em{font-style:normal;color:var(--amber)}
+.auth-hero-copy p{color:#dbe6f2;max-width:440px;margin:0}
+.auth-hero-points{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13.5px;color:#e6eef7}
+.auth-hero-points li{padding-left:20px;position:relative}
+.auth-hero-points li::before{content:"✓";position:absolute;left:0;color:var(--amber);font-weight:800}
+.auth-card{border-radius:22px;padding:24px;margin:0;display:flex;flex-direction:column}
+.auth-brand-row{display:flex;gap:14px;align-items:center;margin-bottom:6px}
+.auth-logo{width:52px;height:52px;object-fit:contain;flex:none}
+.auth-brand-row h2{margin:0}
+.auth-brand-row p{margin:2px 0 0;font-size:13px}
+.auth-card .segmented{margin:14px 0}
+#register-form{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+#register-form .error,#register-form button{grid-column:1/-1}
+#register-department-other-wrap{grid-column:1/-1}
+@media(max-width:860px){
+  .auth-split{grid-template-columns:1fr}
+  .auth-hero{min-height:230px}
+  .auth-hero-copy{padding:18px;background:linear-gradient(180deg,rgba(11,31,58,.45),rgba(11,31,58,.9))}
+  .auth-hero-copy h2{font-size:26px}
+  .auth-hero-points{display:none}
+}
+@media(max-width:560px){
+  #register-form{grid-template-columns:1fr}
+  .auth-card{padding:18px}
+  .auth-logo{width:44px;height:44px}
+}

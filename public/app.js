@@ -163,6 +163,7 @@ function showTab(name, push) {
   }
   if (tabName === 'list') loadList();
   if (tabName === 'admin' && isStaff()) loadDashboard();
+  refreshAuthEntry();
   syncStickyOffsets();
 }
 window.addEventListener('popstate', () => showTab(PATH_TABS[location.pathname] || 'submit', false));
@@ -540,7 +541,7 @@ async function loadMe() {
 function updateAuthUI() {
   const st = $('#auth-status');
   if (st) st.textContent = currentUser ? `Masuk sebagai ${currentUser.name} (${roleLabel(currentUser.role)})` : 'Belum login — pengajuan tanpa login tetap bisa';
-  $('#btn-auth-entry')?.classList.toggle('hidden', !!currentUser);
+  refreshAuthEntry();
   $('#btn-logout')?.classList.toggle('hidden', !currentUser);
   const dashBtn = $('#btn-dashboard');
   if (dashBtn) {
@@ -621,7 +622,19 @@ function setAuthMode(mode) {
   $('#auth-tab-register')?.classList.toggle('active', mode === 'register');
 }
 function showAuth(mode) { setAuthMode(mode); showTab(mode === 'register' ? 'register' : 'login', true); }
-$('#btn-auth-entry')?.addEventListener('click', () => showAuth('login'));
+function refreshAuthEntry() {
+  const btn = $('#btn-auth-entry');
+  if (!btn) return;
+  const onAuthPage = $('#tab-auth')?.classList.contains('active');
+  const goHome = !!currentUser || onAuthPage;
+  btn.textContent = goHome ? 'Beranda' : 'Masuk / Daftar';
+  btn.dataset.action = goHome ? 'home' : 'login';
+}
+$('#btn-auth-entry')?.addEventListener('click', () => {
+  const btn = $('#btn-auth-entry');
+  if (btn?.dataset.action === 'home') showTab('submit', true);
+  else showAuth('login');
+});
 $('#auth-tab-login')?.addEventListener('click', () => showAuth('login'));
 $('#auth-tab-register')?.addEventListener('click', () => showAuth('register'));
 $('#admin-gate-login')?.addEventListener('click', () => showAuth('login'));
