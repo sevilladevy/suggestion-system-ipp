@@ -593,3 +593,18 @@ main{padding-bottom:16px}
   .auth2-body{padding:18px 16px 12px}
   .auth2-chip{flex:1 1 100%}
 }
+
+/* ---------- Auth v3: split-screen penuh (fresh26) ---------- */
+.auth2-wrap{max-width:1160px}
+.auth2-card{display:grid;grid-template-columns:1.08fr .92fr;border-radius:26px}
+.auth2-banner{height:auto;min-height:600px}
+.auth2-banner img{object-position:center 30%}
+.auth2-banner-overlay{justify-content:flex-end;padding:26px}
+.auth2-banner-overlay p{color:#dbe6f2;max-width:420px;margin:0}
+.auth2-body{background:var(--surface);display:flex;flex-direction:column;justify-content:center;padding:34px}
+.auth2-body .auth-brand-row{margin-bottom:2px}
+@media(max-width:860px){
+  .auth2-card{grid-template-columns:1fr}
+  .auth2-banner{height:240px;min-height:240px}
+  .auth2-body{padding:22px 18px}
+}

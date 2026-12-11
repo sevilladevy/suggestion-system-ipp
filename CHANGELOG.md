@@ -2,6 +2,22 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Halaman Login/Register diubah 100%: split-screen poster penuh (`fresh26`)
+
+- Atas permintaan perubahan total (bukan variasi kartu strip
+  sebelumnya): layout auth kini **split-screen** — poster IPP
+  mengisi panel kiri setinggi kartu (600px, wajah & judul poster
+  utuh terlihat) dengan headline sambutan di dasarnya; panel
+  kanan berlatar permukaan berisi logo, judul, segmented,
+  formulir, chip peran, dan tautan kembali.
+- Di ≤860px panel poster menjadi banner atas 240px dan formulir
+  mengalir di bawahnya satu kolom (terverifikasi mobile gelap
+  overflow 0px, teks headline tetap terbaca di atas poster).
+- Perilaku tidak berubah: tab Masuk/Daftar, validasi, dan tombol
+  header dinamis Beranda ↔ Masuk/Daftar tetap berfungsi —
+  terverifikasi Playwright (login, register terlihat, klik
+  Beranda, status login). Aset naik versi `fresh26`.
+
 ## 2026-12-11 — Poster IPP menjadi hero halaman Login/Register (`fresh25`)
 
 - Atas permintaan: poster "IPP Suggestion System Poster"
