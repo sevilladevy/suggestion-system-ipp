@@ -608,3 +608,11 @@ main{padding-bottom:16px}
   .auth2-banner{height:240px;min-height:240px}
   .auth2-body{padding:22px 18px}
 }
+
+/* Auth desktop mengisi viewport: tanpa ruang kosong samping/bawah (fresh28) */
+.auth2-wrap{max-width:min(1320px,100%)}
+.auth2-banner .fresh-eyebrow{display:none}
+@media(min-width:861px){
+  .auth2-card{min-height:calc(100vh - 128px)}
+  .auth2-banner{min-height:0}
+}

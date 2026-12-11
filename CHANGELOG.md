@@ -2,6 +2,21 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Auth desktop mengisi viewport: ruang kosong hilang (`fresh28`)
+
+- Atas laporan "terlalu banyak space kosong" di desktop: kartu
+  auth kini melebar mengikuti layar (`max-width 1320px`) dan
+  setinggi viewport (`min-height: calc(100vh - 128px)` di
+  ≥861px) — poster mengisi panel kiri penuh dan panel form
+  terpusat vertikal, sisa ruang bawah hanya ±51px pada layar
+  1920×1080 (sebelumnya kartu 1160px mengambang pendek di
+  tengah lautan kosong).
+- Eyebrow kecil di atas poster dihapus dari tampilan karena
+  tertutup ikon-ikon poster di semua ukuran.
+- Terverifikasi Playwright 1920×1080: kartu 1320×952px,
+  overflow 0; login/register & tombol header dinamis tetap
+  PASS. Aset naik versi `fresh28`.
+
 ## 2026-12-11 — Hapus chip peran & tautan kembali dari halaman auth (`fresh27`)
 
 - Atas permintaan: tiga chip peran di bawah tombol kirim
