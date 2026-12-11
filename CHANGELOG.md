@@ -2,6 +2,24 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Poster IPP menjadi hero halaman Login/Register (`fresh25`)
+
+- Atas permintaan: poster "IPP Suggestion System Poster"
+  (1254×1254) dari Downloads dimasukkan ke project sebagai
+  `public/assets/ipp-suggestion-poster.png` (2,23MB) plus versi
+  terkompresnya — **WebP 1200px/245KB** (utama) dan JPG 356KB
+  (fallback) — dan dipakai sebagai hero strip kartu auth
+  menggantikan banner lebar sebelumnya.
+- Strip banner auth ditinggikan (200→300px desktop, 190px mobile;
+  fokus gambar 30% ke atas agar wajah & judul poster terbaca),
+  headline overlay menjadi "Selamat Datang — Your Idea, Our
+  Improvement.", dan eyebrow disembunyikan di layar kecil agar
+  tidak tertutup wajah pada poster.
+- Terverifikasi Playwright: desktop terang & mobile gelap
+  menampilkan poster dengan teks terbaca, register berfungsi,
+  tombol header dinamis tetap benar, tanpa page error. Aset
+  naik versi `fresh25`.
+
 ## 2026-12-11 — Halaman login/register dibangun ulang dari nol: kartu melayang + strip banner (`fresh24`)
 
 - Atas ketidaksukaan terhadap desain auth sebelumnya
