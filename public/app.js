@@ -9,7 +9,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 /* ---------- State ---------- */
 let scheme = null, currentUser = null;
 let suggestions = [], currentDetail = null, currentAdmin = null;
-let dashSuggestions = [], usersCache = [];
+let dashSuggestions = [], usersCache = [], awardsCache = [];
 let lastCreatedId = null, lastPdfToken = null;
 let listPage = 1, dashPage = 1, homeLogPage = 1;
 let homeLogRows = [];
@@ -284,6 +284,46 @@ function fillSelects() {
   set($('#dash-status'), '<option value="">Semua status</option>' + statusOpts, true);
   set($('#dash-category'), '<option value="">Semua tema</option>' + catOpts, true);
   set($('#dash-department'), '<option value="">Semua departemen</option>' + departments.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join(''), true);
+  fillPeriodSelects();
+}
+function knownMonthlyPeriods() {
+  const out = new Set();
+  const cur = dashPeriodFor(new Date());
+  for (let i = 0; i < 12; i++) {
+    let [y, m] = cur.split('-').map(Number);
+    m -= i; while (m <= 0) { m += 12; y--; }
+    out.add(`${y}-${String(m).padStart(2, '0')}`);
+  }
+  [...dashSuggestions, ...suggestions, ...homeLogRows, ...myRows].forEach((s) => { if (s.period) out.add(String(s.period)); });
+  awardsCache.filter((a) => a.type === 'monthly' && a.period).forEach((a) => out.add(String(a.period)));
+  return [...out].sort().reverse();
+}
+function knownYearlyPeriods() {
+  const out = new Set([String(new Date().getFullYear())]);
+  [...dashSuggestions, ...suggestions, ...homeLogRows, ...myRows].forEach((s) => { if (s.period) out.add(String(s.period).slice(0, 4)); });
+  awardsCache.filter((a) => a.type === 'yearly' && a.period).forEach((a) => out.add(String(a.period)));
+  return [...out].sort().reverse();
+}
+function fillPeriodSelects() {
+  const monthly = knownMonthlyPeriods(), yearly = knownYearlyPeriods();
+  const opts = (list) => list.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(dashPeriodLabel(p) === p ? p : dashPeriodLabel(p))}</option>`).join('');
+  const set = (id, html, fallback) => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const v = sel.value;
+    sel.innerHTML = html;
+    if (v && [...sel.options].some((o) => o.value === v)) sel.value = v;
+    else if (fallback && [...sel.options].some((o) => o.value === fallback)) sel.value = fallback;
+  };
+  set('filter-period', '<option value="">Semua periode</option>' + opts(monthly));
+  set('dash-period', '<option value="">Semua periode</option>' + opts(monthly));
+  set('report-period', '<option value="">Semua periode</option>' + opts(monthly));
+  const awardFilter = [...new Set([...monthly, ...yearly])].sort().reverse();
+  set('award-filter-period', '<option value="">Semua periode</option>' +
+    awardFilter.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(/^\d{4}$/.test(p) ? p : dashPeriodLabel(p))}</option>`).join(''));
+  const isYearly = $('#award-type')?.value === 'yearly';
+  const list = isYearly ? yearly : monthly;
+  set('award-period', opts(list), isYearly ? String(new Date().getFullYear()) : dashPeriodFor(new Date()));
 }
 function toggleDepartmentOther() {
   const dsel = $('#department-select'), wrap = $('#department-other-wrap'), other = $('#department-other');
@@ -700,6 +740,7 @@ async function loadHomeLog() {
   } catch (_) {
     homeLogRows = [];
   }
+  fillPeriodSelects();
   const totalEl = $('#home-log-total');
   if (totalEl) totalEl.textContent = `${homeLogRows.length} saran`;
   const kpiTotal = $('#hero-kpi-total'), kpiImpl = $('#hero-kpi-impl');
@@ -786,6 +827,7 @@ async function loadList() {
     let rows = await fetchSuggestions(params);
     rows = applyListFilters(rows);
     suggestions = rows;
+    fillPeriodSelects();
     const cnt = $('#list-count');
     if (cnt) cnt.textContent = `${rows.length} saran`;
     const { slice, page, totalPages } = paginate(rows, listPage);
@@ -888,6 +930,7 @@ async function loadMyHome() {
   if (!currentUser || currentUser.role !== 'user') return;
   try { myRows = await fetchSuggestions({ mine: '1' }); }
   catch (_) { myRows = []; }
+  fillPeriodSelects();
   renderMyStats();
   renderMyTable();
 }
@@ -1042,6 +1085,7 @@ async function loadDashboard() {
   if (!isStaff()) return;
   try { dashSuggestions = await fetchSuggestions({}); }
   catch (_) { dashSuggestions = []; }
+  fillPeriodSelects();
   renderDashStats(); renderDashSchedule(); renderDashBreakdown(); renderDashQueues(); renderDashTable(); updateTopNotif();
 }
 function renderDashStats() {
@@ -1279,7 +1323,7 @@ $('#change-password-form')?.addEventListener('submit', async (e) => {
 async function loadUsers() {
   if (!isAdmin()) return;
   const list = $('#user-list'); if (list) list.innerHTML = '<tr><td colspan="6" class="muted">Memuat…</td></tr>';
-  try { usersCache = await api('/api/auth/users'); renderUsersTable(); }
+  try { usersCache = await api('/api/auth/users'); renderUsersTable(); fillPeriodSelects(); }
   catch (e) { if (list) list.innerHTML = `<tr><td colspan="6" class="error">${escapeHtml(e.message)}</td></tr>`; }
 }
 function renderUsersTable() {
@@ -1427,11 +1471,12 @@ async function loadAwards() {
   const list = $('#awards-list'); if (list) list.innerHTML = '<tr><td colspan="6" class="muted">Memuat…</td></tr>';
   syncAwardAmountNote(); await loadAwardCandidates();
   try {
-    const q = new URLSearchParams();
+    const all = await api('/api/awards');
+    awardsCache = Array.isArray(all) ? all : [];
+    fillPeriodSelects();
     const type = $('#award-filter-type')?.value || '', period = ($('#award-filter-period')?.value || '').trim();
-    if (type) q.set('type', type); if (period) q.set('period', period);
-    const rows = await api('/api/awards' + (String(q) ? '?' + q : ''));
-    if (!rows.length) { if (list) list.innerHTML = '<tr><td colspan="6" class="muted">Belum ada pemenang.</td></tr>'; return; }
+    const rows = awardsCache.filter((a) => (!type || a.type === type) && (!period || a.period === period));
+    if (!rows.length) { if (list) list.innerHTML = '<tr><td colspan="6" class="muted">Belum ada pemenang yang cocok.</td></tr>'; return; }
     if (list) list.innerHTML = rows.map((a) => `<tr>
       <td>${a.type === 'monthly' ? 'Bulanan' : 'Tahunan'}</td><td>${escapeHtml(a.period)}</td><td>Juara ${a.rank}</td>
       <td>${escapeHtml(a.suggestion_code)} — ${escapeHtml(a.suggestion_title)}</td><td>${fmtRp(a.amount)}</td>
@@ -1457,7 +1502,7 @@ $('#award-save')?.addEventListener('click', async () => {
     await loadAwards(); await loadDashboard();
   } catch (e) { if (err) err.textContent = e.message; }
 });
-$('#award-type')?.addEventListener('change', syncAwardAmountNote);
+$('#award-type')?.addEventListener('change', () => { syncAwardAmountNote(); fillPeriodSelects(); });
 $('#award-rank')?.addEventListener('change', syncAwardAmountNote);
 $('#award-refresh')?.addEventListener('click', loadAwards);
 $('#award-filter-type')?.addEventListener('change', loadAwards);

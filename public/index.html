@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
 <link rel="manifest" href="/assets/favicon/site.webmanifest">
-<link rel="stylesheet" href="styles.css?v=20261210-fresh33">
+<link rel="stylesheet" href="styles.css?v=20261210-fresh34">
 </head>
 <body>
 
@@ -253,7 +253,7 @@
         <label>Status<select id="filter-status"><option value="">Semua status</option></select></label>
         <label>Tema<select id="filter-category"><option value="">Semua tema</option></select></label>
         <label>Departemen<select id="filter-department"><option value="">Semua departemen</option></select></label>
-        <label>Periode<input id="filter-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
+        <label>Periode<select id="filter-period"><option value="">Semua periode</option></select></label>
       </div>
       <div class="row filter-actions">
         <button class="secondary" id="refresh-list" type="button">Muat Ulang</button>
@@ -452,7 +452,7 @@
               <label>Status<select id="dash-status"><option value="">Semua status</option></select></label>
               <label>Tema<select id="dash-category"><option value="">Semua tema</option></select></label>
               <label>Departemen<select id="dash-department"><option value="">Semua departemen</option></select></label>
-              <label>Periode<input id="dash-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
+              <label>Periode<select id="dash-period"><option value="">Semua periode</option></select></label>
               <label>Baris<select id="dash-size"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option></select></label>
               <button class="secondary" id="dash-refresh" type="button">Muat Ulang</button>
               <button class="secondary" id="dash-export" type="button">Ekspor CSV</button>
@@ -502,13 +502,13 @@
         <div class="ops-view hidden" id="dash-view-awards" data-admin-only>
           <div class="card" id="awards-card"><h2>Pemenang Terbaik</h2><p class="muted">Pemenang hanya dari saran Approve + Implementasi Sudah. Nominal mengikuti Pengaturan Reward saat ini.</p>
             <div class="row"><label style="flex:1">Jenis<select id="award-type"><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
-              <label style="flex:1">Periode<input id="award-period" maxlength="7" placeholder="Bulanan: 2026-12, Tahunan: 2026"></label>
+              <label style="flex:1">Periode<select id="award-period"></select></label>
               <label style="flex:1">Juara<select id="award-rank"><option value="1">Juara 1</option><option value="2">Juara 2</option><option value="3">Juara 3</option></select></label></div>
             <label>Saran pemenang<select id="award-suggestion"><option value="">— Pilih saran —</option></select></label>
             <p class="muted" id="award-amount-note"></p><p class="error" id="award-error"></p><p class="ok-text hidden" id="award-ok"></p>
             <button type="button" class="primary" id="award-save">Simpan Pemenang</button>
             <div class="row" style="margin-top:16px"><label style="flex:1">Filter jenis<select id="award-filter-type"><option value="">Semua</option><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select></label>
-              <label style="flex:1">Filter periode<input id="award-filter-period" maxlength="7"></label>
+              <label style="flex:1">Filter periode<select id="award-filter-period"><option value="">Semua periode</option></select></label>
               <button class="secondary" id="award-refresh" type="button">Muat Ulang</button></div>
             <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Jenis</th><th>Periode</th><th>Juara</th><th>Saran</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody id="awards-list"></tbody></table></div>
           </div>
@@ -516,7 +516,7 @@
 
         <div class="ops-view hidden" id="dash-view-report" data-admin-only>
           <div class="card" id="report-card"><h2>Laporan Ringkas</h2><p class="muted">Ringkasan per periode: status, departemen, tema, dan total reward.</p>
-            <div class="row"><label style="flex:1">Periode (YYYY-MM)<input id="report-period" maxlength="7" placeholder="Contoh: 2026-12"></label>
+            <div class="row"><label style="flex:1">Periode<select id="report-period"><option value="">Semua periode</option></select></label>
               <button class="secondary" id="report-load" type="button">Tampilkan Laporan</button></div>
             <div id="report-output" style="margin-top:12px"></div>
           </div>
@@ -629,6 +629,6 @@
 
 <footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement</footer>
 
-<script src="app.js?v=20261210-fresh33"></script>
+<script src="app.js?v=20261210-fresh34"></script>
 </body>
 </html>

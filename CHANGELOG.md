@@ -2,6 +2,26 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-11 — Field periode jadi dropdown list (`fresh34`)
+
+- Atas permintaan, kelima field periode yang semula `<input>` kini
+  `<select>`: filter Monitor (`#filter-period`), filter tabel Admin
+  (`#dash-period`), pilih periode Pemenang (`#award-period`),
+  filter Pemenang (`#award-filter-period`), dan Laporan
+  (`#report-period`).
+- Opsi dibangun otomatis dari data yang ada (saran, penghargaan)
+  plus 12 bulan terakhir; opsi Bulanan ditampilkan dengan nama
+  bulan Indonesia, opsi Tahunan berupa tahun, dan filter menyertakan
+  "Semua periode". Pilihan lama dipertahankan saat daftar diisi
+  ulang; `#award-period` otomatis beralih antara opsi bulanan/
+  tahunan saat jenis diubah.
+- Daftar pemenang kini mengambil semua awards sekali lalu difilter
+  di klien, supaya opsi periode tidak menyusut mengikuti filter.
+- Terverifikasi Playwright: kelima elemen `SELECT` dengan 12-14
+  opsi,memilih periode di Monitor menghasilkan `2026-12`, admin &
+  award dropdown terisi, tanpa page error; regresi UI 24/24 PASS.
+  Aset naik versi `fresh34`.
+
 ## 2026-12-11 — Logo IPP asli di rail sidebar Command Center (`fresh33`)
 
 - Atas permintaan: placeholder teks `IPP` berbentuk diamond di
