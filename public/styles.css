@@ -697,3 +697,27 @@ main{padding-bottom:16px}
   .ops-filters label,.ops-filters label:first-child{flex:1 1 100%}
   .ops-drawer{width:100vw}
 }
+
+/* ---------- Ringkasan: grafik penuh + Pil Tab (fresh36) ---------- */
+.ops-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ops-donut-wrap{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:center;margin-top:12px}
+.ops-donut{width:136px;height:136px;border-radius:50%;display:grid;place-content:center;text-align:center;position:relative;color:var(--ink);box-shadow:inset 0 0 0 1px rgba(11,31,58,.08)}
+.ops-donut::after{content:"";position:absolute;width:92px;height:92px;border-radius:50%;background:var(--card);z-index:0}
+.ops-donut span,.ops-donut small{position:relative;z-index:1}
+.ops-donut span{font-size:26px;font-weight:800;line-height:1.1;display:block}
+.ops-donut small{font-size:11px;color:var(--muted);display:block}
+.ops-legend-item{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px;border-bottom:1px solid var(--surface)}
+.ops-legend-item:last-child{border-bottom:0}
+.ops-legend-item span:nth-child(2){flex:1}
+.ops-legend-dot{width:10px;height:10px;border-radius:3px;flex:none}
+.ops-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.ops-tab{min-height:44px;padding:9px 16px;border-radius:999px;background:var(--surface);color:var(--muted);border:1px solid var(--border);font-size:13px;font-weight:700}
+.ops-tab.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+:root[data-theme="dark"] .ops-tab.active{background:var(--amber);color:var(--ink);border-color:var(--amber)}
+.ops-insight-list{display:flex;flex-direction:column;gap:6px}
+.ops-insight-item{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.ops-insight-item b{color:var(--ink)}
+:root[data-theme="dark"] .ops-insight-item b{color:var(--text)}
+.ops-insight-item .muted{font-size:12.5px;margin-top:2px}
+.ops-insight-actions{display:flex;gap:8px;align-items:center}
+@media(max-width:860px){.ops-chart-grid{grid-template-columns:1fr}.ops-donut-wrap{grid-template-columns:1fr;justify-items:center;text-align:left}}

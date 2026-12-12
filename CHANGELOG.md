@@ -2,6 +2,28 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-12 — Ringkasan jadi pusat grafik + Pil Tab; Antrian Review dipisah (`fresh36`)
+
+- Atas pertanyaan mengapa Ringkasan dan Antrian Review sama persis:
+  keduanya dulu memetakan ke `#dash-view-dashboard` yang sama.
+  Sekarang **Antrian Review punya view sendiri** (`#dash-view-queue`)
+  berisi 3 kartu antrian kerja; Ringkasan tidak lagi menampilkan
+  antrian tersebut.
+- **Ringkasan lebih informatif & full chart**:
+  - grafik batang distribusi 7 tema improvement,
+  - **donut chart alur saran** (conic-gradient) dengan 5 segmen
+    (Menunggu, Disetujui, Implementasi, Reward, Belum Diterima)
+    + legenda berwarna dan angka di tengah,
+  - strip KPI & jadwal periode tetap di atas.
+- **Pil Tab "Menunggu / Approved / Implementasi"** di kartu Sorotan
+  Saran: tiap tab menyaring data dan menampilkan sampai 8 saran
+  terbaru dengan status badge + tombol Proses yang membuka panel
+  review. Tab aktif & jumlah per kelompok diperbarui langsung.
+- Terverifikasi Playwright dengan data uji: donut `conic-gradient`
+  7 saran, 5 legenda, 7 batang tema, 3 tab berfungsi (Menunggu 1,
+  Approved 6, Implementasi 2); Antrian Review terbukti sebagai view
+  terpisah dengan 3 kartu; regresi UI 24/24 PASS. Aset `fresh36`.
+
 ## 2026-12-12 — Sidebar penuh tinggi + sticky, PDF lengkap (`fresh35`)
 
 - **Sidebar Command Center**: `.ops-shell` kini `align-items:stretch`;

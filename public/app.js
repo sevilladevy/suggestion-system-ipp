@@ -1022,7 +1022,7 @@ const DASH_QUEUES = [
 ];
 const OPS_VIEW_MAP = {
   dashboard: ['dash-view-dashboard', 'Ruang Kerja / Ringkasan', 'Dashboard'],
-  queue: ['dash-view-dashboard', 'Ruang Kerja / Antrian', 'Antrian Review'],
+  queue: ['dash-view-queue', 'Ruang Kerja / Antrian', 'Antrian Review'],
   all: ['dash-view-all', 'Ruang Kerja / Saran', 'Semua Saran'],
   account: ['dash-view-account', 'Ruang Kerja / Akun', 'Akun Saya'],
   users: ['dash-view-users', 'Administrasi / Pengguna', 'Kelola Pengguna'],
@@ -1085,7 +1085,7 @@ async function loadDashboard() {
   try { dashSuggestions = await fetchSuggestions({}); }
   catch (_) { dashSuggestions = []; }
   fillPeriodSelects();
-  renderDashStats(); renderDashSchedule(); renderDashBreakdown(); renderDashQueues(); renderDashTable(); updateTopNotif();
+  renderDashStats(); renderDashSchedule(); renderDashBreakdown(); renderDashInsight(); renderDashQueues(); renderDashTable(); updateTopNotif();
 }
 function renderDashStats() {
   const rows = dashSuggestions;
@@ -1132,7 +1132,7 @@ function barRow(label, value, max) {
   return `<div class="bar-row"><span>${escapeHtml(label)}</span><span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span><b>${value}</b></div>`;
 }
 function renderDashBreakdown() {
-  const th = $('#dash-breakdown-theme'), st = $('#dash-breakdown-status');
+  const th = $('#dash-breakdown-theme'), st = $('#dash-breakdown-status'), donut = $('#dash-status-donut');
   if (!th || !st) return;
   const rows = dashSuggestions;
   const cats = (scheme?.categories || []).map((c) => c.id);
@@ -1144,10 +1144,55 @@ function renderDashBreakdown() {
   const rewarded = rows.filter((s) => s.reward_status === 'sudah').length;
   const rejected = rows.filter((s) => s.status === 'Belum Diterima').length;
   const pending = Math.max(rows.length - approved - rejected, 0);
-  const maxS = Math.max(approved, implemented, rewarded, rejected, pending, 0);
-  st.innerHTML = [['Disetujui / Selesai', approved], ['Implementasi Sudah', implemented], ['Reward Sudah', rewarded], ['Menunggu', pending], ['Belum Diterima', rejected]]
-    .map(([l, v]) => barRow(l, v, maxS)).join('');
+  const segments = [
+    { label: 'Menunggu keputusan', value: pending, color: '#f2b705' },
+    { label: 'Disetujui / Selesai', value: approved, color: '#0e7c7b' },
+    { label: 'Implementasi Sudah', value: implemented, color: '#067647' },
+    { label: 'Reward Sudah', value: rewarded, color: '#175cd3' },
+    { label: 'Belum Diterima', value: rejected, color: '#b42318' },
+  ];
+  const total = segments.reduce((a, x) => a + x.value, 0);
+  let acc = 0;
+  const stops = segments.map((x) => {
+    const from = total > 0 ? (acc / total) * 100 : 0;
+    acc += x.value;
+    const to = total > 0 ? (acc / total) * 100 : 0;
+    return `${x.color} ${from}% ${to}%`;
+  }).join(', ');
+  if (donut) {
+    donut.style.background = `conic-gradient(${stops || '#d3dbe6 0% 100%'})`;
+    donut.innerHTML = `<span>${rows.length}</span><small>saran</small>`;
+    donut.setAttribute('aria-label', `Total ${rows.length} saran: ${segments.map((x) => x.label + ' ' + x.value).join(', ')}`);
+  }
+  st.innerHTML = segments.map((x) => `<div class="ops-legend-item">
+    <span class="ops-legend-dot" style="background:${x.color}"></span>
+    <span>${escapeHtml(x.label)}</span><b>${x.value}</b>
+  </div>`).join('');
 }
+let dashInsightTab = 'menunggu';
+function renderDashInsight() {
+  const el = $('#dash-insight-list');
+  if (!el) return;
+  const rows = dashSuggestions;
+  const groups = {
+    menunggu: { label: 'Menunggu', match: (s) => PENDING_STATUSES.includes(s.status) },
+    approved: { label: 'Approved', match: (s) => s.status === 'Disetujui' || s.status === 'Selesai' },
+    implementasi: { label: 'Implementasi', match: (s) => s.implementation_status === 'sudah' },
+  };
+  const g = groups[dashInsightTab] || groups.menunggu;
+  const items = rows.filter(g.match).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 8);
+  const totalEl = $('#dash-insight-total');
+  if (totalEl) totalEl.textContent = `${rows.filter(g.match).length} saran`;
+  $$('.ops-tab').forEach((b) => b.classList.toggle('active', b.dataset.opsTab === dashInsightTab));
+  el.innerHTML = items.length ? items.map((s) => `<div class="ops-insight-item">
+    <div><span class="code-chip">${escapeHtml(s.code)}</span> <b>${escapeHtml(s.title)}</b>
+      <div class="muted">${escapeHtml(s.name)} • ${escapeHtml(s.department)} • ${escapeHtml(s.period_label || '')}</div></div>
+    <div class="ops-insight-actions">${statusBadge(s.status)}
+      <button type="button" class="secondary small" data-insight-process="${s.id}">Proses</button></div>
+  </div>`).join('') : '<p class="muted">Tidak ada saran dalam kelompok ini.</p>';
+  $$('#dash-insight-list [data-insight-process]').forEach((b) => b.addEventListener('click', () => loadSuggestionIntoDrawer(String(b.dataset.insightProcess))));
+}
+$$('.ops-tab').forEach((b) => b.addEventListener('click', () => { dashInsightTab = b.dataset.opsTab; renderDashInsight(); }));
 function renderDashQueues() {
   const el = $('#dash-queues'); if (!el) return;
   el.innerHTML = DASH_QUEUES.map((q) => {

@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png">
 <link rel="manifest" href="/assets/favicon/site.webmanifest">
-<link rel="stylesheet" href="styles.css?v=20261210-fresh35">
+<link rel="stylesheet" href="styles.css?v=20261210-fresh36">
 </head>
 <body>
 
@@ -438,9 +438,36 @@
         <div class="ops-view" id="dash-view-dashboard">
           <div class="dash-stats" id="dash-stats"></div>
           <div class="schedule-banner" id="dash-schedule" aria-label="Jadwal periode"></div>
-          <div class="ops-grid-2">
-            <div class="card"><h3>Distribusi Tema</h3><div id="dash-breakdown-theme"></div></div>
-            <div class="card"><h3>Rasio Status Implementasi</h3><div id="dash-breakdown-status"></div></div>
+          <div class="ops-chart-grid">
+            <div class="card">
+              <h3>Distribusi Tema Improvement</h3>
+              <p class="muted">Jumlah saran per tema dari seluruh data yang masuk.</p>
+              <div id="dash-breakdown-theme"></div>
+            </div>
+            <div class="card">
+              <h3>Rasio Alur Saran</h3>
+              <p class="muted">Komposisi status alur 4 langkah secara real-time.</p>
+              <div class="ops-donut-wrap">
+                <div class="ops-donut" id="dash-status-donut" role="img" aria-label="Diagram alur saran"></div>
+                <div id="dash-breakdown-status"></div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="panel-head"><h3>Sorotan Saran</h3><span class="count-chip" id="dash-insight-total">— saran</span></div>
+            <div class="ops-tabs" role="tablist" aria-label="Pilih kelompok saran">
+              <button type="button" class="ops-tab active" data-ops-tab="menunggu">Menunggu</button>
+              <button type="button" class="ops-tab" data-ops-tab="approved">Approved</button>
+              <button type="button" class="ops-tab" data-ops-tab="implementasi">Implementasi</button>
+            </div>
+            <div id="dash-insight-list" class="ops-insight-list"></div>
+          </div>
+        </div>
+
+        <div class="ops-view hidden" id="dash-view-queue">
+          <div class="card">
+            <div class="panel-head"><h2>Antrian Review</h2><span class="role-badge teal">Komite / Admin</span></div>
+            <p class="muted">Tiga antrian kerja yang menunggu tindak lanjut. Klik <b>Proses</b> untuk membuka panel penilaian.</p>
           </div>
           <div id="dash-queues"></div>
         </div>
@@ -630,6 +657,6 @@
 
 <footer>Suggestion System — PT Injeksi Plastik Pasifik • Your Idea, Our Improvement</footer>
 
-<script src="app.js?v=20261210-fresh35"></script>
+<script src="app.js?v=20261210-fresh36"></script>
 </body>
 </html>
