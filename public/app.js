@@ -1072,7 +1072,6 @@ $('#dash-collapse')?.addEventListener('click', () => {
   applyDashCollapsed(shell ? !shell.classList.contains('collapsed') : false);
 });
 $('#dash-main-page')?.addEventListener('click', () => showTab('submit', true));
-$('#dash-main-page-top')?.addEventListener('click', () => showTab('submit', true));
 $('#dash-logout')?.addEventListener('click', doLogout);
 $('#ops-quick-form')?.addEventListener('submit', (e) => {
   e.preventDefault();

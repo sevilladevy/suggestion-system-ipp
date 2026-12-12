@@ -632,8 +632,9 @@ main{padding-bottom:16px}
 /* =====================================================================
    COMMAND CENTER — halaman /admin dibangun ulang dari nol
    ===================================================================== */
-.ops-shell{display:grid;grid-template-columns:248px minmax(0,1fr);gap:14px;align-items:start}
-.ops-rail{position:sticky;top:calc(var(--dash-top) + 8px);max-height:calc(100vh - var(--dash-top) - 24px);overflow-y:auto;background:linear-gradient(180deg,var(--ink),var(--ink-2));border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow-lg);color:#dbe6f2}
+.ops-shell{display:grid;grid-template-columns:248px minmax(0,1fr);gap:14px;align-items:stretch}
+.ops-rail-slot{position:relative;align-self:stretch;min-width:0}
+.ops-rail{position:sticky;top:calc(var(--dash-top) + 8px);height:calc(100vh - var(--dash-top) - 24px);overflow-y:auto;background:linear-gradient(180deg,var(--ink),var(--ink-2));border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow-lg);color:#dbe6f2}
 .ops-rail::-webkit-scrollbar{width:6px}.ops-rail::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:999px}
 .ops-rail-head{display:flex;align-items:center;gap:8px}
 .ops-rail-head>button{margin-left:auto;min-height:34px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.12);color:#fff}
@@ -684,7 +685,8 @@ main{padding-bottom:16px}
 .ops-drawer-body{padding:18px 20px 28px;display:flex;flex-direction:column;gap:10px}
 @media(max-width:860px){
   .ops-shell{grid-template-columns:1fr}
-  .ops-rail{position:fixed;z-index:210;top:0;left:0;bottom:0;width:270px;max-height:none;border-radius:0;transform:translateX(-105%);transition:transform var(--ease)}
+  .ops-rail-slot{height:0}
+  .ops-rail{position:fixed;z-index:210;top:0;left:0;bottom:0;width:270px;max-height:none;height:auto;border-radius:0;transform:translateX(-105%);transition:transform var(--ease)}
   .ops-shell.drawer-open .ops-rail{transform:none}
   .ops-backdrop{position:fixed;inset:0;background:rgba(10,25,47,.5);z-index:205}
   .ops-menu-btn{display:inline-flex}

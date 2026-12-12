@@ -422,6 +422,11 @@ function pdfTextSafe(v) {
 }
 function getLogoBuffer() {
   try {
+    // Sumber utama: berkas logo asli di public/assets (header sudah memakai
+    // berkas ini, bukan data-URI). Fallback untuk deploy lama yang masih
+    // menyimpan logo tertanam di index.html.
+    const file = path.join(PUBLIC_DIR, 'assets', 'logo-ipp.png');
+    if (fs.existsSync(file)) return fs.readFileSync(file);
     const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
     const m = html.match(/<img class="logo" src="data:image\/png;base64,([A-Za-z0-9+/=]+)"/);
     return m ? Buffer.from(m[1], 'base64') : null;
@@ -581,14 +586,19 @@ function generateSuggestionPdf(s, viewer) {
     rewardRow('Status Saran', s.status || '-', 'Partisipasi: ' + fmtRpShort(r.participation_reward));
     if (s.best_award) rewardRow('Terbaik', s.best_award.label, fmtRpShort(s.best_award.amount));
     rewardRow('Keputusan Komite', s.committee_decision || (s.status === 'Disetujui' || s.status === 'Selesai' ? 'Approve' : (s.status === 'Belum Diterima' ? 'Reject' : 'Belum diputuskan')), '');
+    if (String(s.committee_reason || '').trim()) {
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(NAVY).text('Komentar Komite', M, y, { width: 104, lineBreak: false });
+      doc.font('Helvetica').fontSize(8).fillColor('#1c2733').text(pdfTextSafe(wrapTrunc(s.committee_reason, 2, 108).join(' ')), M + 112, y, { width: W - 112, lineBreak: false });
+      y += 17; hline(y); y += 4;
+    }
     rewardRow('Implementasi', (s.implementation_status === 'sudah' ? 'Sudah' : 'Belum'), '');
     rewardRow('Reward', (s.reward_status === 'sudah' ? 'Sudah' : 'Belum'), '');
     rewardRow('Total Reward', s.best_award ? 'Partisipasi + Terbaik' : 'Partisipasi saja', fmtRpShort(r.total_reward));
     y += 2;
-    // --- Tanda tangan: 1 baris 4 kolom ---
+    // --- Tanda tangan: cukup Pengusul & Komite ---
     section('Tanda Tangan');
-    const sigs = [['Pengusul', s.name || ''], ['Atasan Langsung', ''], ['Komite', ''], ['Admin', '']];
-    const sigW = W / 4;
+    const sigs = [['Pengusul', s.name || ''], ['Komite', '']];
+    const sigW = W / 2;
     sigs.forEach(([label, name], i) => {
       const x = M + i * sigW;
       doc.font('Helvetica').fontSize(7.5).fillColor(GREY).text(pdfTextSafe(label), x, y, { width: sigW - 8, align: 'center', lineBreak: false });

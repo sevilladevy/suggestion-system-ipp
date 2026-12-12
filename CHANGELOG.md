@@ -2,6 +2,29 @@
 
 Riwayat perubahan penting. Tanggal dalam WIB (Asia/Jakarta).
 
+## 2026-12-12 — Sidebar penuh tinggi + sticky, PDF lengkap (`fresh35`)
+
+- **Sidebar Command Center**: `.ops-shell` kini `align-items:stretch`;
+  rail dibungkus `.ops-rail-slot` yang mengisi penuh tinggi kolom
+  kiri, sementara panel `.ops-rail` tetap `position:sticky` setinggi
+  viewport. Terverifikasi Playwright: bawah slot = bawah konten
+  (1036px = 1036px, beda 0) dan rail tetap menempel setelah scroll.
+  Di HP slot ditinggikan 0 agar tidak menyisakan ruang kosong saat
+  rail menjadi drawer fixed.
+- **Redundansi**: tombol "Main Page" duplikat di header atas admin
+  dihapus (listener JS-nya ikut dibersihkan); tombol "Lihat Main
+  Page" di kaki sidebar tetap satu-satunya jalur pulang.
+- **PDF lebih lengkap**: `getLogoBuffer()` sekarang membaca
+  `public/assets/logo-ipp.png` (fallback data-URI lama) — mengatasi
+  logo yang hilang setelah header beralih ke berkas aset. Ditambah
+  baris **Komentar Komite** (`committee_reason`, maks. 2 baris).
+  Tanda tangan kini hanya 2 kolom: **Pengusul** dan **Komite** —
+  Atasan Langsung dan Admin dihapus.
+- Terverifikasi Playwright + PyMuPDF: PDF 1 halaman A4, 1 image
+  (logo), teks memuat "Komentar Komite" dan isinya, tidak memuat
+  "Atasan Langsung"/"Admin"; regresi Command Center 28/28 dan UI
+  24/24 PASS; tanpa page error. Aset naik versi `fresh35`.
+
 ## 2026-12-11 — Field periode jadi dropdown list (`fresh34`)
 
 - Atas permintaan, kelima field periode yang semula `<input>` kini
